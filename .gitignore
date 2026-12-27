@@ -24,6 +24,11 @@ __pycache__/
 .vscode/
 .idea/
 
+# Local Windows scripts
+/构建.cmd
+/启动本机更新源.cmd
+/准备GitHub发布.cmd
+
 # Credentials and private build outputs
 .env
 .env.*
