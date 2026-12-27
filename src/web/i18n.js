@@ -3,6 +3,7 @@ const languageUI=(()=>{
  const load=id=>{const node=document.getElementById(id),data=JSON.parse(node.textContent);node.remove();return data}
  const appNames=load('appNames')
  const dictionary=Object.assign(Object.create(null),load('englishNames'),load('englishUI'),load('englishHistory'))
+ const jp=Object.assign(Object.create(null),load('japaneseNames'),load('japaneseUI'),load('japaneseHistory'))
  const han=/[\u4e00-\u9fff]/
  const phrase=/[一-鿿]+(?:[，。；？！：「」]+[一-鿿]+)*/g
  const word=/[一-鿿]+/g
@@ -31,6 +32,30 @@ const languageUI=(()=>{
   value=value.replace(phrase,token=>dictionary[token]||token.replace(word,lookup))
   return value.replace(/[，。、：！？（）「」；　]/g,c=>punctuation[c]).replace(/ {2,}/g,' ').trimEnd()+(original.endsWith(' ')?' ':'')
  }
+ function japanese(input){
+  const original=String(input??'')
+  if(!han.test(original)||/^[a-z]:[\\/]/i.test(original))return original
+  if(jp[original])return jp[original]
+  const s=original.trim()
+  if(jp[s])return original.replace(s,()=>jp[s])
+  if(s.startsWith('按 ')&&s.endsWith(' 恢复鼠标操作'))return s.slice(2,-' 恢复鼠标操作'.length)+' でマウス操作に戻ります'
+  if(s.startsWith('跟随')&&s.endsWith('的最新存档'))return japanese(s.slice(2,-5))+'の最新セーブに追従'
+  function term(token){
+   if(jp[token])return jp[token]
+   if(token.startsWith('对应地表的'))return '地上の対応地点　'+term(token.slice(5))
+   if(token.endsWith('神庙内'))return term(token.slice(0,-1))+'の中'
+   if(token.startsWith('收藏')&&jp[token.slice(2)])return jp[token.slice(2)]+'をお気に入りに追加'
+   for(let i=token.length-1;i>0;i--){
+    const a=jp[token.slice(0,i)],b=jp[token.slice(i)]
+    if(a&&b)return a+b
+   }
+   return token
+  }
+  return original.replace(phrase,token=>jp[token]||token.replace(word,term)).replace(/[，；]/g,'、')
+ }
+ function localize(value,lang=locale){
+  return lang==='ja'?japanese(value):lang==='en'?english(value):value
+ }
  let locale='zh-CN'
  const saved=new WeakMap()
  const attrs=['title','aria-label','placeholder','alt']
@@ -42,7 +67,7 @@ const languageUI=(()=>{
   const last=values?.[attr]
   const source=last&&last.display===before?last.source:before
   if(!han.test(source))return
-  const display=locale==='en'?english(source):source
+  const display=localize(source)
   if(before===display)return
   if(!values)saved.set(node,Object.create(null))
   saved.get(node)[attr]={source,display}
@@ -66,13 +91,13 @@ const languageUI=(()=>{
  })
  function use(lang){
   observer.disconnect()
-  locale=lang==='en'?'en':'zh-CN'
+  locale=Object.hasOwn(appNames,lang)?lang:'zh-CN'
   document.documentElement.lang=locale
   const version=document.querySelector('title[data-version]')?.dataset.version
   if(version)document.title=appNames[locale]+' '+version
   for(const node of document.querySelectorAll('[data-app-name]'))node.textContent=appNames[locale]
   visit(document.body)
-  if(locale==='en')observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
+  if(locale!=='zh-CN')observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
  }
- return {use,english,refresh:visit,get brand(){return appNames[locale]},get locale(){return locale},text:value=>locale==='en'?english(value):value}
+ return {use,english,japanese,refresh:visit,get brand(){return appNames[locale]},get locale(){return locale},text:localize}
 })()

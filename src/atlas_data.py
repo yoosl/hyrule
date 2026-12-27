@@ -11,6 +11,12 @@ class DataError(Exception):
     pass
 
 
+def document(root,name):
+    # Development docs live in docs/client. The installed application bundles them at the root.
+    path=root/'docs/client'/name
+    return path if path.is_file() else root/name
+
+
 def digest(file):
     with file.open('rb') as f:
         return hashlib.file_digest(f,'sha256').hexdigest()
@@ -18,6 +24,18 @@ def digest(file):
 
 def inventory(folder):
     return {key:digest(folder/key) for key in FILES}
+
+
+# The original atlas exported ArmorOfLambda_01, _04 and _07 as map labels.
+# These quest hints share a category with actual landmarks. The signed legacy
+# data retains the source names, but not the message IDs.
+_OUTFIT_HINTS={'全身充满力量服','快速攀登山崖服','电击抗性增强服'}
+
+
+def map_landmarks(rows):
+    """Select geographic labels before translation, without changing shared files."""
+    return [row for row in rows if not (
+        row[2]=='ground' and row[5]=='SpotSmallOther' and row[3] in _OUTFIT_HINTS)]
 
 
 def update_path(key,sha):

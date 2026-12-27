@@ -1,6 +1,6 @@
 /* The wide catalog leaves a usable map on the right at desktop widths. */
 @media(min-width:1040px){
- .ts-directory.visualGear:not(:has(#worldPanel:not([hidden]))){grid-template-columns:clamp(408px,36vw,560px) minmax(0,1fr)}
+ .ts-directory.visualGear:not(:has(#worldPanel:not([hidden]))){--sidebar-auto:clamp(408px,36vw,560px)}
 }
 .tally{gap:10px;padding-top:11px;padding-bottom:10px}
 #summary{font-variant-numeric:tabular-nums;min-width:0}
@@ -84,7 +84,8 @@
 #guidePins #projectionPin{color:#ffe39b}
 #guidePins button:hover{outline:2px solid white;outline-offset:3px}
 @media(max-width:1150px){.tally{gap:7px}#catalogModes button{min-width:26px}#summary{font-size:12px}.gearGrid{gap:7px}}
-@media(min-width:781px) and (max-width:1039px){.gearGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.pieces:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container sidebar (max-width:400px){.gearGrid,.pieces:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container sidebar (min-width:560px){.gearGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-height:760px){.tally{padding-block:6px}#zgwFilters{margin-bottom:6px}}
 @media(max-width:780px){
  .gearGrid{grid-template-columns:repeat(auto-fit,minmax(127px,1fr))}

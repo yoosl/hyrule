@@ -1,9 +1,10 @@
 """Windows WebView2 host. Run with --check for an isolated, read-only smoke test."""
-import ctypes
+import base64, ctypes
 from ctypes import wintypes
 import json, os, re, sys, tempfile, threading, time, traceback
 from pathlib import Path
 from atlas_data import DataError
+from update_sources import OFFICIAL_FEED
 from updates import verify as verify_release, atomic as write_atomic
 from service import Atlas, Resources, Server, ROOT, HOME, TITLE, VERSION, DISPLAY_NAMES, window_title, language_assets, language_at
 
@@ -20,7 +21,8 @@ def client_size():
     return 1200,800
 
 def pick(win,mode,folder,home=USER):
-    en=language_at(home)=='en'
+    lang=language_at(home)
+    en,ja=lang=='en',lang=='ja'
     import webview
     from System import Action
     result=[]
@@ -33,14 +35,14 @@ def pick(win,mode,folder,home=USER):
             chosen=win.create_file_dialog(webview.FileDialog.FOLDER,directory=str(folder))
         elif mode=='zip':
             chosen=win.create_file_dialog(webview.FileDialog.OPEN,directory=str(folder),
-                                          file_types=('Map archive (*.zip)' if en else '地图发行包 (*.zip)',))
+                                          file_types=('マップ配布パッケージ (*.zip)' if ja else 'Map archive (*.zip)' if en else '地图发行包 (*.zip)',))
         elif mode=='file':
             chosen=win.create_file_dialog(webview.FileDialog.OPEN,directory=str(folder),
-                                          file_types=('Game save (*.sav)' if en else '王国之泪存档 (*.sav)',))
+                                          file_types=('セーブデータ (*.sav)' if ja else 'Game save (*.sav)' if en else '王国之泪存档 (*.sav)',))
         elif mode=='export':
             chosen=win.create_file_dialog(webview.FileDialog.SAVE,directory=str(folder),
-                            save_filename='hyrule-progress.json' if en else 'hyrule-收集进度.json',
-                            file_types=('Map backup (*.json)' if en else '地图备份 (*.json)',))
+                            save_filename='hyrule-progress.json' if en or ja else 'hyrule-收集进度.json',
+                            file_types=('マップのバックアップ (*.json)' if ja else 'Map backup (*.json)' if en else '地图备份 (*.json)',))
         else:
             return
         if chosen:
@@ -69,15 +71,16 @@ def attach_desktop(app,win,dll,hidden):
             # The page also requests an initial snapshot after navigation.
             pass
     app.desktop=MapWindow(win.native,str(app.window_file),str(ROOT/'data/compass.ico'),
-                          hidden,Action[String](announce))
+                          str(ROOT/'src/web/hyrule.ttf'),hidden,Action[String](announce))
     lang=language_at(app.home)
     app.desktop.SetLanguage(lang,DISPLAY_NAMES[lang],VERSION)
     app.updates.exit=app.desktop.ExitForUpdate
 
-def launch(app,verify=None,hidden=False):
+def launch(app,verify=None,hidden=False,show_intro=None):
     import webview
     dll=window_library()
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('hyrule.Desktop')
+    app.intro.visible=not hidden if show_intro is None else show_intro
     with Server(app) as server:
         worker=threading.Thread(target=server.serve_forever,args=(.25,),daemon=True)
         worker.start()
@@ -133,6 +136,7 @@ def smoke(app):
             wait_js(win,'typeof sync!=="undefined" && (sync.last || (sync.error && sync.error!=="checking"))')
             wait_js(win,"[...tileCache.values()].some(i=>i.complete&&i.naturalWidth>0) && [...document.querySelectorAll('.thumb img')].some(i=>i.naturalWidth>0)")
             status['title']=win.run_js("document.title")
+            status['landmarks']=win.run_js("land.length")
             if app.desktop_error:
                 raise RuntimeError(app.desktop_error)
             wait_js(win,"desk.ready && desk.screens.length>0")
@@ -195,8 +199,22 @@ def smoke(app):
             wait_js(win,"document.querySelector('.hbCalc b')?.innerText==='9'")
             win.run_js("$('cancel').click()")
             win.run_js("$('settingsButton').click()")
-            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===9")
+            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===10")
             status['settings']=win.run_js("all('[data-settings]').map(b=>b.textContent)")
+            # Exercise the packaged QR encoder without listening on a LAN interface.
+            app.phone.interfaces=lambda:['127.0.0.1']
+            win.run_js("$('introAgain').click()")
+            wait_js(win,"$('firstRun') && all('#firstRun .introSteps span').length===4")
+            win.run_js("$('cancel').click()")
+            wait_js(win,"!$('modal').open")
+            win.run_js("showSettings('phone')")
+            wait_js(win,"$('phoneOn')")
+            win.run_js("$('phoneOn').click()")
+            wait_js(win,"$('phoneQR')?.naturalWidth>0 && $('phoneOff')")
+            win.run_js("$('phoneOff').click()")
+            wait_js(win,"$('phoneOn')")
+            assert app.phone.server is None
+            status['companion']=True
             win.run_js("document.querySelector('[data-settings=updates]').click()")
             wait_js(win,"$('updateCheck') && updateView.state?.phase==='latest'")
             status['updates']=win.run_js("[updateView.state.current,updateView.state.latest,updateView.state.automatic]")
@@ -267,11 +285,18 @@ def smoke(app):
             assert win.run_js("document.querySelector('.ts-title').textContent")==DISPLAY_NAMES['en']
             assert win.run_js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
             status['language']=win.run_js("[languageUI.locale,languageUI.text('监视堡垒'),languageUI.text('典雅发辫')]")
+            win.run_js("$('language').value='ja';$('language').onchange()")
+            wait_js(win,"document.documentElement.lang==='ja' && $('dialogTitle').textContent==='設定' && $('wardrobeView').textContent==='防具図鑑'")
+            assert win.run_js("document.title")==window_title('ja')
+            status['japanese']=win.run_js("[languageUI.brand,languageUI.text('监视堡垒'),languageUI.text('典雅发辫')]")
+            assert status['japanese']==['ハイラル大陸','監視砦','優雅な三つ編み']
             win.run_js("$('language').value='zh-CN';$('language').onchange()")
             wait_js(win,"$('dialogTitle').textContent==='设置中心' && $('wardrobeView').textContent==='服装图鉴'")
             # A collapsed sidebar may defer the face until it is opened.
-            win.run_js("""void document.fonts.load('24px "Hyrule Heading"','海拉鲁大陆')""")
-            wait_js(win,"Array.from(document.fonts).some(f=>f.family.includes('Hyrule Heading') && f.status==='loaded')")
+            wait_js(win,"Array.from(document.fonts).filter(f=>f.family.includes('Hyrule Heading') && f.status==='loaded').length===3")
+            status['typeface']=win.run_js("getComputedStyle(document.body).fontFamily")
+            assert 'Hyrule Heading' in status['typeface']
+            assert app.desktop.Typeface=='Hyrule Heading'
             status['appHeading']=win.run_js("document.querySelector('.ts-title').textContent")
             status['ok']=(status['appHeading']==DISPLAY_NAMES['zh-CN'] and win.run_js('document.title')==TITLE and status['title']==TITLE and status['catalog']==[312,135,177] and
                          status['handbook']==[175,111,251,27] and
@@ -287,7 +312,7 @@ def smoke(app):
 def trial(nonce,diagnostic):
     # A trial never changes the active pointer. The external host commits only after WebView is ready.
     with tempfile.TemporaryDirectory(prefix='atlas-probe-') as test:
-        app=Atlas(Resources(),Path(test) if diagnostic else USER)
+        app=Atlas(Resources(),Path(test) if diagnostic else USER,update_source='' if diagnostic else OFFICIAL_FEED)
         app.updates.block_install=True
         app.updates.started=True
         def ready(win):
@@ -316,7 +341,7 @@ def recover(home=HOME,user=USER,verify=None):
     import webview,clr,subprocess
     from updates import Updates
     clr.AddReference(str(window_library()))
-    updates=Updates(home,user,ROOT,VERSION)
+    updates=Updates(home,user,ROOT,VERSION,default_source='' if verify else OFFICIAL_FEED)
     updates.recovery=updates.block_install=True
 
     class Bridge:
@@ -331,9 +356,10 @@ def recover(home=HOME,user=USER,verify=None):
         win.destroy()
 
     html=(ROOT/'src/web/recovery.html').read_text('utf8')
+    html=html.replace('@@recoveryfont@@',base64.b64encode((ROOT/'src/web/recovery.woff').read_bytes()).decode('ascii'))
     lang=language_at(user)
     html=html.replace('<!--locale-->',language_assets(False)+'<script>languageUI.use('+json.dumps(lang)+')</script>')
-    win=webview.create_window(window_title(lang)+(' · Asset recovery' if lang=='en' else ' · 地图资源修复'),html=html,js_api=Bridge(),width=620,height=470,
+    win=webview.create_window(window_title(lang)+(' · マップデータの修復' if lang=='ja' else ' · Asset recovery' if lang=='en' else ' · 地图资源修复'),html=html,js_api=Bridge(),width=620,height=470,
                          min_size=(490,380),hidden=bool(verify),background_color='#102322',text_select=True)
     updates.pick=lambda mode:pick(win,mode,home/'发行包' if mode=='zip' and (home/'发行包').is_dir() else home,user)
     updates.reopen=reopen
@@ -355,13 +381,13 @@ def main():
             sys.exit(1)
         return
     try:
-        launch(Atlas(Resources(),USER))
+        launch(Atlas(Resources(),USER,update_source=OFFICIAL_FEED))
     except DataError as error:
         try:recover()
         except Exception:
-            ctypes.windll.user32.MessageBoxW(0,str(error),window_title(language_at(USER))+' · 共享资源检查',16)
+            ctypes.windll.user32.MessageBoxW(0,str(error),window_title(language_at(USER))+(' · 共有データの確認' if language_at(USER)=='ja' else ' · 共享资源检查'),16)
     except Exception as error:
-        prompt='Cannot open the map. Check the Microsoft Edge WebView2 runtime.' if language_at(USER)=='en' else '无法启动地图。请检查 Windows 的 Microsoft Edge WebView2 运行时。'
+        prompt='マップを起動できません。Microsoft Edge WebView2 ランタイムを確認してください。' if language_at(USER)=='ja' else 'Cannot open the map. Check the Microsoft Edge WebView2 runtime.' if language_at(USER)=='en' else '无法启动地图。请检查 Windows 的 Microsoft Edge WebView2 运行时。'
         ctypes.windll.user32.MessageBoxW(0,prompt+'\n\n'+str(error)[:400],window_title(language_at(USER)),16)
 
 if __name__=='__main__':

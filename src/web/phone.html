@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102523">
+<title>海拉鲁大陆 · 手机地图</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/fonts/font.css">
+<link rel="stylesheet" href="/map.css">
+<script src="/map.js" defer></script>
+</head>
+<body>
+<canvas id="map"></canvas>
+<header>
+ <div class="bar"><button id="lookup"><i data-icon="search"></i><strong id="brand"></strong></button>
+ <button id="lang"></button><button id="signal"><b></b><span></span></button></div>
+ <nav id="floors"><button data-floor="1"></button><button data-floor="0"></button><button data-floor="2"></button></nav>
+</header>
+<aside>
+ <button id="overview" data-icon="expand"></button><button id="plus" data-icon="plus"></button><button id="minus" data-icon="minus"></button>
+ <button id="follow" data-icon="locate"></button>
+</aside>
+<div id="scale"></div>
+<footer>
+ <div id="guide" hidden><div id="arrow" data-icon="arrow"></div><div><small id="goalType"></small><strong id="goalName"></strong><span id="distance"></span></div>
+ <button id="focus" data-icon="pin"></button><button id="dismiss" data-icon="close"></button></div>
+ <button id="coords"></button>
+</footer>
+<dialog id="searchBox"><div class="row"><input type="search" id="query" autocomplete="off" maxlength="100"><button id="close" data-icon="close"></button></div>
+ <div id="types"></div><section id="matches"></section></dialog>
+<div id="notice" hidden role="status"></div>
+</body>
+</html>

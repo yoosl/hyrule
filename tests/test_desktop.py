@@ -48,7 +48,7 @@ def check_desktop(app,win,js,wait,click,capture):
     wait("desk.top && desk.pinned")
     assert flags()&8 and native(lambda f:f.TopMost)
     click('#settingsButton')
-    wait("settingsOpen() && all('[data-settings]').length===9")
+    wait("settingsOpen() && all('[data-settings]').length===10")
     set_value('settingsQuery','透明','input')
     assert js("all('[data-settings]:not([hidden])').map(b=>b.dataset.settings)")==['window']
     click('[data-settings=window]')
@@ -181,7 +181,7 @@ def check_desktop(app,win,js,wait,click,capture):
         second.MinimumSize=Size(510,380)
         other=None
         try:
-            other=MapWindow(second,str(app.window_file),str(ROOT/'data/compass.ico'),True,Action[String](lambda s:None))
+            other=MapWindow(second,str(app.window_file),str(ROOT/'data/compass.ico'),str(ROOT/'src/web/hyrule.ttf'),True,Action[String](lambda s:None))
             loaded=json.loads(other.Command('read',''))
             normal=(second.Left,second.Top,second.Width,second.Height)
             other.Command('mini','True')

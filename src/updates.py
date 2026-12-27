@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.error import HTTPError,URLError
 from http.client import HTTPException
 from atlas_data import digest,update_path,FILES,data_folder
-from update_sources import program_name,ACTIVE,MAX_META,UpdateError,Package,open_feed,ranged,source_url
+from update_sources import program_name,ACTIVE,OFFICIAL_FEED,MAX_META,UpdateError,Package,open_feed,ranged,source_url
 
 def number(v):
     return tuple(map(int,v[1:].split('.')))
@@ -98,7 +98,7 @@ def read_small(path):
     with path.open('rb') as f:return f.read(MAX_META+1)
 
 class Updates:
-    def __init__(self,root,home,bundle,version):
+    def __init__(self,root,home,bundle,version,*,default_source=''):
         self.root,self.bundle,self.version=root,bundle,version
         self.pref=home/'在线更新.json'
         self.view=dict(phase='idle',automatic=True,source='',sources=[],current=version,last=0,
@@ -108,6 +108,11 @@ class Updates:
             source=source_url(state['source'],True)
             saved=list(dict.fromkeys(source_url(s,True) for s in [source]+state.get('sources',[]) if s))
             self.view.update(source=source,sources=saved,automatic=state['automatic'] is True)
+        except FileNotFoundError:
+            # A saved empty source is an explicit local-only choice. Only default new installs.
+            if default_source and not (root/'UpdateFeed/latest.json').is_file():
+                source=source_url(default_source)
+                self.view.update(source=source,sources=[source],message='可检查在线更新。')
         except (OSError,ValueError,TypeError,KeyError):pass
         try:self.view['result']=(root/'Update/result.txt').read_text('utf8')[:200]
         except (OSError,ValueError):pass
@@ -133,6 +138,9 @@ class Updates:
         except Exception as exc:
             if isinstance(exc,UpdateError):msg=str(exc)
             elif isinstance(exc,PermissionError):msg='没有读写权限，请检查地图文件夹。'
+            elif (isinstance(exc,HTTPError) and exc.code==404 and self.view['source']==OFFICIAL_FEED
+                  and self.view['phase']=='checking'):
+                msg='暂未找到 GitHub 正式版更新清单，仍可离线使用。'
             elif isinstance(exc,HTTPError):msg='更新源返回 HTTP '+str(exc.code)+'，请检查发布目录和文件。'
             elif isinstance(exc,FileNotFoundError):msg='找不到所需文件。请选择完整的发布目录或离线包。'
             elif isinstance(exc,(zipfile.BadZipFile,RuntimeError,NotImplementedError)):msg='无法读取 ZIP，请确认文件完整且未加密。'
@@ -302,7 +310,7 @@ class Updates:
         if number(ver)<number(self.version):raise UpdateError('更新源版本更旧，已拒绝降级。')
         self.change(last=int(time.time()),latest=ver,notes=release['notes'],local=local)
         if ver==self.version:
-            if release['files']!=installed['files']:raise UpdateError('同版本的文件清单不一致，已停止更新。')
+            if release['files']!=installed['files']:raise UpdateError('同版本的文件清单不一致，请下载完整包并解压到新目录。')
             if pack:return self.scan(pack)
             self.plan=self.archive=None
             self.change(phase='latest',message='本地发行清单已验证。尚未连接远程更新源。' if local else '当前已是最新版本。')

@@ -174,7 +174,7 @@ function setExtra(i){
 }
 function showStock(){
  const q=norm(forge.query),rows=forgeData.materials.map((name,i)=>({name,i,n:ownedMaterial(name)}))
-  .filter(r=>norm(bilingual(r.name)).includes(q)&&(!forge.held||r.n>0||r.n==null)).sort((a,b)=>(b.n??0)-(a.n??0))
+  .filter(r=>norm(searchNames(r.name)).includes(q)&&(!forge.held||r.n>0||r.n==null)).sort((a,b)=>(b.n??0)-(a.n??0))
  const other=Object.entries(forge.bag?.stock||{}).filter(([name])=>name.startsWith('ID · ')&&norm(name).includes(q))
  $('bagResults').innerHTML=rows.map(({name,i,n})=>'<div class="forgeLine"><button class="bagItem" data-findmat="'+i+'">'+ico('gem')+'<span>'+esc(name)+'</span><b>× '+forgeNum(n)+'</b></button><button class="ic" title="设定额外需求" data-amount="'+i+'">'+ico(forge.plan.extra[name]?'check':'plus')+'</button></div>').join('')+other.map(([name,n])=>'<div class="forgeLine"><div class="bagItem"><span>'+esc(name)+'</span><b>× '+forgeNum(n)+'</b></div></div>').join('')||'<p class="forgeNote">没有匹配的材料。可以切换至全部材料。</p>'
 }
@@ -299,7 +299,7 @@ function refreshSitesLayer(){
   renderForge(true)
  }
  for(const n of all('#layers button'))flip(n,layer===n.dataset.layer)
- $('legend').innerHTML='<span>'+ico('gem')+esc(f.entry&&languageUI.locale==='en'?f.entry.en:f.item)+'</span><span>'+layers[layer]+' · '+f.map.pins.length+' 处参考</span>'
+ $('legend').innerHTML='<span>'+ico('gem')+esc(f.entry?.[languageUI.locale]||f.item)+'</span><span>'+layers[layer]+' · '+f.map.pins.length+' 处参考</span>'
  lastSignature='';closePop();paint()
 }
 function siteDistance(p,start){
@@ -414,6 +414,7 @@ function closeForge(){
  lastSignature='';closePop();updateMap()
 }
 function openForge(tab=forge.tab,name=null,entry=null){
+ sidebar.reveal()
  if(trail.open)toggleTrail(false)
  if(navState.tab)setNav('')
  if(exploring)exploreMode(false)

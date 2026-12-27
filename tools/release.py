@@ -71,7 +71,7 @@ def signed(payload,tool,key=KEY,public=PUBLIC):
                       separators=(',',':')).encode('ascii')
 
 def sign_build(version,exe,resources):
-    lines=(ROOT/'更新日志.md').read_text('utf8').split('## '+version+'\n',1)[1].split('\n## ',1)[0]
+    lines=(ROOT/'docs/client/更新日志.md').read_text('utf8').split('## '+version+'\n',1)[1].split('\n## ',1)[0]
     notes=[s[2:].strip() for s in lines.splitlines() if s.startswith('- ')]
     payload=make_payload(version,exe,ROOT/'data',resources,notes)
     (OUT/ACTIVE).write_bytes(signed(payload,signer()))

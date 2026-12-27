@@ -1,4 +1,7 @@
-Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Hyrule Heading (text and bold) is a modified subset of Noto Sans SC,
+with original Hyrule lettering, adapted outlines and spacing.
+
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

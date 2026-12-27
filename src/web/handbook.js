@@ -2,8 +2,9 @@
 // exclusively from the current Workshop snapshot, including manual slot changes.
 const handbook=(()=>{
  const data=read('guideData'),rules=fieldRules(data),db=rules.idMap
- const en=()=>languageUI.locale==='en',t=(zh,english)=>en()?english:zh,word=a=>a?.[en()?1:0]||''
- const label=x=>t(x.zh,x.en)+(x.pristine?t(' ✦ 无锈',' ✦ Pristine'):'')
+ const t=(zh,en,ja)=>languageUI.locale==='en'?en:languageUI.locale==='ja'?(ja||languageUI.japanese(zh)):zh
+ const word=a=>a?t(...a):''
+ const label=x=>t(x.zh,x.en,x.ja)+(x.pristine?t(' ✦ 无锈',' ✦ Pristine'):'')
  const groups=['weapons','monsters','materials','cook','suggest','fuse']
  const titles=[['武器图鉴','Weapons'],['怪物图鉴','Monsters'],['材料百科','Materials'],['料理模拟','Cooking pot'],['料理推荐','Meal ideas'],['余料建造','Fuse']]
  const kinds={SmallSword:['单手武器','One-handed'],LargeSword:['双手武器','Two-handed'],Spear:['长枪','Spears'],Bow:['弓','Bows'],Shield:['盾牌','Shields'],Arrow:['箭','Arrows']}
@@ -93,8 +94,8 @@ const handbook=(()=>{
  const searches=new Map()
  function matches(x,q){
   if(!q)return true
-  if(!searches.has(x.id))searches.set(x.id,norm([x.zh,x.en,x.id,x.kind,x.pristine?'无锈 pristine':'',...(x.zones||[]).flat(),...(x.loot||[]).map(v=>db[v]?.zh+db[v]?.en),
-   ...(effects[x.effect]||[]),...(x.boosts||x.traits||[]).flatMap(b=>features[b]||[])].join(' ')))
+  if(!searches.has(x.id))searches.set(x.id,norm(searchNames([x.zh,x.en,x.ja,x.id,x.kind,x.pristine?'无锈 pristine':'',...(x.zones||[]).flat(),...(x.loot||[]).map(v=>db[v]?.zh+db[v]?.en),
+   ...(effects[x.effect]||[]),...(x.boosts||x.traits||[]).flatMap(b=>features[b]||[])].join(' '))))
   return searches.get(x.id).includes(q)
  }
  function list(reset=false){

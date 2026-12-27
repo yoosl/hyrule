@@ -1,6 +1,6 @@
 #shelf{margin:11px 0 9px}
 #shelf button{font-weight:550;gap:6px}
-#shelf small,#routes b{font:600 13px Figtree,var(--font);color:inherit;opacity:.84}
+#shelf small,#routes b{font:600 13px var(--font);color:inherit;opacity:.84}
 #routes{display:flex;align-items:center;gap:6px;margin:0 0 10px}
 #routes button{flex:1.1;white-space:nowrap;gap:5px;height:34px;font-size:13px;border:1px solid var(--line);border-radius:7px;color:var(--mut)}
 #routes button:first-child{flex:.56}

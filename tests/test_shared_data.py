@@ -82,6 +82,32 @@ class SharedData(unittest.TestCase):
         with self.assertRaisesRegex(DataError,key):
             resolve_files(self.data,self.original)
 
+    def test_paired_archives_are_immutable(self):
+        out=self.root/'out'
+        out.mkdir()
+        for name in publish.EXTRAS:
+            (out/name).write_text(name,'utf8')
+        base=dict(self.base,archive_sha256='a'*64)
+        (self.root/'更新日志.md').write_text('# hyrule\n\n## '+publish.VERSION+'\n','utf8')
+        (self.data/'land.json').write_bytes(b'updated')
+        full=self.root/'发行包'/(publish.NAME+'.zip')
+        record=self.root/'versions'/(publish.VERSION+'.json')
+        with patch.object(publish,'target',self.install), patch.multiple(publish,
+                ROOT=self.root,WORK=self.root,OUT=out,exe=self.exe,
+                manifest=record,archive=full,licenses=lambda:b'test',
+                check_client=lambda:inventory(self.data),choose_base=lambda v:base):
+            publish.publish(update_from='v1.0',with_full=True)
+            meta=json.loads(record.read_bytes())
+            self.assertEqual(meta['changed'],['land.json'])
+            self.assertEqual(meta['full_archive_sha256'],publish.sha(full))
+            self.assertEqual(meta['archive_sha256'],publish.sha(self.root/meta['archive']))
+            with zipfile.ZipFile(full) as z:
+                self.assertEqual(z.read(publish.NAME+'/data/land.json'),b'updated')
+            with zipfile.ZipFile(self.root/meta['archive']) as z:
+                self.assertEqual(len([n for n in z.namelist() if n.startswith('data/')]),1)
+            with self.assertRaises(SystemExit):
+                publish.publish(update_from='v1.0',with_full=True)
+
     def test_reject_legacy_reference(self):
         location=self.root/'versions'
         location.mkdir()

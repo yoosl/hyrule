@@ -26,12 +26,12 @@ function membersOf(a,style=shelfStyle()){
 }
 for(const a of wearable){
  const record=gearBook[a.id]
- if(record.guide)a.text+='|'+norm(bilingual(record.guide.entries.map(p=>p.name).join('|')))
+ if(record.guide)a.text+='|'+norm(searchNames(record.guide.entries.map(p=>p.name).join('|')))
  a.materialText={}
  for(const style of ['zgw','base']){
   if(!record[style])continue
   const materials=record[style].levels.flatMap(l=>l.items.map(m=>m[0]))
-  a.materialText[style]=norm(bilingual([...new Set(materials)].join('|')))
+  a.materialText[style]=norm(searchNames([...new Set(materials)].join('|')))
  }
 }
 function useSpecial(id){

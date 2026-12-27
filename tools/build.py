@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 WORK=ROOT/'.build'
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'src')]
-from atlas_data import inventory
+from atlas_data import document,inventory
 from compile_window import compile_window
 from release import compile_helpers,sign_build
 compile_helpers()
@@ -54,7 +54,7 @@ options+=['--add-data',str(ROOT/'data/compass.ico')+os.pathsep+'data']
 options+=['--add-data',str(WORK/'out/Updater.exe')+os.pathsep+'.']
 options+=['--add-data',str(window_dll)+os.pathsep+'src']
 for doc in ('VERSION','更新日志.md'):
-    options+=['--add-data',str(ROOT/doc)+os.pathsep+'.']
+    options+=['--add-data',str(document(ROOT,doc))+os.pathsep+'.']
 options+=['--add-data',str(ROOT/'src/LICENSE_PURAH_PAD.txt')+os.pathsep+'src']
 with tempfile.TemporaryDirectory(dir=WORK,prefix='bundle-') as tmp:
     index=Path(tmp)/'resources.json'

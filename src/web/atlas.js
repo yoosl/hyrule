@@ -4,6 +4,7 @@ const read=id=>{let el=$(id),d=JSON.parse(el.textContent);el.remove();return d}
 const items=read('dataset'),land=read('land'),tiles=read('tiles'),byId=new Map(items.map(a=>[a.id,a]))
 const changelog=read('changelog')
 const paths={
+ phone:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.8 7.2l-3 6.6-6.6 3 3-6.6 6.6-3Z',
  radar:'M19 5a10 10 0 1 0 3 7M15 7a6 6 0 1 0 3 5M12 12l9-9M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
  topmost:'M8 3h8M9 3v6l-4 5h14l-4-5V3M12 14v7',
@@ -59,7 +60,8 @@ all('[data-icon]').forEach(n=>n.insertAdjacentHTML('afterbegin',ico(n.dataset.ic
 const layers={sky:'天空',ground:'地表',depths:'地底'},slots=['全部','头饰','上衣','下装','特殊']
 const fmt=n=>(Math.round(n)<0?'-':'')+Math.abs(Math.round(n)).toString().padStart(4,'0')
 const coords=p=>[fmt(p.x),fmt(p.y),...(p.h==null?[]:[fmt(p.h)])].join(', ')
-const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[\s·_.，,―—\-()（）]/g,'')
+const searchFold=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))
+const norm=v=>searchFold(v).replace(/[\s·・_.，,―—\-()（）]/g,'')
 const token=location.hash.slice(1)||sessionStorage.getItem('atlas-session')||''
 if(location.hash){
  sessionStorage.setItem('atlas-session',token)
@@ -83,7 +85,10 @@ function prefs(value,path='/prefs'){
  return JSON.parse(req.responseText)
 }
 try{languageUI.use(prefs(null,'/language').language)}catch{languageUI.use('zh-CN')}
-function bilingual(value){return value+'|'+languageUI.english(value)}
+function searchNames(value){
+ const input=String(value??'')
+ return input+'|'+languageUI.english(input)+'|'+input.split('|').map(languageUI.japanese).join('|')
+}
 let found=new Set(),stars=new Set(),labels=true,canSave=true
 function validIds(ar){return new Set(ar.filter(id=>byId.has(id)&&byId.get(id).status!=='addon'))}
 try{const s=prefs();found=validIds(s.found||[]);stars=validIds(s.stars||[]);labels=s.labels!==false}catch{canSave=false}
@@ -97,7 +102,12 @@ function notify(msg){
  noteTimer=setTimeout(()=>{note.hidden=true},2700)
 }
 const mobile=()=>matchMedia('(max-width:780px)').matches
-function panel(mode){$('side').className=mobile()?mode:'';if(mobile())requestAnimationFrame(resize)}
+function panel(mode){
+ const narrow=mobile()
+ for(const state of ['fold','full'])$('side').classList.toggle(state,narrow&&mode===state)
+ if(narrow)requestAnimationFrame(resize)
+ else if(mode==='full')sidebar.reveal()
+}
 function flip(el,on){el.setAttribute('aria-pressed',String(on));el.classList.toggle('active',on)}
 const clicked=(e,attr)=>e.target.closest('[data-'+attr+']')?.dataset[attr]
 const isChest=p=>p&&p.k.includes('宝箱')
@@ -132,7 +142,7 @@ for(const a of baseItems){
  a.copies=items.filter(v=>v.status==='other'&&variantOf(v.id)===a.id).map(v=>v.id)
 }
 for(const a of items){
- a.text=norm(bilingual([a.name,a.alias,a.en,a.id,a.code,a.set,a.power,a.bonus,a.scene,a.pool,a.slot,a.note,a.via,a.current?.name,a.current?.set,a.current?.en,a.current?.power,
+ a.text=norm(searchNames([a.name,a.alias,a.en,a.id,a.code,a.set,a.power,a.bonus,a.scene,a.pool,a.slot,a.note,a.via,a.current?.name,a.current?.set,a.current?.en,a.current?.power,
   ...a.points.map(p=>[p.k,p.t,layers[p.l],p.near[2],coords(p)].join(' '))].join('|')))
 }
 let layer='ground',slot='全部',onlyHere=false,favs=false,chosen=null,selected=null,custom=null,historyStack=[],visible=[],source='all',scrollAt=0,lastId=null
@@ -276,6 +286,7 @@ function back(allSteps=false){
 function openItem(a,p,fromRecord=false){
  if(forge.open)closeForge()
  if(!a)return
+ sidebar.reveal()
  navState.link=null
  if(trail.open)toggleTrail(false)
  if(exploring)exploreMode(false)
@@ -334,6 +345,7 @@ function detail(keep=false){
  if(keep)$('details').scrollTop=sc
  $('back').onclick=()=>back()
 }
+const mapTypeface=getComputedStyle(document.documentElement).getPropertyValue('--font').trim()
 const cv=$('terrain'),ctx=cv.getContext('2d',{alpha:false})
 let w=0,h=0,dpr=1,cx=0,cy=0,k=0,dirty=0,tileCache=new Map(),groups=[],pins=[],lastSignature='',forceFit=true,failedTiles=0
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b)
@@ -556,7 +568,7 @@ function drawButtons(){
 }
 function textAt(s,x,y,size,color,bold=600){
  s=languageUI.text(s)
- ctx.font=bold+' '+size+'px Figtree,"Microsoft YaHei UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.font=bold+' '+size+'px '+mapTypeface;ctx.textAlign='center';ctx.textBaseline='middle'
  ctx.lineJoin='round';ctx.strokeStyle='#0b171ce6';ctx.lineWidth=size>16?4:3
  ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y)
 }
@@ -589,7 +601,7 @@ function drawLand(){
   if(l!==layer||seen.has(n)||r>rank||r===0&&k>.38||selected&&p?.near?.[2]===n)continue
   const [u,v]=screen({x,y})
   if(u<0||u>w||v<0||v>h)continue
-  const size=r===0?17:r===1?15:r===2?14:13,half=languageUI.locale==='en'?languageUI.text(n).length*size*.29+6:n.length*size*.5+6
+  const size=r===0?17:r===1?15:r===2?14:13,half=languageUI.locale==='en'?languageUI.text(n).length*size*.29+6:languageUI.text(n).length*size*.5+6
   for(const delta of r<2?[0,38,-42]:[0]){
    const yy=v+delta,left=u-half,right=u+half
    if(left<5||right>w-5||yy<18||yy>h-18||taken.some(a=>a[0]<right&&a[2]>left&&a[1]<yy+16&&a[3]>yy-16))continue
@@ -724,13 +736,14 @@ function openCoord(){
 }
 $('coords').onclick=$('locate').onclick=openCoord
 function showHelp(){
- if(languageUI.locale==='en'){
-  showModal(languageUI.brand+' · Help',$('englishHelp').innerHTML)
+ if(languageUI.locale!=='zh-CN'){
+  const ja=languageUI.locale==='ja'
+  showModal(languageUI.brand+(ja?' · 使い方':' · Help'),$(ja?'japaneseHelp':'englishHelp').innerHTML)
   $('dialogBody').scrollTop=0
   $('helpSettings').onclick=()=>showSettings()
   return
  }
- showModal(languageUI.brand+' · 使用说明','<h3>海拉鲁百科</h3><p>点击左侧「百科」，查看武器、怪物和材料。点「在地图上查看」定位来源。怪物掉落物可直接打开材料百科。料理锅可放一至五份食材，推荐页可从存档背包或手动输入的数量挑选方案。余料建造支持装备与素材组合试算。所有模拟都不会消耗游戏材料。</p><h3>设置中心</h3><p>点击地图右上角的「设置」或按 Ctrl + 逗号。在设置中心顶部的「语言 / Language」切换简体中文和 English，选择后自动保存。点击存档状态栏可直接选择玩家、槽位和存档来源。「定位与足迹」可以调整跟随、切层、轨迹记录和收集提醒。「进度与备份」可导出服装清单，手动模式下可合并记录。</p><div class="ctrls"><button id="helpSettings" class="border">打开设置中心</button></div><h3>桌面悬浮</h3><p>右侧工具栏顶部可置顶或进入迷你模式。将指针移到迷你窗口顶部即可拖动，按 Esc 返回完整地图。在「窗口与悬浮」里调整不透明度、选择显示器或打开关闭到托盘功能。鼠标穿透开启后，用已设置的快捷键或双击系统托盘图标恢复操作。</p><p>在「快捷键」里查看和更改显示、迷你及穿透的组合键。「动画效果」可分项调整缩放、定位、惯性和实时移动。设置中心支持按词搜索。</p><h3>地图导航</h3><p>右键地图添加图钉，点「图钉」可定位和编辑。打开「测距」连续点击地图或图标，计算同层水平距离。点「路线」开启多选，也可从服装详情加入目标。金色线表示同层直线，蓝色虚线表示从传送点出发，实际通路需在游戏内确认。</p><p>按 Alt 加左右方向键后退或前进。放大后点击或拖动左下角的小地图切换区域。在「外观与显示」中可关闭小地图或视野记忆。</p><h3>配色主题</h3><p>在「外观与显示」中切换配色和地名显示。按 T 直达配色页，按 Esc 返回。主题自动保存，地形和点位保留原色。</p><h3>地图分类</h3><p>在左侧切到「地图分类」。勾选方框可叠加多个图层，点分类名称单独查看清单。主搜索框覆盖所有分类，试试“制造机 火箭”或“宝箱 钻石”。同一类的多个位置按本层优先和距离排序。点击数字标记展开列表，点单项可定位、查看附近地标和复制坐标。</p><p>已通关的神庙、点亮的根、已启用的鸟望台、克洛格、洞窟、魔犹伊、水井和宝箱进度随存档更新。多入口洞窟只计一次，护送每组计两颗果实。横线表示进度未知。「隐藏已完成」保留没有完成状态的资源和角色。怪物、人物和材料显示固定配置，实际出现会受剧情与刷新影响。</p><h3>实时定位</h3><p>蓝色箭头表示实时位置和角色朝向，圆点表示存档位置。点击「跟随」让地图随角色移动，拖动地图后点「继续」即可恢复。点击实时坐标栏可查看连接情况并切换实时定位。</p><h3>探索足迹</h3><p>点击右上角「足迹」，可查看所选槽位的历史路线、按采样顺序回放，或点宝箱图标叠加服装标记。青线表示本层的路程，金点标出已显示的最后一个点。</p><p>「实时轨迹」默认开启。地图运行且定位有效时会在本机记录移动，最小化后仍会继续。可暂停或清空当前玩家的本地轨迹，游戏存档不受影响。关闭面板或按 Esc 返回。</p><h3>套装与强化</h3><p>点击列表上方的网格或套装按钮切换视图。选择「未收集」后，套装仍显示完整的搭配，缺件标为金色。「全部」使用 ZGW 外观和组合，「原版」使用原始资料。点击服装后可在两个版本间对照。水滴表示可染色，双箭头表示可强化。点「强化材料与费用」可查看每级配方和总计。也可以直接搜索材料名。</p><h3>入口指引</h3><p>洞窟和水井会同时标出入口与目标，多入口地点可切换洞口。点击「看深穴」跳转到地表，点「看宝箱」返回地底。虚线代表水平距离，跨层标记会注明投影。附近入口和深穴仅供参考，未验证可通行路线。</p><h3>从衣服找到宝箱</h3><p>共 135 件原版服装和 177 件 ZGW 新增服装。原版图标和名称来自未加载模组的基础游戏，ZGW 改名在详情中给出。按常规首次领取方式区分宝箱与非宝箱，后者可细分为购买、兑换、任务、挑战、对话或外部抽卡。其他 15 条本机记录可从「获取细分」进入「变体与剧情」。搜索支持中文名、英文名、套装、效果、传送点与物品 ID。在 ZGW 下可单独查看特制宝箱、抽卡专属、原版替换和 6 件额外扩展对照。</p><p>金色图标代表宝箱，青色图标代表非宝箱点位。双色边框表示两类点位都在附近。数字表示附近的服装数，点击可逐件选择。列表默认跨图层，点「仅本层」可限制范围。没有入口指引时，虚线表示到附近传送点的直线。</p><h3>坐标与操作</h3><p>点击标记可平滑定位，拖动或滚动滚轮可中断。滚轮或双指缩放，双击放大。右下角出现 HD 表示地图中心的高清图已加载。点标题旁的「更新日志」查看历次改动。按 / 搜索、Esc 返回、0 看全图。点图钉输入坐标。小屏可点顶端短条展开列表，点地图按钮收起。</p><p>坐标顺序为东西、南北、高度，按场景位置取整，高度约为世界高度减 106 米。宝箱坐标以物件为准，洞窟入口可能在别处。商店含解锁后回购，任务地标仅供参考，抽卡记录来自外部工具目录。</p><h3>数据来源</h3><p>王国之泪 1.4.3 · ZGW 极乐之泪 1.1.0 · 本机简中补丁。依据本机服装表和场景数据生成，游戏更新后不会自动刷新。服装图标、底图、商店与外部目录来自工作空间「海拉鲁服装地图」1.4.0。远景底图源自 yalincc/totkmap，高清底图来自本机游戏地图资源。游戏与模组素材归原作者所有，仅供个人离线使用。</p>')
+ showModal(languageUI.brand+' · 使用说明','<h3>新手引导与手机地图</h3><p>在「设置 → 存档联动」中可以重新打开引导，记住存档来源和范围。在「设置 → 手机地图」开启共享，同一可信局域网内的手机或平板扫码后即可查看位置。轻触地图设定目标，点击左上角搜索地点，右下角恢复跟随。链接通过未加密的本地连接工作，用完请停止共享。</p><h3>侧边栏</h3><p>在宽窗口中，拖动侧边栏右侧的分隔线可调整宽度，双击恢复自动宽度。点击分隔线旁的箭头或按 Ctrl+B 切换显隐。也可在「设置 → 外观与显示」中调整。按 / 可展开侧边栏并搜索。</p><h3>海拉鲁百科</h3><p>点击左侧「百科」，查看武器、怪物和材料。点「在地图上查看」定位来源。怪物掉落物可直接打开材料百科。料理锅可放一至五份食材，推荐页可从存档背包或手动输入的数量挑选方案。余料建造支持装备与素材组合试算。所有模拟都不会消耗游戏材料。</p><h3>设置中心</h3><p>点击地图右上角的「设置」或按 Ctrl + 逗号。在设置中心顶部的「语言 / Language」切换简体中文、English 和日本語，选择后自动保存。点击存档状态栏可直接选择玩家、槽位和存档来源。「定位与足迹」可以调整跟随、切层、轨迹记录和收集提醒。「进度与备份」可导出服装清单，手动模式下可合并记录。</p><div class="ctrls"><button id="helpSettings" class="border">打开设置中心</button></div><h3>桌面悬浮</h3><p>右侧工具栏顶部可置顶或进入迷你模式。将指针移到迷你窗口顶部即可拖动，按 Esc 返回完整地图。在「窗口与悬浮」里调整不透明度、选择显示器或打开关闭到托盘功能。鼠标穿透开启后，用已设置的快捷键或双击系统托盘图标恢复操作。</p><p>在「快捷键」里查看和更改显示、迷你及穿透的组合键。「动画效果」可分项调整缩放、定位、惯性和实时移动。设置中心支持按词搜索。</p><h3>地图导航</h3><p>右键地图添加图钉，点「图钉」可定位和编辑。打开「测距」连续点击地图或图标，计算同层水平距离。点「路线」开启多选，也可从服装详情加入目标。金色线表示同层直线，蓝色虚线表示从传送点出发，实际通路需在游戏内确认。</p><p>按 Alt 加左右方向键后退或前进。放大后点击或拖动左下角的小地图切换区域。在「外观与显示」中可关闭小地图或视野记忆。</p><h3>配色主题</h3><p>在「外观与显示」中切换配色和地名显示。按 T 直达配色页，按 Esc 返回。主题自动保存，地形和点位保留原色。</p><h3>地图分类</h3><p>在左侧切到「地图分类」。勾选方框可叠加多个图层，点分类名称单独查看清单。主搜索框覆盖所有分类，试试“制造机 火箭”或“宝箱 钻石”。同一类的多个位置按本层优先和距离排序。点击数字标记展开列表，点单项可定位、查看附近地标和复制坐标。</p><p>已通关的神庙、点亮的根、已启用的鸟望台、克洛格、洞窟、魔犹伊、水井和宝箱进度随存档更新。多入口洞窟只计一次，护送每组计两颗果实。横线表示进度未知。「隐藏已完成」保留没有完成状态的资源和角色。怪物、人物和材料显示固定配置，实际出现会受剧情与刷新影响。</p><h3>实时定位</h3><p>蓝色箭头表示实时位置和角色朝向，圆点表示存档位置。点击「跟随」让地图随角色移动，拖动地图后点「继续」即可恢复。点击实时坐标栏可查看连接情况并切换实时定位。</p><h3>探索足迹</h3><p>点击右上角「足迹」，可查看所选槽位的历史路线、按采样顺序回放，或点宝箱图标叠加服装标记。青线表示本层的路程，金点标出已显示的最后一个点。</p><p>「实时轨迹」默认开启。地图运行且定位有效时会在本机记录移动，最小化后仍会继续。可暂停或清空当前玩家的本地轨迹，游戏存档不受影响。关闭面板或按 Esc 返回。</p><h3>套装与强化</h3><p>点击列表上方的网格或套装按钮切换视图。选择「未收集」后，套装仍显示完整的搭配，缺件标为金色。「全部」使用 ZGW 外观和组合，「原版」使用原始资料。点击服装后可在两个版本间对照。水滴表示可染色，双箭头表示可强化。点「强化材料与费用」可查看每级配方和总计。也可以直接搜索材料名。</p><h3>入口指引</h3><p>洞窟和水井会同时标出入口与目标，多入口地点可切换洞口。点击「看深穴」跳转到地表，点「看宝箱」返回地底。虚线代表水平距离，跨层标记会注明投影。附近入口和深穴仅供参考，未验证可通行路线。</p><h3>从衣服找到宝箱</h3><p>共 135 件原版服装和 177 件 ZGW 新增服装。原版图标和名称来自未加载模组的基础游戏，ZGW 改名在详情中给出。按常规首次领取方式区分宝箱与非宝箱，后者可细分为购买、兑换、任务、挑战、对话或外部抽卡。其他 15 条本机记录可从「获取细分」进入「变体与剧情」。搜索支持中文名、英文名、日文名、套装、效果、传送点与物品 ID。在 ZGW 下可单独查看特制宝箱、抽卡专属、原版替换和 6 件额外扩展对照。</p><p>金色图标代表宝箱，青色图标代表非宝箱点位。双色边框表示两类点位都在附近。数字表示附近的服装数，点击可逐件选择。列表默认跨图层，点「仅本层」可限制范围。没有入口指引时，虚线表示到附近传送点的直线。</p><h3>坐标与操作</h3><p>点击标记可平滑定位，拖动或滚动滚轮可中断。滚轮或双指缩放，双击放大。右下角出现 HD 表示地图中心的高清图已加载。点标题旁的「更新日志」查看历次改动。按 / 搜索、Esc 返回、0 看全图。点图钉输入坐标。小屏可点顶端短条展开列表，点地图按钮收起。</p><p>坐标顺序为东西、南北、高度，按场景位置取整，高度约为世界高度减 106 米。宝箱坐标以物件为准，洞窟入口可能在别处。商店含解锁后回购，任务地标仅供参考，抽卡记录来自外部工具目录。</p><h3>数据来源</h3><p>王国之泪 1.4.3 · ZGW 极乐之泪 1.1.0 · 本机简中补丁。依据本机服装表和场景数据生成，游戏更新后不会自动刷新。服装图标、底图、商店与外部目录来自工作空间「海拉鲁服装地图」1.4.0。远景底图源自 yalincc/totkmap，高清底图来自本机游戏地图资源。游戏与模组素材归原作者所有，仅供个人离线使用。</p>')
  $('dialogBody').scrollTop=0
  $('helpSettings').onclick=()=>showSettings()
 }

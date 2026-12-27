@@ -114,8 +114,8 @@ namespace AtlasDesktop {
             DrawLabel(g,distance,w-128,10,94,31,19,s,FontStyle.Bold,sand,true);
             DrawLabel(g,hint,77,41,w-109,26,13,s,FontStyle.Regular,dim,false);
         }
-        static void DrawLabel(Graphics g,string text,float x,float y,float width,float height,float size,float s,FontStyle weight,Color color,bool right) {
-            using(var f=new Font("Microsoft YaHei UI",size*s,weight,GraphicsUnit.Pixel)){
+        void DrawLabel(Graphics g,string text,float x,float y,float width,float height,float size,float s,FontStyle weight,Color color,bool right) {
+            using(var f=new Font(Font.FontFamily,size*s,weight,GraphicsUnit.Pixel)){
                 var rect=Rectangle.Round(new RectangleF(x*s,y*s,width*s,height*s));
                 TextRenderer.DrawText(g,text,f,rect,color,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|
                     TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|
@@ -149,21 +149,33 @@ namespace AtlasDesktop {
         readonly Preferences cfg;
         readonly NotifyIcon tray;
         readonly ContextMenuStrip menu;
-        bool english;
+        // WinForms builds Font with GDI+, while TextRenderer and the tray use GDI.
+        // Register only within this process, and release both handles on close.
+        [DllImport("gdi32.dll",CharSet=CharSet.Unicode)]
+        static extern int AddFontResourceEx(string path,uint flags,IntPtr reserved);
+        [DllImport("gdi32.dll",CharSet=CharSet.Unicode)]
+        static extern bool RemoveFontResourceEx(string path,uint flags,IntPtr reserved);
+        const uint PrivateFont=0x10;
+        readonly System.Drawing.Text.PrivateFontCollection faces=new System.Drawing.Text.PrivateFontCollection();
+        readonly Font uiFont;
+        readonly string localFace;
+        public string Typeface { get { return menu.Font.Name; } }
+        bool english,japanese;
         public void SetLanguage(string language, string name, string version) {
             if (disposed || form.IsDisposed) return;
             if (form.InvokeRequired) {
                 form.Invoke(new Action(delegate { SetLanguage(language,name,version); }));
                 return;
             }
-            english=language=="en";
+            english=language=="en";japanese=language=="ja";
             form.Text=name+" "+version;
             tray.Text=name;
-            string[] labels=english?
+            string[] labels=japanese?
+                new[]{"マップを表示","マップを隠す","","常に手前に表示","ミニモード","クリック透過","","ナビバー","通常表示に戻す","マップを終了"}:english?
                 new[]{"Show map","Hide map","","Always on top","Mini mode","Click-through","","Navigation bar","Restore window","Quit hyrule"}:
                 new[]{"显示地图","隐藏地图","","窗口置顶","迷你模式","鼠标穿透","","导航悬浮条","恢复普通窗口","退出地图"};
             for(int i=0;i<labels.Length;i++) if(labels[i]!="")menu.Items[i].Text=labels[i];
-            strip.AccessibleName=english?"Navigation overlay":"寻宝导航悬浮条";
+            strip.AccessibleName=japanese?"お宝ナビバー":english?"Navigation overlay":"寻宝导航悬浮条";
         }
         readonly Icon icon;
         bool mini, pass, exiting, busy, disposed, writeFailed;
@@ -171,7 +183,7 @@ namespace AtlasDesktop {
         Placement regular, small;
         readonly Dictionary<string,Placement> regularScreens,smallScreens;
 
-        public MapWindow(Form window, string path, string iconPath, bool hiddenTest, Action<string> onChanged) {
+        public MapWindow(Form window, string path, string iconPath, string fontPath, bool hiddenTest, Action<string> onChanged) {
             form=window; file=path; testing=hiddenTest; publish=onChanged; minimum=form.MinimumSize;
             try {
                 if (File.Exists(file) && new FileInfo(file).Length<32768)
@@ -192,7 +204,7 @@ namespace AtlasDesktop {
                 if(!strip.Visible||disposed)return;
                 if(!form.Visible||form.WindowState==FormWindowState.Minimized) Send("atlas-pulse");
                 if((DateTime.UtcNow-lastData).TotalSeconds>4)
-                    strip.UpdateData(english?new[]{"Tracking paused","—","Waiting for map…","-1"}:new[]{"定位已暂停","—","等待地图连接…","-1"});
+                    strip.UpdateData(japanese?new[]{"位置情報を一時停止中","—","マップへの接続待ち…","-1"}:english?new[]{"Tracking paused","—","Waiting for map…","-1"}:new[]{"定位已暂停","—","等待地图连接…","-1"});
             };
             regular=cfg.normal; small=cfg.compact;
             regularScreens=cfg.normalScreens??new Dictionary<string,Placement>();
@@ -204,6 +216,12 @@ namespace AtlasDesktop {
             }
             icon=new Icon(iconPath,32,32);
             menu=new ContextMenuStrip();
+            if(AddFontResourceEx(fontPath,PrivateFont,IntPtr.Zero)>0) {
+                localFace=fontPath;
+                faces.AddFontFile(fontPath);
+                uiFont=new Font(faces.Families[0],menu.Font.SizeInPoints,FontStyle.Regular,GraphicsUnit.Point);
+                strip.Font=menu.Font=uiFont;
+            }
             menu.Items.Add("显示地图",null,delegate { Reveal(true); });
             menu.Items.Add("隐藏地图",null,delegate { HideMap(); });
             menu.Items.Add(new ToolStripSeparator());
@@ -381,7 +399,7 @@ namespace AtlasDesktop {
             if(show && !strip.Visible) {
                 PlaceStrip();
                 lastData=DateTime.UtcNow;
-                strip.UpdateData(english?new[]{"Navigation","—","Select a destination","-1"}:new[]{"寻宝导航","—","请在地图上选择目标","-1"});
+                strip.UpdateData(japanese?new[]{"お宝ナビ","—","目的地を選んでください","-1"}:english?new[]{"Navigation","—","Select a destination","-1"}:new[]{"寻宝导航","—","请在地图上选择目标","-1"});
                 StripStyle();
                 strip.Show();pulse.Start();
             } else if(!show) {
@@ -554,6 +572,9 @@ namespace AtlasDesktop {
             settle.Stop(); settle.Dispose();
             pulse.Stop();pulse.Dispose();strip.Dispose();
             tray.Visible=false;tray.Dispose();menu.Dispose();icon.Dispose();
+            if(uiFont!=null)uiFont.Dispose();
+            faces.Dispose();
+            if(localFace!=null)RemoveFontResourceEx(localFace,PrivateFont,IntPtr.Zero);
             for(int i=0;i<bound.Length;i++) if(bound[i]) UnregisterHotKey(Handle,HotkeyId+i);
             DestroyHandle();
         }

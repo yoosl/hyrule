@@ -182,7 +182,7 @@ document.addEventListener('keydown',e=>{
   e.stopImmediatePropagation();e.preventDefault();desktopChange('mini',false)
  }else if(e.key==='/'){
   e.preventDefault();e.stopImmediatePropagation()
-  desktopChange('mini',false).then(()=>{if(chosen)back(true);$(exploring?'worldSearch':'search').focus()})
+  desktopChange('mini',false).then(()=>{if(chosen)back(true);panel('full');$(exploring?'worldSearch':'search').focus()})
  }
 },true)
 function needDesktop(el){
@@ -244,7 +244,7 @@ function keySettings(el){
  el.innerHTML='<h4>全局快捷键</h4><p>地图运行时，在游戏或其他窗口中也能使用。选择组合后点「应用」。</p>'+
   '<div id="keyRows">'+rows+'</div><div id="keyNote" role="status"></div>'+
   '<h4>地图窗口内</h4><div class="localKeys">'+
-  [['打开设置','Ctrl + ,'],['配色主题','T'],['搜索','/'],['后退 / 前进','Alt + ← / →'],['缩放 / 全图','+ / − / 0'],['退出迷你模式','Esc']].map(([name,keys])=>'<div class="spread">'+name+'<kbd>'+keys+'</kbd></div>').join('')+'</div>'
+  [['打开设置','Ctrl + ,'],['配色主题','T'],['搜索','/'],['显示或隐藏侧边栏','Ctrl + B'],['后退 / 前进','Alt + ← / →'],['缩放 / 全图','+ / − / 0'],['退出迷你模式','Esc']].map(([name,keys])=>'<div class="spread">'+name+'<kbd>'+keys+'</kbd></div>').join('')+'</div>'
  for(let i=0;i<globalNames.length;i++){
   const m=$('keyMod'+i),k=$('keyCode'+i),b=el.querySelector('[data-bind="'+i+'"]')
   m.onchange=()=>{k.disabled=m.value==='0'}
@@ -264,10 +264,11 @@ function keySettings(el){
  syncDesktopControls()
 }
 const settingHints={
- save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 save tx',
+ save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 新手引导 save tx setup welcome',
+ phone:'局域网 手机 地图 扫码 二维码 平板 共享 共有 スマホ 携帯 mobile phone tablet QR LAN',
  guidance:'导航 寻宝 雷达 扫描 半径 到达 偏离 路线 切换 入口 悬浮条',
  tracking:'地图 跟随 定位 实时 轨迹 足迹 通知 提醒 自动切层',
- appearance:'语言 language English 中文 主题 地图 显示 地名 外观 颜色 配色 重启 视野 记忆 小地图',
+ appearance:'语言 language English 中文 日本語 日文 日语 言語 主题 地图 显示 地名 外观 颜色 配色 重启 视野 记忆 小地图 侧边栏 侧栏 宽度 折叠 sidebar width サイドバー 幅',
  window:'置顶 透明度 悬浮 穿透 托盘 窗口 双屏 显示器 迷你 大小 关闭',
  motion:'动画 速度 惯性 缓动 平滑 缩放 滚轮 拖动 过渡',
  keys:'按键 全局 快捷键 显示 隐藏 热键 改键',
@@ -280,7 +281,7 @@ function setupSearch(){
  const input=$('settingsQuery')
  input.oninput=()=>{
   const terms=norm(input.value)
-  for(const link of links)link.hidden=!norm(link.textContent+bilingual(settingHints[link.dataset.settings])).includes(terms)
+  for(const link of links)link.hidden=!norm(link.textContent+searchNames(settingHints[link.dataset.settings])).includes(terms)
   $('clearSettingsSearch').hidden=!terms
   $('emptySettings').hidden=links.some(b=>!b.hidden)
  }

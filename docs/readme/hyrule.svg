@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="220" viewBox="0 0 1024 220" role="img" aria-labelledby="name">
+  <title id="name">海拉鲁大陆 · hyrule</title>
+  <!-- Wordmarks from src/web/heading.woff, compass from src/web/page.html. -->
+  <defs>
+    <linearGradient id="ink" x2="1" y2=".45">
+      <stop stop-color="#103532"/><stop offset=".5" stop-color="#0a211f"/><stop offset="1" stop-color="#113c36"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#8ae3c5" stop-opacity=".56"/><stop offset=".38" stop-color="#8ae3c5" stop-opacity="0"/>
+      <stop offset=".62" stop-color="#8ae3c5" stop-opacity="0"/><stop offset="1" stop-color="#8ae3c5" stop-opacity=".58"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fffef2"/><stop offset="1" stop-color="#f3f1d9"/>
+    </linearGradient>
+    <path id="contour" vector-effect="non-scaling-stroke" d="M-55-13C-54-28-24-38-17-54S7-70 15-47S25-24 47-22S85 1 72 20S36 29 26 56S-5 76-17 58S-13 30-38 22S-62 4-55-13Z"/>
+    <g id="relief" fill="none" stroke="#65d7b0" stroke-width="1">
+      <use xlink:href="#contour" transform="scale(0.4)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(0.6)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(0.8)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(1.0)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(1.2)" opacity="0.76"/>
+      <use xlink:href="#contour" transform="scale(1.4)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(1.6)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(1.8)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(2.0)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(2.2)" opacity="0.76"/>
+      <use xlink:href="#contour" transform="scale(2.4)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(2.6)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(2.8)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(3.0)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(3.2)" opacity="0.76"/>
+      <use xlink:href="#contour" transform="scale(3.4)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(3.6)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(3.8)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(4.0)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(4.2)" opacity="0.76"/>
+      <use xlink:href="#contour" transform="scale(4.4)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(4.6)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(4.8)" opacity="0.42"/>
+      <use xlink:href="#contour" transform="scale(5.0)" opacity="0.42"/>
+    </g>
+    <g id="point" stroke="#c1f5d9" fill="#113b33">
+      <circle r="12" opacity=".3"/><circle r="7"/><path d="M0-3 3 0 0 3-3 0Z" fill="#8ee4c7" stroke="none"/>
+    </g>
+    <g id="rule" stroke="#dec88d" stroke-width="1">
+      <path d="M85 0H178" opacity=".65"/><path d="m86-3 3 3-3 3-3-3Z" fill="#dec88d"/><path d="m184-3 3 3-3 3-3-3Z" fill="none"/>
+    </g>
+    <mask id="fade"><rect width="1024" height="220" fill="url(#edge)"/></mask>
+  </defs>
+  <rect width="1024" height="220" fill="url(#ink)"/>
+  <g mask="url(#fade)">
+  <use xlink:href="#relief" transform="translate(8 8) rotate(47)"/>
+  <use xlink:href="#relief" transform="translate(1030 203) rotate(-90)"/>
+  </g>
+  <g fill="none" stroke="#bbf4d8" opacity=".54" stroke-dasharray="3 6" stroke-linecap="round" stroke-width="1.4">
+    <path d="M-10 91C28 84 51 123 90 144S154 172 179 130S196 65 248 62S299 80 341 53"/>
+    <path d="M704 173C755 189 776 159 802 131S842 98 880 106S951 61 978 61S1015 70 1040 85"/>
+  </g>
+  <use xlink:href="#point" x="90" y="144"/>
+  <use xlink:href="#point" x="248" y="62"/>
+  <use xlink:href="#point" x="802" y="131"/>
+  <use xlink:href="#point" x="978" y="61"/>
+  <g transform="translate(489 13) scale(1.15)" color="#f6d68c" fill="none"><g stroke="currentColor"><path d="M20 1v5M20 34v5M1 20h5m28 0h5M8 8l3 3m18 18 3 3M8 32l3-3m18-18 3-3"/><circle cx="20" cy="20" r="15.7"/><path d="M20 7l3.7 10.2L34 20l-10.3 3L20 33l-3.5-10L6 20l10.5-2.8Z"/></g><path fill="currentColor" d="m20 7 3.7 10.2L34 20H20v13l-3.5-10L6 20h14Z"/></g>
+  <g fill="url(#paper)"><path transform="translate(512 106) scale(0.06938776) translate(-2605 360)" d="M110 -820 250 -750 240 -720 270 -710 200 -580 30 -680 40 -710ZM70 -550 140 -520V-500L160 -510L250 -460L180 -320L20 -410L30 -440ZM140 -280 260 -220 210 -30 160 110 20 30 50 -40H70L60 -60ZM390 -840 550 -810 530 -760H810L820 -740L840 -760H970L960 -670L970 -630H460L390 -540L250 -610L310 -670V-690L340 -700ZM360 -580H540L560 -560L580 -580H900L920 -560L890 -40L860 80L810 120H620L590 40H720L740 -10L770 -470H480L420 -70H270L310 -290L330 -320L320 -350ZM250 -340H460L470 -330L490 -340H950L980 -330L970 -230H660L650 -250L640 -230H250ZM280 -100H450L460 -80L480 -100H960L950 10H320L260 -20ZM550 -450H680L720 -350H580ZM520 -210H650L690 -110H550ZM1195 -820 1295 -830 1305 -810 1345 -820V-300L1355 -280L1345 -260V30L1315 100L1265 120H1115L1085 -20H1185L1195 -40ZM1085 -680H1405V-540L1265 -530L1255 -550L1235 -530H1085L1095 -580L1075 -590ZM1075 -320 1415 -420V-280L1125 -170L1095 -180ZM1605 -800 1785 -830 1825 -660 1645 -650V-700L1625 -710ZM1435 -680H1595L1605 -660L1625 -680H1995L2015 -660L2005 -530H1805L1785 -540L1775 -530H1445ZM1445 -460 1605 -500 1655 -330 1645 -300H1665L1715 -100L1545 -60L1505 -260L1515 -270L1495 -280ZM1815 -500 1995 -460 1985 -410 1965 -390 1975 -370 1875 0 1695 -10 1755 -220 1775 -230 1765 -250ZM1395 -50H1515L1535 -30L1555 -50H1925L1945 -40L1955 -50H2035L2025 90H1705L1675 80L1655 90H1385ZM2390 -850 2570 -830 2540 -790H2850L2900 -740L2790 -630H2610L2700 -720H2470L2350 -620L2230 -560L2140 -640L2260 -710L2270 -730H2290ZM2240 -660H2490L2510 -650L2530 -660H2970L2990 -640L2980 -360H2810L2800 -370L2780 -360H2230L2240 -480L2230 -490ZM2130 -310H2320L2340 -300L2360 -310H3070L3090 -290L3080 -230H2890L2870 -240L2860 -230H2140ZM2250 -180H2390L2400 -170L2420 -180H2970V120H2820L2810 110H2410L2400 130H2240L2250 -10L2240 -20ZM2380 -540H2540V-600H2380ZM2680 -540H2840V-600H2680ZM2380 -420H2540V-480H2380ZM2680 -420H2840V-480H2680ZM2410 -60H2810V-120H2410ZM2410 50H2810V-10H2410ZM3215 -600H3405L3415 -580L3445 -600H3795L3815 -590L3845 -600H4095L4115 -570L4105 -450L4065 -430H3745L3635 -440L3565 -430H3205ZM3565 -820 3705 -830 3715 -810H3775L3755 -510L3715 -350L3625 -150L3535 -40L3485 -20V0L3285 130L3185 -30L3325 -110L3435 -220L3505 -350L3545 -480L3555 -670L3575 -690L3555 -700ZM3745 -470 3845 -300 3855 -260 3885 -250 3965 -150 4145 -30 4035 130 3905 50 3895 20H3865L3745 -100L3645 -260L3615 -350ZM4270 -780H4530L4550 -790L4620 -720L4540 -460L4600 -340L4620 -210L4590 -100L4530 -40H4430L4400 -170H4460L4480 -210L4470 -310L4410 -440L4460 -650H4400V-220L4390 -200L4400 -190V110L4260 120V-90L4280 -110L4260 -120ZM4820 -820 4950 -830 4980 -810 4970 -300 4960 -280 4970 -260V10H4820V-620L4840 -650L4820 -660ZM4650 -690H5050L5070 -680L5080 -690H5150L5160 -560L5090 -550H4680L4650 -560ZM4610 -460H4730L4740 -440L4760 -460H5180L5190 -330H5060L5040 -340L5030 -330H4610ZM4630 -250H4760V-50H5030V-260H5160L5180 -250L5170 0L5160 20L5170 30V120H5030V90H4840L4830 80L4810 90H4620Z"/></g>
+  <g transform="translate(512 176)"><use xlink:href="#rule"/><use xlink:href="#rule" transform="scale(-1 1)"/></g>
+  <g fill="#8be2c6"><path transform="translate(512 176) scale(0.02592593) translate(-2392.5 310)" d="M30 -830 170 -850 190 -830 230 -840V-510L290 -570L400 -610H510L610 -560L680 -470L700 -360V-10L530 0L500 -20V-340L470 -410L410 -440H340L270 -400L230 -330V-10L30 0V-210L50 -230L30 -240ZM965 -580 1165 -610 1325 -230 1455 -600 1615 -610 1665 -590 1535 -250 1515 -240V-210L1395 70L1315 170L1215 220L1085 230L1025 220L1005 60H1135L1195 30L1225 -20L1115 -250V-280L1095 -290ZM1930 -590 2080 -610 2110 -590V-480L2180 -560L2270 -600L2370 -610L2380 -430L2260 -410L2180 -360L2130 -260V-10L1940 0L1930 -100L1940 -120L1930 -140ZM2655 -590 2825 -610 2855 -590V-270L2885 -190L2955 -160L3035 -170L3095 -220L3115 -290V-590L3235 -600L3255 -580L3275 -600H3315V-10L3145 0L3125 -80L3045 -20L2945 10L2835 0L2735 -50L2675 -140L2655 -250L2665 -370L2655 -390ZM3610 -830 3770 -850 3810 -830V-400L3790 -380L3810 -370V-10L3650 0L3610 -20ZM4755 -250H4305L4335 -190L4405 -150H4525L4625 -190L4645 -210L4745 -100L4655 -30L4535 10H4395L4265 -30L4165 -110L4115 -220L4105 -350L4145 -460L4225 -550L4325 -600L4445 -620L4575 -600L4685 -520L4745 -410L4755 -340ZM4315 -360H4555V-450H4315Z"/></g>
+</svg>

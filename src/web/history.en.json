@@ -1,4 +1,9 @@
 {
+ "初次设置与手机地图": "Quick setup and mobile map",
+ "首次启动时可选择界面语言、存档、游戏版本和地图偏好。已有设置会保留，也可以在存档联动中重新打开引导。": "Choose a language, save source, game version and map preferences on first launch. Existing settings are preserved. Reopen quick setup under Save sync.",
+ "设置中心新增手机地图。在可信的局域网内开启共享，用手机或平板扫码即可查看实时位置。实时信号不可用时会标明存档位置。": "Start Mobile map in Settings on a trusted LAN. Scan the code with a phone or tablet to follow your live position. Saved positions are labeled when live tracking is unavailable.",
+ "手机地图支持触控缩放、三层地图、地标和坐标搜索、选点与直线导航。可随时刷新链接或停止共享。": "Pinch to zoom, switch layers, search landmarks or coordinates and navigate in a straight line to a selected point. Refresh the link or stop sharing at any time.",
+ "新安装的客户端默认从 GitHub 检查更新，只下载有变化或缺失的文件。已有的更新源和自动检查设置会保留。": "New installations check GitHub for updates by default. Only changed or missing files are downloaded. Existing update sources and automatic check preferences are preserved.",
  "海拉鲁百科 · 图鉴与料理": "Field guide · Compendium and cooking",
  "新增武器图鉴，收录单手武器、双手武器、长枪、弓箭和盾牌，可查看属性与地图线索。": "Look up weapons, bows, arrows and shields, compare stats and locate sources on the map.",
  "新增怪物图鉴，可查看出没范围、可能掉落物和图鉴登记情况。": "Explore monster habitats, drops and compendium registration.",

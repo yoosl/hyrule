@@ -3,6 +3,10 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 title hyrule - 构建
+if not exist ".build\deps\segno\__init__.py" if exist ".build\deps\PyInstaller\__init__.py" (
+    python.exe -I -B -X utf8 -m pip install --disable-pip-version-check --no-deps --target ".build\deps" segno==1.6.6
+    if errorlevel 1 goto failed
+)
 if not exist ".build\deps\PyInstaller\__init__.py" (
     python.exe -I -B -X utf8 -m pip install --disable-pip-version-check --target ".build\deps" -r "tools\requirements.txt"
     if errorlevel 1 goto failed

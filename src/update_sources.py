@@ -6,6 +6,7 @@ from urllib.request import Request,build_opener,HTTPRedirectHandler,ProxyHandler
 from urllib.error import HTTPError
 from atlas_data import update_path
 
+OFFICIAL_FEED='github:yoosl/hyrule'
 ACTIVE='atlas-release.json'
 MAX_META=131072
 GITHUB=re.compile(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9_.-]{1,100}')

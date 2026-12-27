@@ -3,12 +3,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>地图资源修复</title>
 <style>
+@font-face{font-family:"Hyrule Heading";src:url(data:font/woff;base64,@@recoveryfont@@) format("woff");font-weight:100 900}
+:root{--font:"Hyrule Heading",sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:#102322;color:#ebf4ec;font:14px/1.65 "Microsoft YaHei UI",sans-serif;padding:24px 28px}
+body{margin:0;background:#102322;color:#ebf4ec;font:14px/1.65 var(--font);padding:24px 28px}
 small{color:#9bd8c3;font-weight:600;letter-spacing:.08em}
 h1{font-size:22px;margin:5px 0 12px}
 section{padding:14px 16px;background:#18332f;border:1px solid #38574f;border-radius:10px;overflow-wrap:anywhere}
-#files{color:#e4c880;max-height:80px;overflow:auto;font:13px/1.5 Consolas,monospace;white-space:pre-line}
+#files{color:#e4c880;max-height:80px;overflow:auto;font:13px/1.5 var(--font);white-space:pre-line}
 #files:not(:empty){margin-top:6px}
 footer{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 12px}
 button{font:inherit;padding:6px 14px;color:inherit;background:transparent;border:1px solid #50796e;border-radius:7px;cursor:pointer}

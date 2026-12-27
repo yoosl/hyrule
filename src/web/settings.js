@@ -2,6 +2,7 @@
 const settingsSections={
  save:['存档联动','save',saveSettings],
  tracking:['定位与足迹','player',trackingSettings],
+ phone:['手机地图','phone',phoneSettings],
  guidance:['寻宝导航','compass',guidanceSettings],
  appearance:['外观与显示','palette',appearanceSettings],
  window:['窗口与悬浮','window',windowSettings],
@@ -20,13 +21,18 @@ function showSettings(key='save'){
    '<span class="settingsVersion"><span data-app-name translate="no">'+languageUI.brand+'</span> · '+esc(changelog[0].version)+'</span></nav>'+
    '<section id="settingsPage" aria-labelledby="pageTitle"></section><div id="settingsNotice" role="status" hidden></div></div>')
   $('dialogTitle').insertAdjacentHTML('afterbegin',ico('settings'))
-  $('dialogTitle').insertAdjacentHTML('afterend','<label id="languageChoice" translate="no"><span>语言 / Language</span><select id="language" aria-label="语言 / Language"><option value="zh-CN">简体中文</option><option value="en">English</option></select></label>')
+  $('dialogTitle').insertAdjacentHTML('afterend','<label id="languageChoice" translate="no"><span>语言 / Language</span><select id="language" aria-label="语言 / Language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>')
   const picker=$('language')
-  picker.value=languageUI.locale
+  const labelLanguage=()=>{
+   const label={'ja':'言語','zh-CN':'语言 / Language',en:'Language'}[languageUI.locale]
+   picker.previousElementSibling.textContent=label;picker.setAttribute('aria-label',label)
+  }
+  picker.value=languageUI.locale;labelLanguage()
   picker.onchange=()=>{
    try{
     const {language}=prefs({language:picker.value},'/language')
-    languageUI.use(language)
+    languageUI.use(language);labelLanguage()
+    if($('settingsPage')?.dataset.page==='phone')showSettings('phone')
     if(forgeMapActive()&&forge.entry){forge.type='all';prepareSites(false)}
     paint()
     $('settingsQuery').value=''
@@ -75,16 +81,18 @@ function saveSettings(el){
   '<button class="border" data-source="file">'+ico('file')+'选择文件</button>'+
   '<button class="border" data-source="folder">'+ico('folder')+'选择目录</button></div>'+
   '<p id="sourceResult" class="warn" role="status"></p>'+
-  '<p>选择 profile、save 或 save-tx 目录，也可以指定单个 progress.sav 文件。下次启动时恢复自动查找。</p>'+
+  '<p>本页选择仅对本次运行生效。要记住存档来源和范围，请使用新手引导。</p>'+
+  '<button class="link" id="introAgain">'+ico('compass')+'重新打开新手引导</button>'+
   '<div class="settingsFoot"><span>'+ico('lock')+'只读访问游戏存档</span>'+
   (active?'<button class="link" id="disconnect">切回手动模式'+ico('right')+'</button>':'')+'</div>'
+ $('introAgain').onclick=()=>startupGuide.show()
  if(active){
   fillSync()
   $('saveChoice').onchange=e=>{
    sync.choice=e.target.value;sync.version++;sync.error='checking'
    resetTrail();refreshSignal();drawStatus();poll()
   }
-  $('disconnect').onclick=stopSync
+  $('disconnect').onclick=()=>stopSync()
  }
  $('autoConnect').onclick=()=>{
   if(!active){connect();showSync()}
@@ -113,6 +121,7 @@ function appearanceSettings(el){
  flip(toggle,labels)
  toggle.onclick=()=>{$('names').click();flip(toggle,labels)}
  viewOptions(el.querySelector('#settingsLabels').parentElement)
+ sidebar.settings(el)
 }
 const sharedInfo=read('sharedInfo')
 function fillBackup(){

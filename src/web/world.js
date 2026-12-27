@@ -87,6 +87,9 @@ async function loadWorld(){
   const res=await fetch('/world',{headers:auth,cache:'no-store'})
   if(!res.ok)throw Error()
   const {rows,strings}=await res.json()
+  // The v1.0 offline pack has one damaged label shared by two chests.
+  const damaged=strings.indexOf('戒心长刀\ucd29')
+  if(damaged>=0)strings[damaged]='戒心长刀'
   for(const t of Object.values(kinds)){
    if(['base','zgw'].includes(t.id)){
     const lib=t.id==='base'?baseItems:zgwItems
@@ -131,7 +134,7 @@ function worldRefresh(reset=false){
  if(reset){a.page=0;a.focus=null}
  const typed=$('worldSearch').value.trim()
  a.query=typed
- const terms=typed.toLowerCase().split(/\s+/).filter(Boolean)
+ const terms=searchFold(typed).split(/\s+/).filter(Boolean)
  const matches=[],active=a.enabled
  for(const t of Object.values(kinds)){
   if(t.verb){
@@ -142,7 +145,7 @@ function worldRefresh(reset=false){
   for(const p of t.rows){
    if(a.hide&&pointStatus(p)===true||a.here&&layer!==p.l)continue
    if(typed){
-    p.search??=bilingual([t.label,t.title,p.name,p.info,p.near,p.armor?.id,p.armor?.set,layers[p.l],coords(p)].join(' ')).toLowerCase()
+    p.search??=searchFold(searchNames([t.label,t.title,p.name,p.info,p.near,p.armor?.id,p.armor?.set,layers[p.l],coords(p)].join('|')))
     if(!terms.every(q=>p.search.includes(q)))continue
    }
    matches.push(p)

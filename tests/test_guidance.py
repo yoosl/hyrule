@@ -51,7 +51,7 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     wait("!flight && !$('guideHalo').hidden")
     capture('guide-treasure')
     click('#guidePrefs')
-    wait("$('guide-radius') && all('[data-settings]').length===9")
+    wait("$('guide-radius') && all('[data-settings]').length===10")
     click('#settingsFields [data-tune=radar]')
     js("$('guide-radius').value='850';$('guide-radius').dispatchEvent(new Event('change'))")
     assert js("prefs(null,'/guidance').radius===850 && guideOptions.radar && $('quickRadius').value==='850'")

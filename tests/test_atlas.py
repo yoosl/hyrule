@@ -355,7 +355,7 @@ def exercise_window(app,target,alternative,scratch,old_id,active_id,parsed):
             js("$('search').dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))")
             assert js("!$('modal').open")
             click('#settingsButton')
-            wait("settingsOpen() && $('saveChoice') && all('[data-settings]').length===9")
+            wait("settingsOpen() && $('saveChoice') && all('[data-settings]').length===10")
             assert js("$('dialogTitle').textContent==='设置中心' && $('settingsPage').dataset.page==='save'")
             capture('settings-save')
             click('[data-settings=tracking]')
@@ -828,6 +828,24 @@ def test(ui):
                 shutil.copyfile(native,target.with_name('footprint.sav'))
             old,alternative,_=rows[0]
             test_transactions(res,tmp,target)
+            # Stage a selection from a disposable save. Only Finish may make
+            # it the active and remembered source.
+            setup_home=tmp/'onboarding'
+            def setup_app():
+                return Atlas(res,setup_home,lambda:(clone,None,'测试目录'))
+            trial=setup_app()
+            trial.choose=lambda mode,folder:target
+            data=trial.command('/intro',{'preview':'file'})
+            assert data['slots'] and trial.monitor.root==clone and not trial.intro.path.exists()
+            trial.command('/intro',dict(cancel=True))
+            assert not trial.intro.path.exists()
+            data=trial.command('/intro',{'preview':'file'})
+            saved=dict(slot=data['slots'][0]['id'],mode='file',edition='base',layer='ground')
+            trial.command('/intro',saved)
+            restored=setup_app()
+            assert restored.monitor.root==target and restored.intro.status()==dict(saved,first=False)
+            assert restored.monitor.get(saved['slot'])['active']['id']==saved['slot']
+            print('PASS staged picker, cancel and persisted file selection with a disposable save.')
             backup=clone/'save-backup/abcdefabcdefabcdef/slot_00/progress.sav'
             backup.parent.mkdir(parents=True)
             backup.write_bytes(b'bad')

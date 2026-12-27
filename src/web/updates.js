@@ -78,7 +78,7 @@ function paintUpdate(s){
  feed.value=s.source
  feed.title=feed.selectedOptions[0]?.textContent||''
  $('forgetFeed').hidden=!s.source
- $('updateTime').textContent=s.last?'上次检查 '+new Date(s.last*1000).toLocaleTimeString('zh-CN'):'尚未检查'
+ $('updateTime').textContent=s.last?'上次检查 '+new Date(s.last*1000).toLocaleTimeString(languageUI.locale):'尚未检查'
  $('updateResult').hidden=!s.result
  $('updateResult').textContent=s.result||''
  $('updateCache').textContent=updateBytes(s.cache)

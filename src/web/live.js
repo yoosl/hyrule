@@ -35,7 +35,7 @@ function redrawSync(){
  if(chosen)detail(true)
  if(marker&&!chosen)$('list').querySelector('[data-go="'+CSS.escape(marker)+'"]')?.focus({preventScroll:true})
 }
-function stopSync(){
+function stopSync(show=true){
  resetPlayer()
  request('/release-player',{}).catch(()=>{})
  sync.version++;sync.mode='manual';sync.choice='auto';sync.slots=[];sync.error='';sync.last=null;sync.origin=''
@@ -43,7 +43,7 @@ function stopSync(){
  sync.manual=null;sync.owned.clear();sync.opened.clear()
  worldState(null)
  workshopSync(null,'manual')
- drawStatus();redrawSync();showSync();notify('已恢复手动记录')
+ drawStatus();redrawSync();if(show){showSync();notify('已恢复手动记录')}
 }
 function fillSync(){
  const s=sync.last,info=$('syncSummary'),pick=$('saveChoice')
@@ -68,14 +68,14 @@ function fillSync(){
  }
 }
 
-function connect(){
+function connect(choice='auto'){
  resetPlayer()
  worldState(null)
  if(!isLinked())sync.manual=found
  sync.mode='service'
  workshopSync(null,'')
  sync.version++
- sync.choice='auto';sync.slots=[];sync.error='checking';sync.last=null
+ sync.choice=choice;sync.slots=[];sync.error='checking';sync.last=null
  sync.owned.clear();sync.opened.clear();found=new Set()
  drawStatus();redrawSync();poll();refreshSignal()
 }
@@ -282,7 +282,7 @@ $('followPlayer').onclick=()=>motion.paused&&tracking.follow?locatePlayer(true):
 $('modal').addEventListener('close',presentGains)
 document.addEventListener('visibilitychange',presentGains)
 function startSync(){
- connect()
+ startupGuide.begin()
  setInterval(poll,2000)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
 }

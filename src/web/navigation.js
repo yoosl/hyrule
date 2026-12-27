@@ -330,7 +330,7 @@ document.addEventListener('click',e=>{
   case 'pickRoute':
    n.pick=!n.pick
    if(n.pick&&(chosen||exploring)){if(chosen)back(true);if(exploring)exploreMode(false)}
-   if(n.pick&&mobile())panel('full')
+   if(n.pick)panel('full')
    renderNav();break
   case 'useWarp':n.warp=!n.warp;planRoute(true);savePlan();break
   case 'optimize':planRoute(true);savePlan();routeFit(n.legs[0].p.l);break
@@ -418,7 +418,7 @@ function startNavigation(){
  catch{navState.planError=true;notify('图钉与路线文件无法读取，已保留原文件')}
  new ResizeObserver(resize).observe($('map'))
  resize();updateList();fit()
- startSync();startView()
+ startView();startSync()
  loadWorld()
  renderNav()
  document.fonts.ready.then(paint)

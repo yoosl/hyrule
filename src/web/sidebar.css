@@ -1,0 +1,71 @@
+/* Anchor the divider to the map column, including the automatic wider catalog. */
+#sidebarEdge,#sidebarOptions{display:none}
+@media(min-width:781px){
+ .ts-directory{position:relative}
+ #map{grid-column:2;grid-row:1}
+ #navPanel{margin-left:18px}
+ @container (max-width:560px){
+  #legend{left:12px;font-size:12px;gap:7px;padding:7px 10px}
+  #readout{right:12px;bottom:12px;max-width:150px;flex-wrap:wrap;justify-content:flex-end;gap:4px 7px}
+  #coords{order:-1;flex-basis:100%;justify-content:flex-end}
+ }
+ #side{min-width:0;container:sidebar / inline-size}
+ .ts-directory.sideHidden{grid-template-columns:0 minmax(0,1fr)}
+ .sideHidden #side{display:none}
+ body:not(.miniMode) #sidebarEdge{
+  display:block;position:absolute;grid-area:1/2;inset:0 auto 0 0;width:0;z-index:5;
+  pointer-events:none;user-select:none
+ }
+ #sidebarResize,#sidebarToggle{position:absolute;left:0;pointer-events:auto}
+ #sidebarResize{
+  top:0;bottom:0;width:10px;touch-action:none;cursor:col-resize;
+  color:var(--mut);--edge-line:var(--border,#57757294)
+ }
+ #sidebarResize:before{
+  content:"";position:absolute;inset:0 auto 0 0;width:2px;
+  background:transparent;transition:background .15s
+ }
+ #sidebarResize:after{
+  content:"";position:absolute;top:calc(50% - 61px);left:0;height:35px;width:12px;
+  border:1px solid var(--edge-line);border-left:0;border-radius:0 7px 7px 0;
+  background:radial-gradient(circle,currentColor 1px,transparent 1.3px) 2px center / 5px 6px repeat-y,
+             radial-gradient(circle,currentColor 1px,transparent 1.3px) 7px center / 5px 6px repeat-y,var(--panel)
+ }
+ #sidebarResize:is(:hover,:focus-visible),#sidebarEdge.dragging #sidebarResize{color:var(--jade);--edge-line:var(--jade)}
+ #sidebarResize:is(:hover,:focus-visible):before,#sidebarEdge.dragging #sidebarResize:before{background:var(--jade)}
+ #sidebarResize output{display:none}
+ #sidebarEdge.dragging output{
+  display:block;position:absolute;top:calc(50% - 57px);left:21px;
+  white-space:nowrap;border-radius:7px;padding:3px 9px;background:var(--panel);color:var(--jade);font-size:13px
+ }
+ #sidebarToggle{
+  top:calc(50% - 18px);width:24px;height:52px;color:var(--jade);
+  border:1px solid var(--border,#57757294);border-left:none;border-radius:0 11px 11px 0;
+  background:var(--panel);box-shadow:2px 3px 10px #05181636
+ }
+ #sidebarToggle:hover{color:var(--gold);background:var(--bg2)}
+ #sidebarToggle svg{stroke-width:2.3}
+ #sidebarToggle[aria-expanded=false]{top:calc(50% - 26px);width:28px}
+ #sidebarToggle[aria-expanded=false] svg{transform:rotate(180deg)}
+ body:not(.miniMode) #sidebarOptions{display:block;border-top:1px solid var(--line)}
+ #settingsFields #sidebarOptions .trackOptions{margin:0}
+ #sidebarOptions .deskRange{margin:5px 2px 0}
+ #sidebarValue{font-size:13px;margin-left:10px;margin-right:auto}
+ #sidebarAuto{font-size:13px}
+ #sidebarWidth:disabled{opacity:.5}
+}
+@container sidebar (max-width:400px){
+ #views button .ico{display:none}
+}
+@container sidebar (max-width:357px){
+ header,.filters,.tally,.details,#views,footer,#list{--pad:16px}
+ .brand{gap:6px}
+ .brand>svg{width:31px}
+ .brand h1.ts-title{font-size:23px}
+ :lang(ja) .brand h1.ts-title{font-size:21px}
+ #views button{font-size:13px;gap:4px}
+ :is(:lang(en),:lang(ja)) #views button{font-size:12px}
+ .tally{gap:7px}
+ #catalogModes button{min-width:26px}
+ #summary{font-size:12px}
+}

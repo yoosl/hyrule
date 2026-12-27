@@ -2,19 +2,21 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
-import base64, hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
+import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
 
 from saves import Monitor,automatic
 from realtime import LiveTracker
+from first_run import FirstRun
+from phone import PhoneMap,public_point
 from trails import Trails
 from navigation import Navigation
 from updates import Updates
-from atlas_data import data_folder, inventory, resolve_files
+from atlas_data import data_folder, document, inventory, map_landmarks, resolve_files
 
 ROOT=Path(sys._MEIPASS) if getattr(sys,'frozen',False) else Path(__file__).resolve().parent.parent
 HOME=Path(sys.executable).parent if getattr(sys,'frozen',False) else ROOT
 VERSION=(ROOT/'VERSION').read_text('utf8').strip()
-DISPLAY_NAMES={'zh-CN':'海拉鲁大陆','en':'hyrule'}
+DISPLAY_NAMES={'zh-CN':'海拉鲁大陆','en':'hyrule','ja':'ハイラル大陸'}
 
 def window_title(language):
     return DISPLAY_NAMES[language]+' '+VERSION
@@ -27,21 +29,24 @@ def compact(obj):
     return json.dumps(obj,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
 
 def language_assets(full=True):
-    tables={'englishUI':'en.json','englishNames':'names.en.json','englishHistory':'history.en.json'}
+    tables={'englishUI':'en.json','englishNames':'names.en.json','englishHistory':'history.en.json',
+            'japaneseUI':'ja.json','japaneseNames':'names.ja.json','japaneseHistory':'history.ja.json'}
     data=''.join('<script type="application/json" id="'+key+'">'+
-                 compact(json.loads((WEB/file).read_text('utf8')) if full or key=='englishUI' else {})+'</script>'
+                 compact(json.loads((WEB/file).read_text('utf8')) if full or key in ('englishUI','japaneseUI') else {})+'</script>'
                  for key,file in tables.items())
     return data+'<script type="application/json" id="appNames">'+compact(DISPLAY_NAMES)+'</script><script>'+(WEB/'i18n.js').read_text('utf8')+'</script>'
 
 def language_at(home):
     try:
-        if json.loads((home/'language.json').read_text('utf8'))=={'language':'en'}:return 'en'
+        data=json.loads((home/'language.json').read_text('utf8'))
+        if type(data)==dict and set(data)=={'language'} and data['language'] in tuple(DISPLAY_NAMES):
+            return data['language']
     except (OSError,ValueError):pass
     return 'zh-CN'
 
 def release_notes():
     history=[]
-    for line in (ROOT/'更新日志.md').read_text('utf8').splitlines():
+    for line in document(ROOT,'更新日志.md').read_text('utf8').splitlines():
         line=line.strip()
         if line.startswith('## '):
             history.append(dict(version=line[3:].strip(),intro='',items=[]))
@@ -66,6 +71,9 @@ class Resources:
         self.shared=dict(files=len(files),bytes=sum(p.stat().st_size for p in files.values()),
                          updated=sum(p!=DATA/k for k,p in files.items()))
         self.manifest=expected
+        self.fonts={'/fonts/'+name:((WEB/name).read_bytes(),mime) for name,mime in (
+            ('font.css','text/css; charset=utf-8'),('hyrule.ttf','font/ttf'),
+            ('hyrule-bold.woff','font/woff'),('heading.woff','font/woff'),('OFL.txt','text/plain; charset=utf-8'))}
         self.images={}
         tiles={}
         with zipfile.ZipFile(files['images.zip']) as archive:
@@ -105,15 +113,22 @@ class Resources:
                'worldjs':'world.js','worldcss':'world.css',
                'trailjs':'trails.js','trailcss':'trails.css',
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
+        web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
+        web_files.update(connectjs='connect.js',connectcss='connect.css')
         web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
         parts={k:(WEB/v).read_text('utf8') for k,v in web_files.items()}
         parts.update(shared=compact(self.shared),forge=compact(dict(materials=sorted(self.materials),sources=shop['sources'])),wardrobe=compact(self.wardrobe),themes=compact(THEMES),lookup=compact(self.lookup),items=compact(self.items),tiles=compact(tiles),changes=compact(release_notes()),
-                     land=compact(json.loads(files['land.json'].read_text('utf8'))),version=VERSION)
+                     land=compact(map_landmarks(json.loads(files['land.json'].read_text('utf8')))),version=VERSION)
         parts.update(brand=DISPLAY_NAMES['zh-CN'],languages=language_assets(),
-                     titlefont=base64.b64encode((WEB/'heading.woff').read_bytes()).decode('ascii'),
                      localecss=(WEB/'language.css').read_text('utf8'),
-                     helpenglish=(WEB/'help.en.html').read_text('utf8'))
+                     helpenglish=(WEB/'help.en.html').read_text('utf8'),
+                     helpjapanese=(WEB/'help.ja.html').read_text('utf8'))
         book=json.loads((WEB/'handbook.json').read_bytes())
+        jp=json.loads((WEB/'handbook.ja.json').read_bytes())
+        for group in ('weapons','monsters','materials','devices'):
+            for item in book[group]:
+                item['ja'],desc=jp[item['id']]
+                item['desc'].append(desc)
         for key,field in [('photos','photo'),('breaks','unlock')]:
             self.lookup[key]={}
             for group in ('weapons','monsters','materials'):
@@ -223,18 +238,20 @@ class Tracking:
         return result
 
 class Atlas:
-    def __init__(self,resources,home,discover=None):
+    def __init__(self,resources,home,discover=None,*,update_source=''):
         self.assets=resources
         self.home=home
         self.marks=home/'手动进度.json'
         self.layers=home/'地图分类.json'
         self.theme=home/'界面主题.json'
+        self.sidebar=home/'sidebar.json'
         self.window_file=home/'桌面窗口.json'
         self.workplans=home/'强化清单'
         self.desktop=None
         self.desktop_error=None
         self.navigation=Navigation(home,resources)
         self.monitor=Monitor(resources.lookup,discover or (lambda:automatic(HOME)))
+        self.intro=FirstRun(home,self.monitor)
         self.tracking=Tracking(home,resources.items)
         self.live=LiveTracker()
         self.trail=Trails(home)
@@ -242,7 +259,9 @@ class Atlas:
         self.current=None
         self.lock=threading.Lock()
         self.choose=None
-        self.updates=Updates(HOME,home,ROOT,VERSION)
+        self.phone=PhoneMap(resources,WEB,self.phone_location)
+        self.last_fix=None
+        self.updates=Updates(HOME,home,ROOT,VERSION,default_source=update_source)
 
     def checked(self,payload):
         if type(payload) is not dict or payload.get('atlas')!='ZGW-1.1.0' or type(payload.get('labels')) is not bool:
@@ -277,6 +296,18 @@ class Atlas:
                 self.trail.detach()
             return result
 
+    def phone_location(self):
+        # Phone polls never select a profile, read saves or trigger game sampling.
+        with self.lock:
+            if self.current:
+                if self.tracking.options['realtime'] and self.last_fix:
+                    when,choice,fix=self.last_fix
+                    if choice==self.current[0] and time.monotonic()-when<2 and fix:
+                        return dict(source='live',point=public_point(fix))
+                fallback=public_point(self.current[2])
+                if fallback:return dict(source='save',point=fallback)
+            return dict(source='wait',point=None)
+
     def player(self,background=False):
         with self.lock:
             if not self.tracking.options['realtime']:
@@ -285,9 +316,11 @@ class Atlas:
                 return {'status':'waiting'}
             now=time.monotonic()
             recording=self.tracking.options['record']
-            if background and (not recording or now<self.next_sample):
+            if background and (now<self.next_sample or not recording and not self.phone.server):
                 return
             sample=self.live.sample(*self.current)
+            point=sample.get('point') if sample.get('status')=='live' and sample.get('group')==self.current[0][2]['group'] else None
+            self.last_fix=(now,self.current[0],point)
             self.next_sample=now+(.24 if sample['status']=='live' else 1.2)
             if recording:
                 self.trail.observe(sample,now)
@@ -322,6 +355,8 @@ class Atlas:
         return obj
 
     def command(self,path,payload):
+        if path=='/intro':return self.intro.handle(self,payload,atomic_json)
+        if path=='/phone':return self.phone.command(payload)
         if path=='/updates':
             return self.updates.command(payload)
         if path=='/workplan':
@@ -363,13 +398,31 @@ class Atlas:
                 return self.navigation.handle(path,payload,atomic_json)
         if path=='/language':
             if payload is None:return dict(language=language_at(self.home))
-            if type(payload)!=dict or set(payload)!={'language'} or payload['language'] not in ('zh-CN','en'):
+            if type(payload)!=dict or set(payload)!={'language'} or payload['language'] not in tuple(DISPLAY_NAMES):
                 raise ValueError('Unsupported language')
             with self.lock:atomic_json(self.home/'language.json',payload)
             if self.desktop is not None:
                 lang=payload['language']
                 self.desktop.SetLanguage(lang,DISPLAY_NAMES[lang],VERSION)
             return payload
+        if path=='/sidebar':
+            def valid_layout(value):
+                return (type(value) is dict and set(value)=={'width','hidden'}
+                        and type(value['hidden']) is bool
+                        and (value['width'] is None or type(value['width']) is int and 330<=value['width']<=660))
+            with self.lock:
+                if payload is None:
+                    try:
+                        value=json.loads(self.sidebar.read_text('utf-8-sig'))
+                        if valid_layout(value):
+                            return value
+                    except (OSError,ValueError):
+                        pass
+                    return dict(width=None,hidden=False)
+                if not valid_layout(payload):
+                    raise ValueError('Invalid sidebar layout')
+                atomic_json(self.sidebar,payload)
+                return payload
         if path=='/theme':
             with self.lock:
                 if payload is None:
@@ -432,7 +485,7 @@ class Atlas:
             location=self.choose('export',Path.home()/'Documents')
             if not location:
                 return {'cancelled':True}
-            protected=(self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.layers,self.theme,self.home/'language.json',self.window_file,*self.navigation.files.values())
+            protected=(self.intro.path,self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.layers,self.theme,self.sidebar,self.home/'language.json',self.window_file,*self.navigation.files.values())
             if (location.suffix.casefold()!='.json' or location.is_symlink() or
                     location.resolve().is_relative_to(DATA.resolve()) or
                     any(location.resolve().is_relative_to((HOME/sub).resolve()) for sub in ('Update','Backup','UpdateFeed')) or
@@ -462,6 +515,7 @@ class Server(ThreadingHTTPServer):
 
     def server_close(self):
         super().server_close()
+        self.atlas.phone.close()
         with self.atlas.lock:
             self.atlas.current=None
             self.atlas.trail.close()
@@ -504,6 +558,8 @@ class Handler(BaseHTTPRequestHandler):
         app=srv.atlas
         if not post and url.path=='/':
             return self.send(app.assets.page,'text/html; charset=utf-8')
+        if not post and url.path in app.assets.fonts:
+            return self.send(*app.assets.fonts[url.path])
         if not post and url.path in app.assets.guide_icons:
             return self.send(app.assets.guide.read(app.assets.guide_icons[url.path]),'image/webp')
         if not post and url.path in app.assets.images:
@@ -522,7 +578,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(app.command('/tracking',None))
         if not post and url.path=='/world' and not url.query:
             return self.send(app.assets.world)
-        if not post and url.path in ('/layers','/theme','/language','/navigation','/view','/guidance','/desktop') and not url.query:
+        if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop') and not url.query:
             return self.send(app.command(url.path,None))
         if not post and url.path=='/prefs':
             return self.send(app.preferences())
@@ -538,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/language','/navigation','/view','/guidance','/desktop') and not url.query:
+        if post and url.path in ('/intro','/phone','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

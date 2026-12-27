@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 sys.path[:0]=[str(ROOT/'src'),str(ROOT/'tools')]
 from release import ENTRY,ACTIVE,EXTRAS
-from atlas_data import digest as sha, inventory, update_path
+from atlas_data import document, digest as sha, inventory, update_path
 WORK=ROOT/'.build'
 OUT=WORK/'out'
 DEPS=WORK/'deps'
@@ -27,9 +27,9 @@ def licenses():
     def section(title,path):
         return '\n\n'+title+'\n'+'='*60+'\n'+path.read_text('utf8',errors='replace')
     text+=section('Python 3.12',Path(sys.base_prefix)/'LICENSE.txt')
-    text+=section('Figtree',ROOT/'src/web/OFL.txt')
+    text+=section('Hyrule Heading / Noto Sans SC',ROOT/'src/web/OFL.txt')
     text+=section('Purah Pad for TotK Recomp · player layout and version check',ROOT/'src/LICENSE_PURAH_PAD.txt')
-    for package in ('pywebview','pythonnet','clr_loader','cffi','bottle','typing_extensions','pycparser','packaging','setuptools'):
+    for package in ('pywebview','pythonnet','clr_loader','cffi','bottle','typing_extensions','pycparser','packaging','setuptools','segno'):
         info=next(DEPS.glob(package+'-*.dist-info'))
         for file in sorted(info.rglob('LICENSE*')):
             if file.is_file():
@@ -117,7 +117,7 @@ def write_package(tmp,resources,base=None,extras=()):
         z.write(exe,folder+exe.name)
         for filename in extras:z.write(OUT/filename,folder+filename)
         for doc in ('使用说明.md','更新日志.md'):
-            z.write(ROOT/doc,docs+doc)
+            z.write(document(ROOT,doc),docs+doc)
         z.writestr(docs+'第三方许可.txt',licenses())
         if base:
             note=(f"适用于 {base['version']} 共享资源完整版及兼容的后续版本。\n"
@@ -135,7 +135,7 @@ def write_package(tmp,resources,base=None,extras=()):
         if z.read(folder+exe.name)!=exe.read_bytes():
             raise RuntimeError('程序文件校验失败')
         for doc in ('使用说明.md','更新日志.md'):
-            if z.read(docs+doc)!=(ROOT/doc).read_bytes():
+            if z.read(docs+doc)!=document(ROOT,doc).read_bytes():
                 raise RuntimeError('说明文件校验失败')
         if not z.read(docs+'第三方许可.txt') or (base and not z.read(docs+'升级说明.txt')):
             raise RuntimeError('发行说明不完整')
@@ -146,10 +146,12 @@ def write_package(tmp,resources,base=None,extras=()):
     return paths
 
 
-def publish(revision=None,backup_label=None,update_from=None):
+def publish(revision=None,backup_label=None,update_from=None,with_full=False):
     if not exe.is_file():
         raise SystemExit('请先构建 '+NAME)
     base=choose_base(update_from)
+    if with_full and (not base or revision or archive.exists()):
+        raise SystemExit('同时生成完整包和增量包需要新版本和基础版本，且不能覆盖已有完整包。')
     dest=archive if not base else archive.with_name(NAME+'-增量-基于'+update_from+'.zip')
     if revision:
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,32}',revision) or not re.fullmatch(r'[\w-]{1,40}',backup_label or ''):
@@ -158,7 +160,7 @@ def publish(revision=None,backup_label=None,update_from=None):
             raise SystemExit('缺少原版文件，未替换。')
     elif any(path.exists() for path in (target,dest,manifest)):
         raise SystemExit('该版本已经发布。旧文件已保留。请在 VERSION 中指定新的版本号后构建。')
-    if VERSION not in (ROOT/'更新日志.md').read_text('utf8').splitlines()[2]:
+    if VERSION not in document(ROOT,'更新日志.md').read_text('utf8').splitlines()[2]:
         raise SystemExit('请在更新日志顶部补充本版说明。')
     resources=check_client()
     dest.parent.mkdir(exist_ok=True)
@@ -170,12 +172,16 @@ def publish(revision=None,backup_label=None,update_from=None):
                     archive=dest.relative_to(ROOT).as_posix(),archive_sha256=sha(tmp),
                     launcher=ENTRY,bootstrap={n:sha(OUT/n) for n in EXTRAS},
                     layout=1,package='update' if base else 'full',resources=resources,
-                    assets_sha256=resources['images.zip'],changelog_sha256=sha(ROOT/'更新日志.md'),
+                    assets_sha256=resources['images.zip'],changelog_sha256=sha(document(ROOT,'更新日志.md')),
                     wardrobe_sha256=resources['wardrobe.json'],workshop_sha256=resources['workshop.json'],
                     world_sha256={k:resources[k] for k in ('world.json','world_state.json')},
                     hd_sha256={k[3:]:v for k,v in resources.items() if k.startswith('hd/')})
         if base:
             record.update(update_from=update_from,base_archive_sha256=base['archive_sha256'],changed=sorted(paths))
+        if with_full:
+            full=Path(staging)/archive.name
+            write_package(full,resources,None,EXTRAS)
+            record.update(full_archive=archive.relative_to(ROOT).as_posix(),full_archive_sha256=sha(full))
         if revision:
             record['revision']=revision
         info=Path(staging)/manifest.name
@@ -186,7 +192,9 @@ def publish(revision=None,backup_label=None,update_from=None):
             backup=dest.parent/(VERSION+'-'+backup_label)
             install_revision(((staged,target),(tmp,dest),(info,manifest)),backup)
         else:
-            for src,dst in ((exe,target),(tmp,dest),(info,manifest)):
+            pairs=[(exe,target),(tmp,dest)]
+            if with_full:pairs.append((full,archive))
+            for src,dst in [*pairs,(info,manifest)]:
                 copy_checked(src,dst)
         # Keep the new versioned client side by side. Switch the signed pointer last.
         for filename in EXTRAS:
@@ -203,5 +211,6 @@ if __name__=='__main__':
     parser.add_argument('--revision')
     parser.add_argument('--backup-label')
     parser.add_argument('--update-from',help='以指定完整版为基础，仅打包程序、说明与变动的数据')
+    parser.add_argument('--with-full',action='store_true',help='同时生成独立完整包，供新版本本地归档')
     options=parser.parse_args()
-    publish(options.revision,options.backup_label,options.update_from)
+    publish(options.revision,options.backup_label,options.update_from,options.with_full)

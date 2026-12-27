@@ -192,7 +192,12 @@ def test(tmp):
         def check(win):
             try:
                 client.wait_js(win,"document.getElementById('go')?.textContent==='开始修复'",22)
+                client.wait_js(win,"Array.from(document.fonts).some(f=>f.family.includes('Hyrule Heading') && f.status==='loaded')",10)
+                assert win.run_js("getComputedStyle(document.getElementById('files')).fontFamily.includes('Hyrule Heading')")
                 assert win.run_js("document.getElementById('files').textContent")=='workshop.json'
+                win.run_js("languageUI.use('ja')")
+                assert win.run_js("document.querySelector('h1').innerText==='マップデータを修復' && document.getElementById('go').innerText==='修復を開始'")
+                win.run_js("languageUI.use('zh-CN')")
                 win.run_js("document.getElementById('go').click()")
                 client.wait_js(win,"document.getElementById('go').textContent==='打开地图'",25)
                 assert len(resolve_files(root/'data',base['resources']))==23

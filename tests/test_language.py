@@ -49,16 +49,27 @@ def check():
                 assert titles==[name+' '+VERSION],titles
                 assert js("document.title")==titles[0]
                 assert js("document.querySelector('.ts-title').textContent")==name
-                assert js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
+                assert js("""(()=>{
+                    const heading=getComputedStyle(document.querySelector('.ts-title'))
+                    return heading.fontFamily.includes('Hyrule Heading') && heading.fontWeight==='900' &&
+                        [...document.querySelectorAll('body,button,option,input,select,textarea,kbd,.item,h2,small,dialog,svg text')]
+                            .every(e=>getComputedStyle(e).fontFamily===heading.fontFamily)
+                })()""")
                 assert js("Array.from(document.querySelectorAll('[data-app-name]')).every(el=>el.textContent===languageUI.brand)")
             check_title('海拉鲁大陆')
-            js("""void document.fonts.load('24px "Hyrule Heading"','海拉鲁大陆')""")
-            wait("Array.from(document.fonts).some(f=>f.family.includes('Hyrule Heading') && f.status==='loaded')")
+            # Only the three outfit clues in the legacy landmark table should disappear.
+            raw=json.loads((BASE/'data/land.json').read_bytes())
+            clues={'全身充满力量服','快速攀登山崖服','电击抗性增强服'}
+            assert js('land')==[row for row in raw if row[3] not in clues]
+            assert js("atlasWorld.all.filter(p=>p.name.startsWith('戒心长刀')).every(p=>p.name==='戒心长刀')")
+            wait("Array.from(document.fonts).filter(f=>f.family.includes('Hyrule Heading') && f.status==='loaded').length===3")
+            assert app.desktop.Typeface=='Hyrule Heading'
+            assert js("mapTypeface.includes('Hyrule Heading')")
             # 鲁 needs a separate long horizontal between 田 and 日. The text
             # and font family alone cannot detect a missing stroke in the WOFF.
             assert js("""(()=>{
                 const ctx=document.createElement('canvas').getContext('2d')
-                ctx.font='100px "Hyrule Heading"'
+                ctx.font='900 100px "Hyrule Heading"'
                 ctx.fillText('鲁',0,85)
                 const pixels=ctx.getImageData(0,0,100,100).data
                 const ink=y=>Array.from({length:90},(_,x)=>pixels[(y*100+x+5)*4+3]>127)
@@ -109,12 +120,12 @@ def check():
             # when the correct font is first in the computed CSS stack.
             assert js("""(()=>{
                 const ctx=document.createElement('canvas').getContext('2d')
-                ctx.font='100px "Hyrule Heading"'
+                ctx.font='900 100px "Hyrule Heading"'
                 const widths=[74,71,50,72,29,70]
                 return [...languageUI.brand].every((letter,i)=>
                     Math.abs(ctx.measureText(letter).width-widths[i])<0.1)
             })()"""),'English heading uses fallback glyphs'
-            assert js("Object.keys(settingsSections).length===9")
+            assert js("Object.keys(settingsSections).length===10")
             assert js("languageUI.english('监视堡垒')==='Lookout Landing'")
             unlocalized=js("""(()=>{
                 const texts=[...land.map(v=>v[3]),...atlasWorld.all.map(p=>p.name),...forgeData.materials,
@@ -165,18 +176,82 @@ def check():
             time.sleep(.9)
             wait("typeof languageUI!=='undefined' && languageUI.locale==='en' && atlasWorld.loaded")
             check_title('hyrule')
-            js("showSettings('save');$('language').value='zh-CN';$('language').onchange()")
+            js("showSettings('save');$('language').value='ja';$('language').onchange()")
+            wait("document.documentElement.lang==='ja' && $('dialogTitle').textContent==='設定'")
+            check_title('ハイラル大陸')
+            assert language_at(home)=='ja'
+            assert js("searchFold('はいらる')===searchFold('ﾊｲﾗﾙ')")
+            assert js("languageUI.text('按 Ctrl + F6 恢复鼠标操作')==='Ctrl + F6 でマウス操作に戻ります'")
+            assert js("languageUI.text('监视堡垒')==='監視砦' && languageUI.text('典雅发辫')==='優雅な三つ編み'")
+            def japaneseView(selector):
+                content=js("document.querySelector("+json.dumps(selector)+").innerText")
+                if '--detail' in sys.argv:print(selector,content[:460])
+                # Only check distinctive simplified characters. Many kanji are shared.
+                left=re.findall('[一-鿿]*[读档览进选启暂动摄连击获类图标实头导设较汉译载关显编换缩预请红键锁购结录达储层发优转][一-鿿]*',content)
+                assert not left,(selector,sorted(set(left))[:20])
+            for key in js("Object.keys(settingsSections)"):
+                js("showSettings("+json.dumps(key)+")")
+                if key=='appearance':capture('settings-ja')
+                japaneseView('#settingsPage')
+                assert js("$('settingsPage').scrollWidth<=$('settingsPage').clientWidth+1"),key
+            js("$('cancel').click();location.reload()")
+            time.sleep(.9)
+            wait("typeof languageUI!=='undefined' && languageUI.locale==='ja' && atlasWorld.loaded && viewReady")
+            check_title('ハイラル大陸')
+            wait("$('wardrobeView').textContent==='防具図鑑'")
+            capture('ja')
+            from System import Action
+            from System.Drawing import Size
+            oldsize=win.native.ClientSize
+            win.native.Invoke(Action(lambda:setattr(win.native,'ClientSize',Size(990,920))))
+            wait("innerWidth<=990")
+            js("showSettings('appearance')")
+            wait("$('language')?.value==='ja'")
+            assert js("['settingsPage','settingsNav','settingsCenter','dialogHead'].every(k=>$(k).scrollWidth<=$(k).clientWidth+1)")
+            js("$('cancel').click()")
+            win.native.Invoke(Action(lambda:setattr(win.native,'ClientSize',oldsize)))
+            time.sleep(.35)
+            japaneseView('#side')
+            japaneseView('#map')
+            js("$('search').value='優雅な三つ編み';updateList()")
+            assert js("visible.some(a=>a.id==='Armor_SexyGown_Head')")
+            js("openItem(byId.get('Armor_SexyGown_Head'))")
+            wait("$('record').innerText.includes('優雅な三つ編み')")
+            japaneseView('#record')
+            capture('gear-ja')
+            js("back(true);$('reset').click();$('worldView').click();$('worldSearch').value='監視砦';worldRefresh(true)")
+            wait("atlasWorld.matches.length>0")
+            japaneseView('#worldPanel')
+            js("$('handbookOpen').click()")
+            wait("$('dialogTitle').innerText==='ハイラル図鑑'")
+            for page in ('weapons','monsters','materials','cook','suggest','fuse'):
+                press('tab',page)
+                japaneseView('#handbook')
+                assert js("['handbook','hbList','hbDetail'].every(k=>$(k).scrollWidth<=$(k).clientWidth+1)"),page
+                if page=='weapons':
+                    assert js("$('hbDetail').innerText.includes('旅人の剣')")
+                    capture('book-ja')
+                    js("$('hbSearch').value='木の矢';$('hbSearch').dispatchEvent(new Event('input',{bubbles:true}))")
+                    assert js("$('hbList').innerText.includes('木の矢')")
+            js("showHelp()")
+            wait("$('helpSettings')?.innerText==='設定を開く'")
+            js("$('release').click()")
+            wait("$('dialogTitle').textContent==='更新履歴'")
+            assert js("$('dialogBody').innerText.includes('初期設定とスマホマップ')")
+            js("showSettings('save');$('language').value='en';$('language').onchange()")
+            wait("$('wardrobeView').textContent==='Wardrobe'")
+            js("$('language').value='zh-CN';$('language').onchange()")
             wait("$('dialogTitle').textContent==='设置中心' && $('wardrobeView').textContent==='服装图鉴'")
             js("showSettings('appearance')")
             wait("$('themeOptions').innerText.includes('海拉鲁绿')")
             assert language_at(home)=='zh-CN'
             assert js("document.documentElement.lang==='zh-CN'")
             check_title('海拉鲁大陆')
-            assert not re.search(r'(?<![A-Za-z])(?!(?:F6|F7)\b)[A-Z]\d+', (BASE/'更新日志.md').read_text('utf8'))
+            assert not re.search(r'(?<![A-Za-z])(?!(?:F6|F7)\b)[A-Z]\d+', (BASE/'docs/client/更新日志.md').read_text('utf8'))
             result.append('ok')
         except Exception:result.append(traceback.format_exc())
         finally:win.destroy()
     launch(app,run,True)
     assert result==['ok'],result
-    print('PASS Chinese, English, nine settings pages, gear, world, materials, help, changelog, reload and switch back')
+    print('PASS Chinese, English, Japanese, ten settings pages, gear, world, materials, help, changelog, reload and switch back')
 if __name__=='__main__':check()
