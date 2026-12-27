@@ -1,0 +1,65 @@
+name: Hyrule Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: hyrule-windows-main
+  queue: max
+
+jobs:
+  client:
+    if: github.repository == 'yoosl/hyrule' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Identify a merged PR and calculate its version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B tools/ci_build.py plan
+      - name: Run packaging and version tests
+        if: steps.plan.outputs.build == 'yes'
+        run: |
+          python -I -B tests/test_shared_data.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -B tests/test_release_ci.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem src/web/*.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Install pinned build dependencies
+        if: steps.plan.outputs.build == 'yes'
+        run: python -I -B -m pip install --disable-pip-version-check --no-deps --target .build/deps -r tools/requirements.txt
+      - name: Compile Windows client without the release key
+        if: steps.plan.outputs.build == 'yes'
+        run: python -S -B tools/build.py --unsigned
+      - name: Validate the executable, resources and package contents
+        if: steps.plan.outputs.build == 'yes'
+        run: python -I -B tools/ci_build.py collect
+      - name: Store candidate for offline signing
+        if: steps.plan.outputs.build == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.plan.outputs.artifact }}
+          path: .build/candidate/
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 1

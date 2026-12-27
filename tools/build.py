@@ -1,7 +1,10 @@
 """Produce an unpublished Windows x64 build. Publishing is a separate step."""
-import sys,os,re,json,tempfile
+import sys,os,re,json,tempfile,argparse
 from pathlib import Path
 
+parser=argparse.ArgumentParser()
+parser.add_argument('--unsigned',action='store_true',help='Build a candidate for the offline signer')
+args=parser.parse_args()
 ROOT=Path(__file__).resolve().parent.parent
 WORK=ROOT/'.build'
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'src')]
@@ -62,5 +65,6 @@ with tempfile.TemporaryDirectory(dir=WORK,prefix='bundle-') as tmp:
     index.write_text(json.dumps(resources,sort_keys=True),'utf8')
     options+=['--add-data',str(index)+os.pathsep+'.','--specpath',tmp,'--workpath',str(Path(tmp)/'work')]
     PyInstaller.__main__.run([*options,str(ROOT/'src/client.py')])
-sign_build(version,WORK/'out'/(name+'.exe'),resources)
+if not args.unsigned:
+    sign_build(version,WORK/'out'/(name+'.exe'),resources)
 print(WORK/'out'/(name+'.exe'))
