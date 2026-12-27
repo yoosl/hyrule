@@ -55,6 +55,7 @@ for excluded in ('matplotlib','tkinter','numpy','IPython','PIL','PyQt5','PySide6
 options+=['--add-data',str(ROOT/'src/web')+os.pathsep+'src/web']
 options+=['--add-data',str(ROOT/'data/compass.ico')+os.pathsep+'data']
 options+=['--add-data',str(WORK/'out/Updater.exe')+os.pathsep+'.']
+options+=['--add-data',str(WORK/'out/hyrule.exe')+os.pathsep+'entry']
 options+=['--add-data',str(window_dll)+os.pathsep+'src']
 for doc in ('VERSION','更新日志.md'):
     options+=['--add-data',str(document(ROOT,doc))+os.pathsep+'.']

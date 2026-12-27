@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>《塞尔达传说 王国之泪》实时地图与收集助手</strong><br>
-  <sub>v1.2.5 · Windows x64 · 简体中文 / English / 日本語</sub>
+  <sub>v1.2.6 · Windows x64 · 简体中文 / English / 日本語</sub>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 
 ## 快速开始
 
-1. **解压完整包**。发布后请在对应版本的 Assets 中选择完整包，如 `hyrule-v1.2.5.zip`，保留 `data`、`atlas-release.json` 和带版本号的程序。GitHub 自动生成的 `Source code` 压缩包不含可执行程序。
+1. **[下载单文件版 hyrule.exe](https://github.com/yoosl/hyrule/releases/latest/download/hyrule.exe)**。可放在桌面或其他位置，首次启动会校验并释放地图资源到 `%LOCALAPPDATA%\hyrule\Runtime`，无需联网解压。
 2. **双击 `hyrule.exe`**。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。无需安装 Python，也无需把程序放进游戏或 `mods` 文件夹。
 3. **选择存档**。首次启动可自动查找存档，也可指定目录、单个 `progress.sav` 或使用手动记录。只玩原版时，把服装范围设为「原版」即可。
 
@@ -127,9 +127,11 @@
 <details>
 <summary>以后如何更新？</summary>
 
-新安装默认从 GitHub 的 `yoosl/hyrule` 检查正式版。更新前会列出版本、日志和下载量，确认后只下载变化或缺失的文件。若已有自己的设置，在「设置 → 关于与更新」中可手动添加 GitHub 源 `yoosl/hyrule`，也可关闭自动检查。尚无正式版或暂时离线时，地图仍可使用。
+新安装默认从 GitHub 的 `yoosl/hyrule` 检查正式版。单文件版可在后台下载变化或缺失的文件，点「安装并重启地图」后才会切换版本。原下载文件可一直用于启动已更新的版本。若已有自己的设置，在「设置 → 关于与更新」中可手动添加 GitHub 源 `yoosl/hyrule`，也可关闭自动检查。尚无正式版或暂时离线时，地图仍可使用。
 
-离线升级请选择对应版本的 `-update.zip` 导入。首次安装和需要旧版的用户，请从对应 Release 下载完整 ZIP，解压到独立目录后打开 `hyrule.exe`。同为 v1.2.2 的早期构建需要手动解压一次完整包。附件中的 `latest.json` 和 `.bin` 由客户端读取，无需手动下载。
+已有文件夹版可正常升级到 v1.2.6，在「设置 → 关于与更新」中点「导出单文件版」，选择空目录保存。原目录保留，设置和进度在同一 Windows 用户下共享。关闭所有地图后，按住 Shift 双击单文件版并确认可移除本机运行文件。
+
+离线升级请选择对应版本的 `-update.zip` 导入。需要固定使用某个历史版本时，请从对应 Release 下载完整 ZIP，解压到独立目录，保留全部文件后打开 `hyrule.exe`。附件中的 `latest.json` 和 `.bin` 由客户端读取，无需手动下载。
 
 </details>
 

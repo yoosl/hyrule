@@ -143,15 +143,25 @@ def package_build(source,meta,changed,issued,cfg,preview):
     update=name+'-update.zip'
     write_zip(dest/full,complete)
     write_zip(dest/update,delta)
+    single=version(v)>=(1,2,6)
+    if single:
+        # The offline worker uses its installed copy, never a module in the candidate.
+        if HOME.name=='tools':
+            sys.path.insert(0,str(HOME.parent/'src'))
+        from single_file import pack
+        pack(source/LAUNCHER,dest/LAUNCHER,signed,info,inputs)
     link=f'https://github.com/{REPO}/releases/download/{v}/'
     notes=['## Windows x64','',f'- [完整包]({link}{full}) · 解压后运行 hyrule.exe',
            f'- [离线增量包]({link}{update}) · 适用于 v1.0 共享资源完整版及兼容的较新版本',
            f'- [历史版本](https://github.com/{REPO}/releases)','',
            '客户端会自行读取 latest.json 和 .bin 文件。','', '## 本版变化','']
+    if single:
+        notes[2:2]=[f'- [单文件版 hyrule.exe]({link}hyrule.exe) · 下载后直接运行，首次使用可离线初始化',
+                    '- 旧版可继续增量更新，或在「关于与更新」中导出单文件版。']
     for line in meta['notes']:
         notes.append('- '+re.sub(r'[\x60<>\[\]@!\\*_#]','',line))
     notes.extend(['',f'合并记录 #{meta["pr"]}','','## SHA-256','',
-                  *[f'- {k}  {digest(dest/k)}' for k in (full,update)]])
+                  *[f'- {k}  {digest(dest/k)}' for k in ((LAUNCHER,full,update) if single else (full,update))]])
     (source/'Release.md').write_text('\n'.join(notes)+'\n','utf8',newline='\n')
     return dest
 

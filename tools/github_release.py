@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/d) for d in ('tools', 'src', '.build/deps')]
 import publish
 import update_feed
+from single_file import pack
 from atlas_data import FILES, digest, update_path
 from update_sources import ACTIVE, OFFICIAL_FEED, Package
 from updates import number, verify
@@ -88,6 +90,9 @@ def release_notes(info, archives, base, online):
     links = f'https://github.com/{REPO}/releases'
     lines = ['## Windows x64', '', '完整解压后启动 **hyrule.exe**。运行需要 Microsoft Edge WebView2。', '']
     for name in archives:
+        if name=='hyrule.exe':
+            lines.insert(2, f'- [单文件版 hyrule.exe]({links}/download/{version}/hyrule.exe) · 下载后直接运行，无需解压。')
+            continue
         caption = ('离线增量包，适用于 '+base+' 共享资源完整版及兼容的较新版本'
                    if name.endswith('-update.zip') else '完整包，适用于首次安装和独立保留旧版')
         lines.append(f'- [{caption}]({links}/download/{version}/{name})')
@@ -114,6 +119,11 @@ def verify_folder(folder, expected, notes):
 
 
 def prepare(version, destination=DEST):
+    with tempfile.TemporaryDirectory(prefix='hyrule-assets-') as tmp:
+        return prepare_files(version,destination,Path(tmp))
+
+
+def prepare_files(version,destination,tmp):
     meta = release_record(version)
     full, raw, info = checked_zip(meta, False)
     archives = {f'hyrule-{version}.zip': full}
@@ -124,6 +134,21 @@ def prepare(version, destination=DEST):
         check(base and base['archive_sha256'] == meta['base_archive_sha256']
               and sorted(publish.package_paths(meta['resources'], base)) == meta['changed'], '增量包基础版本不匹配。')
         archives[f'hyrule-{version}-update.zip'] = delta
+    if number(version)>=(1,2,6):
+        with zipfile.ZipFile(full) as z:
+            prefix=f'hyrule-{version}/'
+            launcher=tmp/'entry.exe'
+            launcher.write_bytes(z.read(prefix+'hyrule.exe'))
+            inputs={}
+            for key in info['files']:
+                name=meta['entry'] if key=='program' else 'data/'+key
+                path=tmp/name
+                path.parent.mkdir(parents=True,exist_ok=True)
+                with z.open(prefix+name) as src,path.open('xb') as dst:
+                    shutil.copyfileobj(src,dst)
+                inputs[key]=path
+            pack(launcher,tmp/'hyrule.exe',raw,info['files'],inputs)
+            archives['hyrule.exe']=tmp/'hyrule.exe'
     sums = {name: digest(path) for name, path in archives.items()}
     folder = destination/version
     latest = version == VERSION

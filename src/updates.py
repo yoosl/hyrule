@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.error import HTTPError,URLError
 from http.client import HTTPException
+from single_file import pack
 from atlas_data import digest,update_path,FILES,data_folder
 from update_sources import program_name,ACTIVE,OFFICIAL_FEED,MAX_META,UpdateError,Package,open_feed,ranged,source_url
 
@@ -101,13 +102,16 @@ class Updates:
     def __init__(self,root,home,bundle,version,*,default_source=''):
         self.root,self.bundle,self.version=root,bundle,version
         self.pref=home/'在线更新.json'
+        single=(root/'.hyrule-single').is_file()
         self.view=dict(phase='idle',automatic=True,source='',sources=[],current=version,last=0,
+                       single=single,background=single,canExport=(bundle/'entry/hyrule.exe').is_file(),
                        message='可检查本地发布清单，或配置在线更新源。',result='',cache=0,removed=0)
         try:
             state=json.loads(self.pref.read_text('utf8'))
             source=source_url(state['source'],True)
             saved=list(dict.fromkeys(source_url(s,True) for s in [source]+state.get('sources',[]) if s))
-            self.view.update(source=source,sources=saved,automatic=state['automatic'] is True)
+            self.view.update(source=source,sources=saved,automatic=state['automatic'] is True,
+                             background=state.get('background',False) is True)
         except FileNotFoundError:
             # A saved empty source is an explicit local-only choice. Only default new installs.
             if default_source and not (root/'UpdateFeed/latest.json').is_file():
@@ -164,14 +168,16 @@ class Updates:
         self.change(phase=phase,message=msg)
         threading.Thread(target=self.run,args=(fn,),daemon=True).start()
 
-    def configure(self,url,auto,saved):
+    def configure(self,url,auto,saved,background=None):
+        if background is None:background=self.view['background']
+        if type(background)!=bool:raise ValueError()
         if type(auto)!=bool:raise ValueError()
         sources=list(dict.fromkeys(s for s in [url]+saved if s))[:20]
-        atomic(self.pref,json.dumps(dict(automatic=auto,source=url,sources=sources)).encode())
+        atomic(self.pref,json.dumps(dict(automatic=auto,source=url,sources=sources,background=background)).encode())
         if url!=self.view['source']:
             self.plan=self.archive=None
             self.change(phase='idle',last=0,message='更新源已切换。')
-        self.change(automatic=auto,source=url,sources=sources)
+        self.change(automatic=auto,source=url,sources=sources,background=background)
 
     def choose(self,action):
         path=self.pick('folder' if action=='folder' else 'zip') if self.pick else None
@@ -194,7 +200,7 @@ class Updates:
         action=msg.get('action')
         with self.lock:
             phase=self.view['phase']
-            busy=phase in ('checking','downloading','installing','cleaning')
+            busy=phase in ('checking','downloading','installing','cleaning','exporting')
             if action=='status':return dict(self.view)
             if action=='startup':
                 if self.started or busy:return dict(self.view)
@@ -207,7 +213,7 @@ class Updates:
             if action=='configure':
                 url=msg.get('source')
                 url=source_url(url,url in self.view['sources'])
-                self.configure(url,msg.get('automatic'),self.view['sources'])
+                self.configure(url,msg.get('automatic'),self.view['sources'],msg.get('background'))
             elif action=='forget':
                 old=self.view['source']
                 self.configure('',self.view['automatic'],[s for s in self.view['sources'] if s!=old])
@@ -217,6 +223,8 @@ class Updates:
                 self.begin('checking','请选择文件或发布目录…',lambda:self.choose(action))
             elif action=='scan':
                 self.begin('checking','正在核对已安装版本的地图资源…',self.scan)
+            elif action=='single' and phase not in ('available','paused','ready') and self.view['canExport'] and not self.block_install:
+                self.begin('exporting','正在制作单文件版…',self.export_single)
             elif action=='clean':
                 self.begin('cleaning','正在清理更新缓存…',self.clear)
             elif action=='download' and phase in ('available','paused') and self.plan:
@@ -229,13 +237,72 @@ class Updates:
             else:raise ValueError()
             return dict(self.view)
 
+    def export_single(self):
+        path=self.pick('single') if self.pick else None
+        if not path:
+            self.change(phase='idle',message='未选择文件或目录。')
+            return
+        if path.suffix.lower()!='.exe':path=path.with_suffix('.exe')
+        if path.exists():raise UpdateError('该文件已存在，请选择空目录或其他文件名。')
+        raw,release=self.installed()
+        files=release['files']
+        inputs={}
+        for key,item in files.items():
+            inputs[key]=next((p for p in candidates(self.root,release,key) if match(p,item)),None)
+            if not inputs[key]:raise UpdateError('请先校验并修复地图资源。')
+        pack(self.bundle/'entry/hyrule.exe',path,raw,files,inputs)
+        self.change(phase='idle',message='单文件版已导出。请双击新文件启动，原目录和个人记录已保留。')
+
+    def prune_history(self):
+        # Retire only signed, exact copies superseded by both the active and rollback releases.
+        folder=safe(self.root/'Backup/history',self.root)
+        if not folder.is_dir():return
+        current=self.installed()[1]
+        previous=verify(read_small(safe(self.root/'Backup/previous.json',self.root)),False)
+        if missing(self.root,current) or missing(self.root,previous):return
+        floor=min(number(current['version']),number(previous['version']))
+        for path in folder.glob('v*.json'):
+            try:
+                stale=verify(read_small(safe(path,self.root)),False)
+                if path.name!=stale['version']+'.json' or number(stale['version'])>=floor:continue
+                exe=safe(self.root/program_name(stale),self.root)
+                if exe.exists():
+                    if not match(exe,stale['files']['program']):continue
+                    exe.unlink()
+                for key,item in stale['files'].items():
+                    if key=='program' or item in (current['files'][key],previous['files'][key]):continue
+                    obj=safe(self.root/'data'/update_path(key,item['sha256']),self.root)
+                    if match(obj,item):obj.unlink()
+                path.unlink()
+            except (OSError,UpdateError):continue
+
+    def tidy(self):
+        with exclusive(self.root):
+            self.sweep(automatic=True)
+            self.prune_history()
+
+    def after_upgrade(self):
+        def later():
+            # The installer still owns the lock until its trial has returned.
+            for _ in range(12):
+                time.sleep(1)
+                try:
+                    self.tidy()
+                    return
+                except (UpdateError,OSError):continue
+        threading.Thread(target=later,daemon=True).start()
+
     def startup(self):
         try:
             if not self.block_install and (self.root/'Update/stage').is_dir():
-                with exclusive(self.root):self.sweep(automatic=True)
+                self.tidy()
         except (OSError,UpdateError):pass
         if self.recovery:self.scan()
-        elif self.view['automatic']:self.check()
+        elif self.view['automatic']:
+            self.check()
+            if self.view['background'] and self.view['phase']=='available' and self.plan and not self.block_install:
+                self.change(phase='downloading',message='正在后台下载更新…',rate=0,index=0,file='')
+                self.download()
         else:self.change(phase='idle',message='自动检查已关闭，可随时手动检查。')
 
     def stage(self,raw):

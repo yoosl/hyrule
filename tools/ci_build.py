@@ -119,10 +119,11 @@ def collect():
     bundle=CArchiveReader(str(exe))
     # Treat bundled paths as Windows paths even in local tests.
     paths={n.replace('\\','/'):n for n in bundle.toc}
-    for key in ('VERSION','更新日志.md','resources.json','src/web/page.html','src/AtlasWindow.dll','Updater.exe'):
+    for key in ('VERSION','更新日志.md','resources.json','src/web/page.html','src/AtlasWindow.dll','entry/hyrule.exe','Updater.exe'):
         require(key in paths,'Missing bundled file '+key)
     require(bundle.extract(paths['VERSION']).decode().strip()==info['version'],'Wrong embedded version')
     require(bundle.extract(paths['更新日志.md'])==(ROOT/'docs/client/更新日志.md').read_bytes(),'Stale notes')
+    require(bundle.extract(paths['entry/hyrule.exe'])==(publish.OUT/'hyrule.exe').read_bytes(),'Bundled launcher mismatch')
     resources=inventory(ROOT/'data')
     require(set(resources)==set(FILES) and json.loads(bundle.extract(paths['resources.json']))==resources,
             'Embedded inventory is inconsistent')
