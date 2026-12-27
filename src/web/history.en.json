@@ -1,4 +1,8 @@
 {
+ "便携版与版本管理": "Portable app and version management",
+ "轻量启动器和地图资源随完整包一同提供。保留同级 data 文件夹即可离线使用。": "The full ZIP includes a small launcher and the maps. Keep the data folder beside the launcher for offline use.",
+ "可导出便携版，查看磁盘占用，清理过期版本，或回退到已验证的上一版本。": "Export a portable copy, check disk use, remove obsolete versions or return to the verified previous version.",
+ "更新前检查空间与写入权限。更新成功后同步已识别的启动器和说明文件，离线修复支持新版及旧版完整包。": "Updates check space and write access, then refresh recognized launchers and guides. Offline repair works with both new and older full ZIPs.",
  "单文件启动与后台更新": "Single-file launch and background updates",
  "解压完整包后，双击 hyrule.exe 即可离线启动。地图资源放在同级的 data 文件夹内，更新文件和版本程序收在 data 下的 .hyrule 目录。": "Extract the full ZIP and double-click hyrule.exe to run offline. Maps are stored in the adjacent data folder. Updates and versioned programs are in data/.hyrule.",
  "在「关于与更新」中可导出单文件版。原有设置、图钉和收集记录会保留。": "Export a single-file copy from About & updates. Preferences, pins and collection records are preserved.",

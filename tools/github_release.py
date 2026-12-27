@@ -104,6 +104,8 @@ def release_notes(info, archives, base, online):
     lines += [f'- [全部历史版本]({links})', '']
     if version == 'v1.2.2':
         lines += ['早期同为 v1.2.2 的构建请将完整包解压到新目录一次，原有用户设置和记录会保留。', '']
+    if number(version)>=(1,2,7):
+        lines += ['请保留与 `hyrule.exe` 同级的 `data` 文件夹。旧版可在「关于与更新」中导出便携版。', '']
     if version == 'v1.2.6':
         lines += ['**同级 data 目录修订**　请将完整 ZIP 解压到新的可写文件夹，双击 `hyrule.exe`。'
                   '地图保存在旁边的 `data`，程序和更新放在 `data/.hyrule`。早期 v1.2.6 用户请重新下载完整包。'

@@ -59,3 +59,11 @@
  #settingsPage[data-page=updates] .settingsFoot{align-items:flex-start;flex-wrap:wrap}
  .updateTop strong{font-size:17px}
 }
+
+#diskStats:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:12px 0}
+#diskStats>div{display:grid;gap:5px;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+#diskStats strong{color:var(--text);font-weight:normal;font-size:14px;font-variant-numeric:tabular-nums}
+#singleSettings .exports,#confirmRollback .maintainActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#singleSettings .exports button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;flex:1 1 140px;font-size:13px}
+#singleSettings .exports .ico{width:15px;height:15px}
+#settingsFields #entryNotice,#settingsFields #confirmRollback p{color:var(--gold);margin-top:8px}

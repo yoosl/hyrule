@@ -57,10 +57,14 @@ options+=['--add-data',str(ROOT/'data/compass.ico')+os.pathsep+'data']
 options+=['--add-data',str(WORK/'out/Updater.exe')+os.pathsep+'.']
 options+=['--add-data',str(WORK/'out/hyrule.exe')+os.pathsep+'entry']
 options+=['--add-data',str(window_dll)+os.pathsep+'src']
-for doc in ('VERSION','更新日志.md'):
+for doc in ('VERSION','更新日志.md','使用说明.md'):
     options+=['--add-data',str(document(ROOT,doc))+os.pathsep+'.']
 options+=['--add-data',str(ROOT/'src/LICENSE_PURAH_PAD.txt')+os.pathsep+'src']
 with tempfile.TemporaryDirectory(dir=WORK,prefix='bundle-') as tmp:
+    from publish import licenses
+    notice=Path(tmp)/'第三方许可.txt'
+    notice.write_bytes(licenses())
+    options+=['--add-data',str(notice)+os.pathsep+'.']
     index=Path(tmp)/'resources.json'
     resources=inventory(ROOT/'data')
     index.write_text(json.dumps(resources,sort_keys=True),'utf8')

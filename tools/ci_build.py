@@ -124,6 +124,7 @@ def collect():
     require(bundle.extract(paths['VERSION']).decode().strip()==info['version'],'Wrong embedded version')
     require(bundle.extract(paths['更新日志.md'])==(ROOT/'docs/client/更新日志.md').read_bytes(),'Stale notes')
     require(bundle.extract(paths['entry/hyrule.exe'])==(publish.OUT/'hyrule.exe').read_bytes(),'Bundled launcher mismatch')
+    require(bundle.extract(paths['使用说明.md'])==(ROOT/'docs/client/使用说明.md').read_bytes(),'Stale guide')
     resources=inventory(ROOT/'data')
     require(set(resources)==set(FILES) and json.loads(bundle.extract(paths['resources.json']))==resources,
             'Embedded inventory is inconsistent')

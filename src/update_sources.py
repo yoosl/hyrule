@@ -101,9 +101,10 @@ class Package:
                     raise UpdateError('压缩包包含不受支持的路径或重复条目。')
                 self.names[name]=entry.file_size
         self.prefix=''
+        self.embedded=None
 
     def manifest(self):
-        matches=[k for k in self.names if k==ACTIVE or k.endswith('/'+ACTIVE) and k.count('/')==1]
+        matches=[k for k in self.names if k in (ACTIVE,'data/.hyrule/'+ACTIVE) or k.endswith('/'+ACTIVE) and k.count('/')==1]
         if len(matches)!=1 or self.names[matches[0]]>MAX_META:
             raise UpdateError('未找到唯一的签名清单，请使用 v1.1 以后的地图发行包。')
         self.prefix=matches[0][:-len(ACTIVE)]
@@ -113,13 +114,56 @@ class Package:
         item=release['files'][key]
         paths=[program_name(release)] if key=='program' else [
             'data/'+update_path(key,item['sha256']),'data/'+key]
+        if self.prefix=='data/.hyrule/' and key!='program':
+            return next((p for p in paths if self.names.get(p)==item['size']),None)
         for part in paths:
             for name,n in self.names.items():
                 if name!=self.prefix+part and not (repair and name.endswith('/'+part) and name.count('/')==part.count('/')+1):
                     continue
                 if n==item['size']:return name
+        if repair and key!='program' and self.names.get('hyrule.exe',0)>2*1024**2:
+            if self.embedded is None:self.read_embedded()
+            part=self.embedded.get(key)
+            if part and part[1]==item:return part
         return None
+
+    def read_embedded(self):
+        # v1.2.6 delivered resources inside the EXE. Read bytes only, never
+        # execute or extract the launcher from an archive selected for repair.
+        from single_file import MAGIC
+        from updates import verify
+        self.embedded={}
+        size=self.names['hyrule.exe']
+        if size>1073741824+3*1024**2:return
+        with zipfile.ZipFile(self.path) as z,z.open('hyrule.exe') as stream:
+            stream.seek(size-16)
+            n=int.from_bytes(stream.read(4),'little')
+            if stream.read(12)!=MAGIC or not 0<n<=MAX_META:return
+            stream.seek(size-16-n)
+            files=verify(stream.read(n),False)['files']
+            pos=size-16-n-sum(f['size'] for f in files.values())
+            if not 0<pos<=2*1024**2:return
+            for k in sorted(files):
+                self.embedded[k]=(pos,files[k])
+                pos+=files[k]['size']
 
     def open(self,name):
         with zipfile.ZipFile(self.path) as z:
-            return z.open(name)
+            if not isinstance(name,tuple):return z.open(name)
+            import tempfile
+            offset,item=name
+            dst=tempfile.SpooledTemporaryFile(max_size=4*1024**2)
+            try:
+                with z.open('hyrule.exe') as stream:
+                    stream.seek(offset)
+                    left=item['size']
+                    while left:
+                        chunk=stream.read(min(left,1024**2))
+                        if not chunk:raise UpdateError('离线包不完整，请重新选择。')
+                        dst.write(chunk)
+                        left-=len(chunk)
+                dst.seek(0)
+                return dst
+            except BaseException:
+                dst.close()
+                raise

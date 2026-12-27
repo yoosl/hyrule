@@ -31,7 +31,7 @@ def pick(win,mode,folder,home=USER):
     if not folder.is_dir():
         folder=Path.home()
     def invoke():
-        if mode=='folder':
+        if mode in ('folder','portable'):
             chosen=win.create_file_dialog(webview.FileDialog.FOLDER,directory=str(folder))
         elif mode=='zip':
             chosen=win.create_file_dialog(webview.FileDialog.OPEN,directory=str(folder),
@@ -93,7 +93,7 @@ def launch(app,verify=None,hidden=False,show_intro=None):
                      min_size=(min(width,750),min(height,550)),hidden=hidden,
                      background_color='#102322',text_select=True)
             app.choose=lambda action,folder:pick(win,action,folder,app.home)
-            app.updates.pick=lambda mode:pick(win,mode,Path.home()/'Desktop' if mode=='single' else HOME/'发行包' if mode=='zip' and (HOME/'发行包').is_dir() else HOME,app.home)
+            app.updates.pick=lambda mode:pick(win,mode,Path.home()/'Desktop' if mode in ('single','portable') else HOME/'发行包' if mode=='zip' and (HOME/'发行包').is_dir() else HOME,app.home)
             def prepare_window():
                 try:
                     attach_desktop(app,win,dll,hidden)
@@ -226,7 +226,10 @@ def smoke(app):
             status['companion']=True
             win.run_js("document.querySelector('[data-settings=updates]').click()")
             wait_js(win,"$('updateCheck') && updateView.state?.phase==='latest'")
-            wait_js(win,"$('updateBackground') && $('singleExport')")
+            wait_js(win,"$('updateBackground') && $('singleExport') && $('portableExport') && $('rollback')")
+            if app.updates.portable:
+                wait_js(win,"!$('diskStats').hidden && !!$('diskMaps').textContent")
+                status['portable']=True
             if getattr(sys,'frozen',False):
                 wait_js(win,"!$('singleSettings').hidden && updateView.state.canExport")
             status['singleFile']=win.run_js("Boolean(updateView.state.canExport)")
@@ -338,7 +341,8 @@ def trial(nonce,diagnostic):
                 while time.monotonic()<end:
                     if verify_release((HOME/'atlas-release.json').read_bytes(),False)['version']==VERSION:
                         app.updates.block_install=False
-                        if not diagnostic:app.updates.after_upgrade()
+                        if not diagnostic:
+                            app.updates.after_upgrade(lambda:win.run_js("updateTask('status')"))
                         app.updates.change(result='更新成功，当前版本为 '+VERSION+'。')
                         if diagnostic:win.destroy()
                         else:win.run_js("updateTask('status');notify('更新成功 · '+changelog[0].version)")
@@ -367,7 +371,7 @@ def recover(home=HOME,user=USER,verify=None):
     def reopen():
         # A single-file entry can be renamed or moved. Restart the running
         # verified client after repair, not a guessed path beside the assets.
-        entry=Path(sys.executable) if getattr(sys,'frozen',False) and (home/'.hyrule-single').is_file() else home/'hyrule.exe'
+        entry=Path(sys.executable) if getattr(sys,'frozen',False) and ((home/'.hyrule-single').is_file() or home.name=='.hyrule') else home/'hyrule.exe'
         subprocess.Popen([entry],cwd=home,creationflags=subprocess.CREATE_NO_WINDOW,
                          env=dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT='1'))
         win.destroy()
