@@ -1,5 +1,5 @@
 """K12. Test the actual release writer and resolver against disposable fixture files."""
-import json
+import base64, json
 from pathlib import Path
 import sys
 import tempfile
@@ -85,11 +85,15 @@ class SharedData(unittest.TestCase):
     def test_paired_archives_are_immutable(self):
         out=self.root/'out'
         out.mkdir()
-        for name in publish.EXTRAS:
-            (out/name).write_text(name,'utf8')
+        (out/publish.ENTRY).write_bytes(b'MZ'+b'x'*2046)
         base=dict(self.base,archive_sha256='a'*64)
         (self.root/'更新日志.md').write_text('# hyrule\n\n## '+publish.VERSION+'\n','utf8')
         (self.data/'land.json').write_bytes(b'updated')
+        inputs={'program':self.exe,**{k:self.data/k for k in FILES}}
+        files={k:dict(size=p.stat().st_size,sha256=publish.sha(p)) for k,p in inputs.items()}
+        info=dict(version=publish.VERSION,brand='hyrule',files=files)
+        raw=json.dumps(dict(payload=base64.b64encode(json.dumps(info).encode()).decode())).encode()
+        (out/publish.ACTIVE).write_bytes(raw)
         full=self.root/'发行包'/(publish.NAME+'.zip')
         record=self.root/'versions'/(publish.VERSION+'.json')
         with patch.object(publish,'target',self.install), patch.multiple(publish,
@@ -102,9 +106,21 @@ class SharedData(unittest.TestCase):
             self.assertEqual(meta['full_archive_sha256'],publish.sha(full))
             self.assertEqual(meta['archive_sha256'],publish.sha(self.root/meta['archive']))
             with zipfile.ZipFile(full) as z:
-                self.assertEqual(z.read(publish.NAME+'/data/land.json'),b'updated')
+                self.assertEqual([k for k in z.namelist() if k.lower().endswith('.exe')],['hyrule.exe'])
+                self.assertTrue(z.read('hyrule.exe').startswith(b'MZ'))
+            from release_archives import check_archive
+            from update_sources import Package
+            for archive,delta in ((full,False),(self.root/meta['archive'],True)):
+                received,recorded=check_archive(archive,publish.VERSION,delta,lambda *_:info,
+                                                publish.sha(out/publish.ENTRY),meta['changed'],meta['changelog_sha256'])
+                self.assertEqual(received,raw)
+            pkg=Package(self.root/meta['archive'])
+            self.assertEqual(pkg.manifest(),raw)
+            self.assertEqual(pkg.member(info,'program'),'payload/'+self.exe.name)
+            self.assertTrue(pkg.member(info,'land.json').startswith('payload/data/updates/'))
             with zipfile.ZipFile(self.root/meta['archive']) as z:
-                self.assertEqual(len([n for n in z.namelist() if n.startswith('data/')]),1)
+                self.assertFalse(any(n.endswith('.exe') and '/' not in n for n in z.namelist()))
+                self.assertEqual(len([n for n in z.namelist() if n.startswith('payload/data/')]),1)
             with self.assertRaises(SystemExit):
                 publish.publish(update_from='v1.0',with_full=True)
 

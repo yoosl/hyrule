@@ -75,21 +75,6 @@ def unpack(package, directory, expected, cfg):
     return meta,changed
 
 
-def write_zip(path, entries):
-    with zipfile.ZipFile(path,'x') as z:
-        for name,item in entries.items():
-            # A retry after a partial upload must produce identical bytes.
-            zi=zipfile.ZipInfo(name,(2024,1,1,0,0,0))
-            zi.compress_type=zipfile.ZIP_STORED if name.endswith('.zip') else zipfile.ZIP_DEFLATED
-            if isinstance(item,bytes):
-                z.writestr(zi,item)
-            else:
-                with item.open('rb') as src,z.open(zi,'w') as out:
-                    shutil.copyfileobj(src,out)
-    with zipfile.ZipFile(path) as z:
-        require(z.testzip() is None and set(z.namelist())==set(entries),'ZIP verification failed')
-
-
 def sign(raw, directory, cfg, preview):
     # A manual preview must never be signed with the production identity.
     tool=HOME/'Sign.exe'
@@ -131,37 +116,23 @@ def package_build(source,meta,changed,issued,cfg,preview):
               issued=issued,expires=issued+180*86400,notes=meta['notes'],files=info)
     signed=sign(jsonbytes(data),source,cfg,preview)
     (dest/'latest.json').write_bytes(signed)
-    common={exe:source/exe,LAUNCHER:source/LAUNCHER,ACTIVE:signed}
-    docs={n:source/n for n in DOCS}
-    complete={name+'/'+n:p for n,p in {**common,**docs}.items()}
-    complete.update({name+'/data/'+k:inputs[k] for k in FILES})
-    delta={**common,**{name+'-说明/'+k:p for k,p in docs.items()}}
-    delta[name+'-说明/升级说明.txt']='在「设置 → 关于与更新」中导入此增量包。首次安装请选择完整包。'.encode('utf-8-sig')
-    for k in sorted(changed):
-        delta['data/updates/'+info[k]['sha256']+'/'+k]=inputs[k]
+    # Use only packaging code installed alongside this worker, never code from the candidate.
+    if HOME.name=='tools':
+        sys.path.insert(0,str(HOME.parent/'src'))
+    from release_archives import full_zip,update_zip
     full=name+'.zip'
     update=name+'-update.zip'
-    write_zip(dest/full,complete)
-    write_zip(dest/update,delta)
-    single=version(v)>=(1,2,6)
-    if single:
-        # The offline worker uses its installed copy, never a module in the candidate.
-        if HOME.name=='tools':
-            sys.path.insert(0,str(HOME.parent/'src'))
-        from single_file import pack
-        pack(source/LAUNCHER,dest/LAUNCHER,signed,info,inputs)
+    full_zip(dest/full,source/LAUNCHER,signed,info,inputs,{n:source/n for n in DOCS})
+    update_zip(dest/update,v,signed,info,inputs,changed)
     link=f'https://github.com/{REPO}/releases/download/{v}/'
-    notes=['## Windows x64','',f'- [完整包]({link}{full}) · 解压后运行 hyrule.exe',
-           f'- [离线增量包]({link}{update}) · 适用于 v1.0 共享资源完整版及兼容的较新版本',
+    notes=['## Windows x64','',f'- [下载完整包 {full}]({link}{full}) · 解压后双击唯一的启动程序 `hyrule.exe`。',
+           f'- [离线增量包 {update}]({link}{update}) · 仅供导入。请在「设置 → 关于与更新 → 导入增量包」中选择原 ZIP，无需解压。',
            f'- [历史版本](https://github.com/{REPO}/releases)','',
-           '客户端会自行读取 latest.json 和 .bin 文件。','', '## 本版变化','']
-    if single:
-        notes[2:2]=[f'- [单文件版 hyrule.exe]({link}hyrule.exe) · 下载后直接运行，首次使用可离线初始化',
-                    '- 旧版可继续增量更新，或在「关于与更新」中导出单文件版。']
+           '已安装的客户端也可直接在线更新。latest.json 和 .bin 由客户端自动读取，无需手动下载。','', '## 本版变化','']
     for line in meta['notes']:
         notes.append('- '+re.sub(r'[\x60<>\[\]@!\\*_#]','',line))
     notes.extend(['',f'合并记录 #{meta["pr"]}','','## SHA-256','',
-                  *[f'- {k}  {digest(dest/k)}' for k in ((LAUNCHER,full,update) if single else (full,update))]])
+                  *[f'- {k}  {digest(dest/k)}' for k in (full,update)]])
     (source/'Release.md').write_text('\n'.join(notes)+'\n','utf8',newline='\n')
     return dest
 

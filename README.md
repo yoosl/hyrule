@@ -27,8 +27,8 @@
 
 ## 快速开始
 
-1. **[下载单文件版 hyrule.exe](https://github.com/yoosl/hyrule/releases/latest/download/hyrule.exe)**。可放在桌面或其他位置，首次启动会校验并释放地图资源到 `%LOCALAPPDATA%\hyrule\Runtime`，无需联网解压。
-2. **双击 `hyrule.exe`**。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。无需安装 Python，也无需把程序放进游戏或 `mods` 文件夹。
+1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.2.6.zip`，解压到桌面或其他位置。`-update.zip` 仅供已安装的客户端导入。
+2. **双击解压后的 `hyrule.exe`**。它是完整包中唯一的启动程序，首次启动会离线校验并释放资源到 `%LOCALAPPDATA%\hyrule\Runtime`。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。无需安装 Python，也无需把程序放进游戏或 `mods` 文件夹。
 3. **选择存档**。首次启动可自动查找存档，也可指定目录、单个 `progress.sav` 或使用手动记录。只玩原版时，把服装范围设为「原版」即可。
 
 > **实时定位与收集进度的刷新时机不同。** 使用 `totk-recomp 0.5.4` 和游戏 `1.4.3` 时，进入海拉鲁大地图后即可实时查看角色位置和朝向。其他版本可尝试使用存档位置。背包、开箱和探索进度都在游戏保存后更新。
@@ -131,7 +131,7 @@
 
 已有文件夹版可正常升级到 v1.2.6，在「设置 → 关于与更新」中点「导出单文件版」，选择空目录保存。原目录保留，设置和进度在同一 Windows 用户下共享。关闭所有地图后，按住 Shift 双击单文件版并确认可移除本机运行文件。
 
-离线升级请选择对应版本的 `-update.zip` 导入。需要固定使用某个历史版本时，请从对应 Release 下载完整 ZIP，解压到独立目录，保留全部文件后打开 `hyrule.exe`。附件中的 `latest.json` 和 `.bin` 由客户端读取，无需手动下载。
+离线升级时，在「设置 → 关于与更新 → 导入增量包」中选择原始 `-update.zip`，无需解压，也不要运行内部程序。各版本的完整包可从[历史发布](https://github.com/yoosl/hyrule/releases)下载。自 v1.2.6 起，解压得到的启动程序共享本机运行目录，打开旧副本不会降级。附件中的 `latest.json` 和 `.bin` 由客户端读取，无需手动下载。
 
 </details>
 

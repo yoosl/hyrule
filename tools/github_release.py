@@ -4,7 +4,6 @@ import datetime
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/d) for d in ('tools', 'src', '.build/deps')]
 import publish
 import update_feed
-from single_file import pack
+from release_archives import check_archive
 from atlas_data import FILES, digest, update_path
 from update_sources import ACTIVE, OFFICIAL_FEED, Package
 from updates import number, verify
@@ -54,6 +53,14 @@ def checked_zip(meta, delta):
     path = ROOT/meta[field]
     check(path.parent == ROOT/'发行包' and path.suffix == '.zip'
           and digest(regular(path)) == meta[field+'_sha256'], f'发行包校验失败 {path.name}')
+    if number(version)>=(1,2,6):
+        raw,info = check_archive(path,version,delta,verify,meta['bootstrap']['hyrule.exe'],
+                                 meta.get('changed',[]),meta['changelog_sha256'])
+        check(hashlib.sha256(raw).hexdigest()==meta['bootstrap'][ACTIVE] and
+              info['files']['program']['sha256']==meta['sha256'] and
+              all(info['files'][k]['sha256']==meta['resources'][k] for k in FILES),
+              '签名清单与发行记录不一致。')
+        return path,raw,info
     package = Package(path)
     raw = package.manifest()
     info = verify(raw, False)
@@ -90,11 +97,8 @@ def release_notes(info, archives, base, online):
     links = f'https://github.com/{REPO}/releases'
     lines = ['## Windows x64', '', '完整解压后启动 **hyrule.exe**。运行需要 Microsoft Edge WebView2。', '']
     for name in archives:
-        if name=='hyrule.exe':
-            lines.insert(2, f'- [单文件版 hyrule.exe]({links}/download/{version}/hyrule.exe) · 下载后直接运行，无需解压。')
-            continue
-        caption = ('离线增量包，适用于 '+base+' 共享资源完整版及兼容的较新版本'
-                   if name.endswith('-update.zip') else '完整包，适用于首次安装和独立保留旧版')
+        caption = ('离线增量包 · 仅供导入，请在「设置 → 关于与更新」中选择原 ZIP，无需解压'
+                   if name.endswith('-update.zip') else '下载完整包 · 解压后双击 hyrule.exe')
         lines.append(f'- [{caption}]({links}/download/{version}/{name})')
     lines += [f'- [全部历史版本]({links})', '']
     if version == 'v1.2.2':
@@ -119,11 +123,6 @@ def verify_folder(folder, expected, notes):
 
 
 def prepare(version, destination=DEST):
-    with tempfile.TemporaryDirectory(prefix='hyrule-assets-') as tmp:
-        return prepare_files(version,destination,Path(tmp))
-
-
-def prepare_files(version,destination,tmp):
     meta = release_record(version)
     full, raw, info = checked_zip(meta, False)
     archives = {f'hyrule-{version}.zip': full}
@@ -134,21 +133,6 @@ def prepare_files(version,destination,tmp):
         check(base and base['archive_sha256'] == meta['base_archive_sha256']
               and sorted(publish.package_paths(meta['resources'], base)) == meta['changed'], '增量包基础版本不匹配。')
         archives[f'hyrule-{version}-update.zip'] = delta
-    if number(version)>=(1,2,6):
-        with zipfile.ZipFile(full) as z:
-            prefix=f'hyrule-{version}/'
-            launcher=tmp/'entry.exe'
-            launcher.write_bytes(z.read(prefix+'hyrule.exe'))
-            inputs={}
-            for key in info['files']:
-                name=meta['entry'] if key=='program' else 'data/'+key
-                path=tmp/name
-                path.parent.mkdir(parents=True,exist_ok=True)
-                with z.open(prefix+name) as src,path.open('xb') as dst:
-                    shutil.copyfileobj(src,dst)
-                inputs[key]=path
-            pack(launcher,tmp/'hyrule.exe',raw,info['files'],inputs)
-            archives['hyrule.exe']=tmp/'hyrule.exe'
     sums = {name: digest(path) for name, path in archives.items()}
     folder = destination/version
     latest = version == VERSION
@@ -161,7 +145,7 @@ def prepare_files(version,destination,tmp):
     if latest:
         verify(raw, True)
         active, objects = update_feed.index(ROOT)
-        check(active == raw and digest(regular(ROOT/publish.ENTRY)) == meta['bootstrap'][publish.ENTRY],
+        check(active == raw and (number(version)>=(1,2,6) or digest(regular(ROOT/publish.ENTRY)) == meta['bootstrap'][publish.ENTRY]),
               '本机启动器或签名清单与当前完整包不符。')
         expiry = datetime.datetime.fromtimestamp(info['expires'], datetime.timezone.utc)
         print('在线更新清单有效期至', expiry.isoformat())

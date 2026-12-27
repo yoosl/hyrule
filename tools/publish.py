@@ -1,5 +1,5 @@
 """Check and package a release. Same-version revisions require a verified rollback copy."""
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -111,6 +111,22 @@ def package_paths(resources,base=None):
 
 def write_package(tmp,resources,base=None,extras=()):
     paths=package_paths(resources,base)
+    if extras and tuple(map(int,VERSION[1:].split('.')))>=(1,2,6):
+        from release_archives import full_zip,update_zip
+        raw=(OUT/ACTIVE).read_bytes()
+        info=json.loads(base64.b64decode(json.loads(raw)['payload'],validate=True))
+        files=info['files']
+        if (info['version']!=VERSION or files['program']['sha256']!=sha(exe)
+                or any(files[k]['sha256']!=v for k,v in resources.items())):
+            raise ValueError('构建文件与发行清单不匹配。')
+        inputs={'program':exe,**{k:ROOT/'data'/k for k in resources}}
+        if base:
+            update_zip(tmp,VERSION,raw,files,inputs,paths)
+        else:
+            docs={k:document(ROOT,k) for k in ('使用说明.md','更新日志.md')}
+            docs['第三方许可.txt']=licenses()
+            full_zip(tmp,OUT/ENTRY,raw,files,inputs,docs)
+        return paths
     folder='' if base else NAME+'/'
     docs=NAME+'-说明/' if base else folder
     with zipfile.ZipFile(tmp,'x',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
