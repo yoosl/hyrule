@@ -259,6 +259,7 @@ function renderRadar(){
 function renderGuidancePanel(target){
  target.innerHTML='<div class="navHeading"><h3>寻宝导航</h3><button id="guidePrefs" class="ic" title="导航设置">'+ico('settings')+'</button><button class="ic" id="navClose" aria-label="收起导航">'+ico('x')+'</button></div>'+
   '<div id="guideCard"></div><div class="navActions guideTools"><button class="navSecondary" data-strip>'+ico('mini')+'独立悬浮条</button><button class="navSecondary" data-nav="route">'+ico('itinerary')+'路线 · '+navState.legs.length+'</button></div>'+
+  '<div class="trackOptions gameCue">'+markerToggle()+'</div>'+
   '<div class="spread radarHeader"><h4>'+ico('radar')+'附近未完成</h4><small id="radarCount"></small></div>'+
   '<div class="spread radarBar"><select id="quickRadius" aria-label="扫描半径">'+[...new Set([100,250,500,1000,guideOptions.radius])].sort((a,b)=>a-b).map(v=>'<option '+(v===guideOptions.radius?'selected':'')+' value="'+v+'">'+meters(v)+'</option>').join('')+'<option value="edit">自定义…</option></select>'+
   '<button data-tune="radar" aria-pressed="'+guideOptions.radar+'">'+ico('bell')+'靠近提醒</button></div>'+
@@ -274,8 +275,13 @@ function renderGuidancePanel(target){
 function guideTuning(key,title,tip){
  return '<button data-tune="'+key+'" aria-pressed="'+guideOptions[key]+'"><span>'+title+'<small>'+tip+'</small></span><i></i></button>'
 }
+function markerToggle(){
+ return '<button data-marker aria-pressed="false"><span>游戏内目标标记<small data-marker-status></small></span><i></i></button>'
+}
 function guidanceSettings(el){
  el.innerHTML='<div class="miniPromo">'+ico('compass')+'<div><strong>独立导航悬浮条</strong><small>隐藏主地图后继续显示。拖动可移动，双击返回地图。</small></div><button class="navPrimary" data-strip>悬浮条</button></div>'+
+ '<div class="trackOptions gameCue">'+markerToggle()+'</div>'+
+ '<p>开启实时定位并开始导航，切回游戏即可看到目标。金色菱形标出位置，边缘箭头指示方向，距离按水平直线计算。无高度的目标只显示方位。</p>'+
  '<h4>导航距离</h4><div class="tuneRows">'+
  [['arrival','到达提醒',5,100],['deviation','偏离提醒',0,1000],['radius','雷达半径',50,3000]].map(([key,title,min,max])=>'<label>'+title+'<small>'+min+' – '+max+' 米</small><input id="guide-'+key+'" aria-label="'+title+'（米）" type="number" min="'+min+'" max="'+max+'" value="'+guideOptions[key]+'"> 米</label>').join('')+'</div>'+
  '<p>偏离距离设为 0 可关闭提醒。重算以当前位置为新起点。距离按水平直线计算，到达判断会计入已知高度差。</p>'+
@@ -294,12 +300,14 @@ function guidanceSettings(el){
  $('guideKeys').onclick=()=>showSettings('keys')
  $('guideDefaults').onclick=()=>{
   Object.assign(guideOptions,{arrival:25,deviation:150,radius:500,auto:true,radar:false,filters:Object.keys(radarTypes)})
+  if(desk.marker)desktopChange('marker',false)
   saveGuide();showSettings('guidance')
   if(navState.tab==='guide')renderNav()
  }
  syncGuideControls()
 }
 function syncGuideControls(){
+ syncMarkerControls()
  for(const b of all('[data-strip]')){
   flip(b,desk.beacon);b.disabled=!desk.ready
   b.innerHTML=ico('mini')+(desk.beacon?'关闭悬浮条':'独立悬浮条')
@@ -339,6 +347,38 @@ function updateGuideCard(r){
  if(desk.mini&&t)replace(mini,head)
  const barHint=msg||[step,hint].filter(Boolean).join(' · ')
  sendStrip([phase,d,barHint,angle])
+ sendMarker()
+}
+const markerLink={key:'null',time:0,sending:false,status:''}
+function syncMarkerControls(){
+ const hint=!desk.marker?'在游戏画面中跟随当前导航目标':
+  !tracking.realtime?'请先开启实时定位':!guideRun.target?'请先选择导航目标':
+  !isLinked()||!sync.last||sync.error?'等待存档联动':!motion.point?(locationMessages[motion.status]||'等待实时定位'):
+  markerLink.status==='camera'?'等待游戏镜头':currentGoal()?.h==null?'仅方位 · 切回游戏查看':'已开启 · 切回游戏查看'
+ for(const b of all('[data-marker]')){
+  if(b.getAttribute('aria-pressed')!==String(desk.marker))flip(b,desk.marker)
+  if(b.disabled===desk.ready)b.disabled=!desk.ready
+  const el=b.querySelector('small'),text=languageUI.text(hint)
+  if(el.textContent!==text)el.textContent=text
+ }
+}
+function sendMarker(){
+ syncMarkerControls()
+ const m=markerLink,q=currentGoal(),t=guideRun.target,now=performance.now()
+ if(m.sending||!desk.ready)return
+ const enabled=desk.marker&&tracking.realtime&&isLinked()&&!sync.selecting&&!sync.error&&sync.last?.group
+ const name=t?.via?t.entry.name||t.gate.kind:t?.name
+ const value=enabled&&q?{x:q.x,y:q.y,h:Number.isFinite(q.h)?q.h:null,group:sync.last.group,
+  name:Array.from(languageUI.text(name||'自定坐标').replace(/[\u0000-\u001f]/g,' ')).slice(0,80).join('')}:null
+ const key=JSON.stringify(value)
+ if(key===m.key&&(!value||now-m.time<1250))return
+ m.sending=true;m.time=now
+ request('/desktop',{key:'markerGoal',value}).then(res=>{
+  m.key=key;m.status=res.status
+ }).catch(()=>{m.key='';m.status=''}).finally(()=>{
+  m.sending=false
+  if(m.key)sendMarker()
+ })
 }
 function sendStrip(data){
  const g=guideRun,now=performance.now()
@@ -359,7 +399,7 @@ function projectGuidance(){
 }
 function guidanceTick(){
  const g=guideRun,now=performance.now()
- if(!g.target&&navState.tab!=='guide'&&!guideOptions.radar&&!desk.beacon)return
+ if(!g.target&&navState.tab!=='guide'&&!guideOptions.radar&&!desk.beacon&&!desk.marker&&markerLink.key==='null')return
  const p=guidePlayer(),profile=sync.last?.group
  if(profile&&profile!==g.player){
   g.player=profile;resetRadar();resetSegment()
@@ -374,7 +414,7 @@ function guidanceDesktop(){
 }
 let pulseRead=0,pulseSave=0
 function backgroundGuide(){
- if(!document.hidden||!desk.beacon)return
+ if(!document.hidden||!(desk.beacon||desk.marker&&guideRun.target))return
  const now=performance.now()
  if(now>=pulseRead){pulseRead=now+(motion.point?95:950);readPlayer(true)}
  if(now>=pulseSave){pulseSave=now+2000;poll()}
@@ -404,6 +444,7 @@ document.addEventListener('click',e=>{
  }
  if(b.id==='radarPrev'||b.id==='radarNext'){g.tabPage+=b.id==='radarPrev'?-1:1;renderRadar()}
  if(b.id==='compactCompass')desktopChange('mini',false).then(()=>setNav('guide'))
+ if(d.marker!=null)desktopChange('marker',!desk.marker)
  if(d.strip!=null)desktopChange('beacon',!desk.beacon)
  if(d.scan){
   const filters=new Set(guideOptions.filters)

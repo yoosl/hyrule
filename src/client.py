@@ -118,6 +118,7 @@ def launch(app,verify=None,hidden=False,show_intro=None):
         finally:
             server.shutdown()
             worker.join(2)
+            app.marker.close()
             app.live.close()
 
 def wait_js(win,expression,seconds=16):
@@ -162,6 +163,11 @@ def smoke(app):
             wait_js(win,"!flight && activeGuide()?.entries.length===3 && !$('entrancePin').hidden")
             win.run_js("document.querySelector('[data-aim=gear]').click()")
             wait_js(win,"guideRun.target?.a===chosen && !!$('guideCard') && !!$('radarRows')")
+            win.run_js("document.querySelector('#navPanel [data-marker]').click()")
+            wait_js(win,"desk.marker && !desk.beacon && document.querySelector('[data-marker]').getAttribute('aria-pressed')==='true'")
+            status['marker']=bool(app.desktop.MarkerEnabled)
+            win.run_js("document.querySelector('#navPanel [data-marker]').click()")
+            wait_js(win,"!desk.marker")
             status['guidance']=win.run_js("[guideRun.target.name,guideOptions.arrival,guideOptions.radius,Object.keys(radarTypes).length]")
             win.run_js("document.querySelector('[data-strip]').click()")
             wait_js(win,"desk.beacon && !!guideRun.barKey")

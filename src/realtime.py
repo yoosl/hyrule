@@ -68,6 +68,7 @@ def game_processes():
 class Game:
     """One named game process. Handles never request write, operation or debug rights."""
     def __init__(self,pid):
+        self.pid=pid
         self.h=open_proc(0x1000|0x0010,False,pid)
         if not self.h:
             raise Unavailable('denied' if ct.get_last_error()==5 else 'offline')
@@ -110,7 +111,7 @@ class Game:
     def scene(self):
         return self.ptr(self.ptr(self.base+SCENE_SLOT)+0x1E8)
 
-    def actor(self,scene):
+    def residents(self,scene):
         size,components=struct.unpack('<i4xQ',self.read(scene+0x50,16))
         if not 14<=size<=256:
             raise Unavailable('loading')
@@ -122,6 +123,13 @@ class Game:
             try:
                 desc=self.ptr(links+i*0x70+8)
                 actor=self.ptr(desc+0x40)
+                yield actor
+            except Unavailable:
+                continue
+
+    def actor(self,scene):
+        for actor in self.residents(scene):
+            try:
                 if self.read(self.ptr(actor+0x218),7)==b'Player\0':
                     return actor
             except Unavailable:
@@ -135,6 +143,44 @@ class Game:
         if self.scene()!=scene:
             raise Unavailable('loading')
         return struct.unpack('<12f',data)
+
+    def camera(self,actor):
+        # TotK 1.4.3 camera component layout, also documented in the local
+        # Recomp runtime/freecam.c and recomp/patches-v143.txt.
+        component=self.ptr(self.ptr(actor+0x228)+0x270)
+        pose=struct.unpack('<3d16x3d7f',self.read(component+0xe8,92))
+        eye,look,up=pose[:3],pose[3:6],pose[6:9]
+        near,far,fov,aspect=pose[9:]
+        if (not all(map(math.isfinite,pose)) or not 0<near<far or
+                not .1<math.hypot(*up)<2 or not .001<math.dist(eye,look)<10000 or
+                max(map(abs,pose[:6]))>30000 or (eye==(0.,0.,10.) and look==(0.,0.,0.))):
+            raise Unavailable('camera')
+        if self.projection_page:
+            override,zoom=struct.unpack('<ff',self.read(self.projection_page+56,8))
+            if .4<=override<=5:aspect=override
+            if .25<=zoom<=3:fov*=zoom
+        if not (.015<fov<3.13 and .4<=aspect<=5):
+            raise Unavailable('camera')
+        return eye,look,up,fov,aspect
+
+    def view(self):
+        scene=self.scene()
+        player=camera=None
+        for actor in self.residents(scene):
+            try:
+                name=self.read(self.ptr(actor+0x218),32).split(b'\0',1)[0]
+                if name==b'Player':
+                    player=struct.unpack('<12f',self.read(actor+0x2B4,48))
+                elif name==b'PlayerCamera':
+                    camera=self.camera(actor)
+                if player and camera:break
+            except Unavailable:
+                continue
+        if not player or self.scene()!=scene:
+            raise Unavailable('loading')
+        if not camera:
+            raise Unavailable('camera')
+        return player,camera
 
     def identify(self,player,account):
         # Recomp logs the actual mount and layout on startup. Do not infer the profile from file dates.
@@ -150,6 +196,7 @@ class Game:
         folder=Path(mount[1].strip())
         if folder.parent!=player/'save' or (account and folder!=account):
             raise Unavailable('profile')
+        self.projection_page=MAIN+0x3ADF000 if '(page 0x7003adf000)' in log else None
         self.base=int(base[1],16)
         if self.base!=MAIN or not self.guard():
             raise Unavailable('version')

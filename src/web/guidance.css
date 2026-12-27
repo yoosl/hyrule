@@ -30,6 +30,10 @@
 .aimActions small{font-size:12px;font-variant-numeric:tabular-nums}
 .guideEmpty{font-size:13px;color:var(--mut);padding:7px 0;line-height:1.6;margin:0}
 .guideTools button[aria-pressed=true],.scanSet button[aria-pressed=true],.radarBar button[aria-pressed=true],#settingsFields .scanSet button[aria-pressed=true]{color:var(--jade);border-color:var(--jade);background:var(--bg2)}
+.gameCue small{overflow-wrap:anywhere}
+#navPanel .gameCue{margin:0;border:0;padding:0}
+#navPanel .gameCue button{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg2)}
+#navPanel .gameCue button[aria-pressed=true]{border-color:var(--jade)}
 .radarHeader{border-top:1px solid var(--line);padding-top:14px}
 .radarHeader h4{margin:0;font-size:15px}
 .radarHeader svg.ico{color:var(--jade)}

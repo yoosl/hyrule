@@ -1,6 +1,6 @@
 // Commands go to the local authenticated client. Desktop gestures also arrive from the tray and hotkeys.
 const desk={ready:false,rev:-1,mini:false,pass:false,top:false,opacity:100,tray:false,remember:true,
- flight:true,wheel:true,inertia:true,smooth:true,speed:100,bound:Array(5).fill(false),keys:Array(5).fill(''),beacon:false,screens:[]}
+ flight:true,wheel:true,inertia:true,smooth:true,speed:100,bound:Array(5).fill(false),keys:Array(5).fill(''),beacon:false,marker:false,screens:[]}
 function motionEnabled(kind){return !reducedMotion.matches&&desk[kind]}
 function motionTime(ms){return ms*100/desk.speed}
 const globalNames=['显示或隐藏地图','切换迷你模式','切换鼠标穿透','上一个导航目标','下一个导航目标']
