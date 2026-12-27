@@ -11,6 +11,11 @@ class DataError(Exception):
     pass
 
 
+def manifest_version(version):
+    """Old launchers require two fields when the patch is zero."""
+    return version[:-2] if version.count('.') == 2 and version.endswith('.0') else version
+
+
 def document(root,name):
     # Development docs live in docs/client. The installed application bundles them at the root.
     path=root/'docs/client'/name

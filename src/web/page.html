@@ -25,7 +25,8 @@
 @@bookcss@@
 @@connectcss@@
 @@localecss@@
-@@sidebarcss@@</style>
+@@sidebarcss@@
+@@questcss@@</style>
 <!-- Hyrule Heading · @@license@@ -->
 </head>
 <body>
@@ -43,6 +44,7 @@
  <button id="wardrobeView" aria-pressed="true" data-icon="book">服装图鉴</button>
  <button id="worldView" aria-pressed="false" data-icon="stack">地图分类</button>
  <button id="forgeView" aria-pressed="false" data-icon="enhance">强化助手</button>
+ <button id="questOpen" aria-haspopup="dialog" aria-controls="modal">任务</button>
  <button id="handbookOpen" aria-haspopup="dialog" aria-controls="modal" title="海拉鲁百科">百科</button>
 </nav>
 <section id="worldPanel" aria-label="地图分类" hidden>
@@ -213,6 +215,7 @@
 <template id="englishHelp">@@helpenglish@@</template>
 <template id="japaneseHelp">@@helpjapanese@@</template>
 @@languages@@
+<script type="application/json" id="adventureData">@@adventure@@</script>
 <script type="application/json" id="nativeIcons">@@nativeicons@@</script>
 <script>@@symbols@@</script>
 <script>@@code@@
@@ -233,6 +236,7 @@
 @@bookjs@@
 @@connectjs@@
 @@sidebarjs@@
+@@questjs@@
 startNavigation()</script>
 </body>
 </html>

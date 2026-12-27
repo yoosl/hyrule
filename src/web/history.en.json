@@ -1,4 +1,8 @@
 {
+ "任务日志与神庙攻略": "Adventure log and shrine guides",
+ "新增四类任务共 253 项，可按任务、地区、委托人或材料搜索，切换存档时同步进度。": "Search 253 quests across four categories by title, region, character or material. Progress follows the selected save.",
+ "查看已知前置条件和相关任务，从任务步骤导航至地点或人物，按库存查找材料来源。": "Review known prerequisites and related quests, navigate to objectives and look for materials using your inventory.",
+ "地表和天空的 152 座神庙均有分步攻略和室内示意图，可直接从地图上的神庙详情打开。": "All 152 shrines have step-by-step guides and room diagrams, accessible from shrine markers.",
  "地图图标与探索进度": "Map symbols and exploration progress",
  "神庙、破魔之根、鸟望台和商店等地点优先显示本机游戏图标。找不到兼容资源时自动使用内置图标。": "Shrines, Lightroots, Skyview Towers and shops use local game icons when available. Built-in symbols take over automatically.",
  "首领和材料按种类显示不同图案。完成后保留原图标，右下角显示对勾，右上角的数字表示附近点位数。": "Bosses and materials have distinct silhouettes. Completed markers retain their symbol with a check at the lower right and a group count at the upper right.",

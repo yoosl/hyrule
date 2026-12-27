@@ -100,7 +100,7 @@ def check(temp,full,delta):
     else:raise AssertionError('Must refuse occupied target')
     print('PASS clean portable export and no overwrite',flush=True)
     old_zip=BASE/'发行包/hyrule-v1.2.6.zip'
-    if not old_zip.is_file() or current['version'] not in ('v1.2.7','v1.2.9'):return
+    if not old_zip.is_file() or current['version'] not in ('v1.2.7','v1.2.9','v1.3'):return
     legacy=temp/'旧版'
     with zipfile.ZipFile(old_zip) as z:z.extractall(legacy)
     run(legacy/'hyrule.exe','--verify')
@@ -157,7 +157,7 @@ def main():
             publish.write_package(full,resources,extras=release.EXTRAS)
             changed=publish.write_package(delta,resources,base,release.EXTRAS)
             for p in (full,delta):
-                raw,info=check_archive(p,publish.VERSION,p==delta,verify,digest(release.OUT/'hyrule.exe'),
+                raw,info=check_archive(p,publish.WIRE,p==delta,verify,digest(release.OUT/'hyrule.exe'),
                                        changed,digest(BASE/'docs/client/更新日志.md'))
                 assert raw==(release.OUT/ACTIVE).read_bytes()
         check(temp,full,delta)

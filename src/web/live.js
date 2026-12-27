@@ -114,7 +114,7 @@ async function poll(){
   if(ver!==sync.version)return
   if(res.slots)sync.slots=res.slots
   if(res.origin)sync.origin=res.origin
-  if(res.error){sync.error=res.error;return}
+  if(res.error){sync.error=res.error;journal.receive(null);return}
   const own=validIds(res.owned),opened=validIds(res.opened),next=new Set([...own,...opened])
   const same=(a,b)=>a.size===b.size&&[...a].every(k=>b.has(k))
   const prior=sync.last,oldPosition=sync.position
@@ -137,7 +137,7 @@ async function poll(){
   }
   if(prior&&res.gained.length)announceGains(res.gained,res.active.ms)
  }catch(e){
-  if(ver===sync.version)sync.error='offline'
+  if(ver===sync.version){sync.error='offline';journal.receive(null)}
  }finally{
   clearTimeout(timeout);sync.busy=false
   if(ver!==sync.version)poll()

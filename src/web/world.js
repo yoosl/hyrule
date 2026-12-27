@@ -56,9 +56,10 @@ function saveLayers(){
 function worldState(data){
  const w=atlasWorld
  const sig=data?JSON.stringify([data.world,data.unknown,data.warps,data.owned,data.opened,data.active.id]):''
- if(w.status===sig)return
+ if(w.status===sig){journal.receive(data);return}
  w.status=sig;w.connected=!!data
  w.done=new Set(data?.world||[]);w.missing=new Set(data?.unknown||[])
+ journal.receive(data)
  navState.unlocked=new Set(data?.warps||[])
  refreshNavigation()
  if(exploring)worldRefresh()
@@ -252,6 +253,16 @@ function inspectPlace(p){
   '<div class="placeMeta">'+layers[p.l]+' · '+p.t.label+(status?'　<b>'+status+'</b>':'')+(p.near?'<br>附近地标 · '+esc(p.near):'')+'</div><div class="placeInfo">'+esc(info)+(note?'<small>'+note+'</small>':'')+'</div>'+
   '<div class="placeFoot"><span>'+coords(p)+'</span><button data-copy="'+coords(p)+'">'+ico('copy')+' 复制</button></div>'+
   (link?'<button class="link" data-go="'+gear.id+'" data-pt="'+index+'">'+(index===0&&gearBook[gear.id]?.guide?'查看服装和入口指引':'查看服装详情')+'</button>':'')+guideStartButton('world')+travelCard(p,link?gear:null)
+ if(p.t.id==='shrine'){
+  const code=/^Dungeon(\d{3})/.exec(p.info)
+  if(code){
+   const button=document.createElement('button')
+   button.className='link';button.id='shrineWalkthrough'
+   button.innerHTML=ico('book')+languageUI.text('神庙攻略')+ico('right')
+   button.onclick=()=>journal.returnTo(+code[1])
+   pop.append(button)
+  }
+ }
  const pair={carry:'friend',friend:'carry'}[p.t.id]
  if(pair){
   const other=kinds[pair].rows.find(v=>v.rule===p.rule)

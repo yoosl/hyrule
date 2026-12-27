@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from ci_policy import advance, artifact_name, eligible, FLOW, merged, REPO, title, version
+from ci_policy import advance, artifact_name, eligible, FLOW, merged, REPO, title, version, manifest_version
 from ci_build import changelog, plan_versions
 from ci_worker import Github, digest
 
@@ -24,7 +24,12 @@ class Policy(unittest.TestCase):
         self.assertEqual(advance('v1.2.2','v1.3'),'v1.3')
         self.assertEqual(advance('v1.3','v1.2.2'),'v1.3.1')
         self.assertEqual(advance('v1.2.999','v1.2'),'v1.3')
-        for bad in ('v1.0.0','v0.2','v1.02','v3.4.10.exe'):
+        self.assertEqual(advance('v1.2.9','v1.3.0'),'v1.3.0')
+        self.assertEqual(advance('v1.3.0','v1.3'),'v1.3.1')
+        self.assertEqual(manifest_version('v1.3.0'),'v1.3')
+        self.assertEqual(manifest_version('v1.0'),'v1.0')
+        self.assertEqual(manifest_version('v1.3.10'),'v1.3.10')
+        for bad in ('v1.0.00','v0.2','v1.02','v3.4.10.exe'):
             with self.assertRaises(ValueError):version(bad)
 
     def test_offline_backlog_and_retries(self):

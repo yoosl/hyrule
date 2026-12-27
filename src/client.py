@@ -6,6 +6,7 @@ from pathlib import Path
 from atlas_data import DataError
 from update_sources import OFFICIAL_FEED
 from updates import verify as verify_release, atomic as write_atomic
+from atlas_data import manifest_version
 from service import Atlas, Resources, Server, ROOT, HOME, TITLE, VERSION, DISPLAY_NAMES, window_title, language_assets, language_at
 
 USER=Path(os.environ.get('LOCALAPPDATA',Path.home()/'AppData/Local'))/'王国之泪实时地图'
@@ -338,10 +339,10 @@ def trial(nonce,diagnostic):
                 wait_js(win,"desk.ready && viewReady && atlasWorld.loaded && document.querySelector('#settingsButton') && !!$('map')",25)
                 wait_js(win,"[...tileCache.values()].some(i=>i.complete&&i.naturalWidth>0)",12)
                 if app.desktop_error:raise RuntimeError(app.desktop_error)
-                write_atomic(HOME/'Update'/(nonce+'.ready'),VERSION.encode('utf8'))
+                write_atomic(HOME/'Update'/(nonce+'.ready'),manifest_version(VERSION).encode('utf8'))
                 end=time.monotonic()+12
                 while time.monotonic()<end:
-                    if verify_release((HOME/'atlas-release.json').read_bytes(),False)['version']==VERSION:
+                    if verify_release((HOME/'atlas-release.json').read_bytes(),False)['version']==manifest_version(VERSION):
                         app.updates.block_install=False
                         if not diagnostic:
                             app.updates.after_upgrade(lambda:win.run_js("updateTask('status')"))

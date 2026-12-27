@@ -134,6 +134,8 @@ def parse_save(b,index,caption=None):
     need(32<end<len(b) and end%8==0)
     kind=bag=tail=materials=stock=arrows=quiver=0
     money=None
+    quest_fields=index.get('quests',{})
+    quests={}
     photos=index.get('photos',{})
     breaks=index.get('breaks',{})
     album,broken,pouches={},{},{}
@@ -155,6 +157,10 @@ def parse_save(b,index,caption=None):
                 unlocked.append(rule)
             if v==value:
                 completed.append(rule)
+        elif kind==6 and key in quest_fields:
+            task,states=quest_fields[key]
+            if v in states:
+                quests[task]=states[v]
         elif kind==6 and key in photos and v in PHOTO_STATES:
             album[photos[key]]=PHOTO_STATES[v]
         elif kind==2 and key in breaks and v<2**31:
@@ -207,7 +213,7 @@ def parse_save(b,index,caption=None):
                 pouches['arrow']=stock_values(b,end,arrows,quiver,{'NormalArrow':'NormalArrow'})
                 bagdata.update(album=album,broken=broken,equipment=pouches)
             return dict(owned=sorted(own),opened=sorted(opened),position=position,inventory=bagdata,
-                        saved=stamp,world=sorted(completed),warps=sorted(unlocked),
+                        saved=stamp,quests=quests,world=sorted(completed),warps=sorted(unlocked),
                         unknown=[checks[k][key][0] for k in (0,6) for key in checks.get(k,{}) if key in missing] if missing else [])
         if key in checks.get(32,{}):
             completed.append(checks[32][key][0])
@@ -421,7 +427,7 @@ class Monitor:
                 current['ms']=parsed['saved']
             current['clock']='game' if parsed['saved'] is not None else 'file'
             return dict(active=current,position=parsed['position'],owned=parsed['owned'],opened=parsed['opened'],
-                        world=parsed['world'],unknown=parsed['unknown'],warps=parsed['warps'],inventory=parsed['inventory'])
+                        quests=parsed['quests'],world=parsed['world'],unknown=parsed['unknown'],warps=parsed['warps'],inventory=parsed['inventory'])
         except OSError:
             return {'error':'busy'}
         except (ValueError,struct.error):
