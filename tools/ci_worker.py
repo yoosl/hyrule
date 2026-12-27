@@ -7,7 +7,7 @@ from pathlib import Path
 HOME=Path(__file__).resolve().parent
 sys.path.insert(0,str(HOME))
 from ci_policy import (DOCS, FILES, FLOW, REPO, SHA, advance, artifact_name, eligible,
-                       merged, require, version)
+                       merged, require, version, manifest_version)
 
 ACTIVE='atlas-release.json'
 LAUNCHER='hyrule.exe'
@@ -49,7 +49,7 @@ def unpack(package, directory, expected, cfg):
         require(spec.file_size<131072,'Unexpected manifest length')
         meta=json.loads(z.read(spec))
         changed=checked_metadata(meta,expected,cfg['public'],cfg['resources'])
-        exe='hyrule-'+meta['version']+'.exe'
+        exe='hyrule-'+manifest_version(meta['version'])+'.exe'
         names={exe,LAUNCHER,*DOCS,*('data/'+k for k in changed)}
         require({e.filename for e in members if not e.is_dir()}==names|{'candidate.json'},
                 'Unexpected candidate files')
@@ -96,7 +96,8 @@ def sign(raw, directory, cfg, preview):
 def package_build(source,meta,changed,issued,cfg,preview):
     v=meta['version']
     name='hyrule-'+v
-    exe=name+'.exe'
+    wire=manifest_version(v)
+    exe='hyrule-'+wire+'.exe'
     dest=source/'assets'
     dest.mkdir()
     inputs={'program':source/exe}
@@ -112,7 +113,7 @@ def package_build(source,meta,changed,issued,cfg,preview):
             shutil.copyfile(p,obj)
         require(digest(obj)==h,'Object copy mismatch')
     require(issued<=time.time()+600 and issued+180*86400>time.time(),'Stale build')
-    data=dict(brand='hyrule',product='totk-atlas-win-x64',format=1,version=v,
+    data=dict(brand='hyrule',product='totk-atlas-win-x64',format=1,version=wire,
               issued=issued,expires=issued+180*86400,notes=meta['notes'],files=info)
     data['entryHashes']={k:digest(source/k) for k in (LAUNCHER,'更新日志.md','使用说明.md')}
     signed=sign(jsonbytes(data),source,cfg,preview)
@@ -123,8 +124,8 @@ def package_build(source,meta,changed,issued,cfg,preview):
     from release_archives import full_zip,update_zip
     full=name+'.zip'
     update=name+'-update.zip'
-    full_zip(dest/full,source/LAUNCHER,signed,info,inputs,{n:source/n for n in DOCS},v)
-    update_zip(dest/update,v,signed,info,inputs,changed)
+    full_zip(dest/full,source/LAUNCHER,signed,info,inputs,{n:source/n for n in DOCS},wire)
+    update_zip(dest/update,wire,signed,info,inputs,changed)
     link=f'https://github.com/{REPO}/releases/download/{v}/'
     notes=['## Windows x64','',f'- [下载完整包 {full}]({link}{full}) · 请完整解压到新文件夹，保留同级 data，双击 `hyrule.exe`。',
            '- 从同级 data 版 v1.2.6 在线升级后，已识别的原版启动器会自动精简。其他旧版可在「关于与更新」导出便携版。',

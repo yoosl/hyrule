@@ -84,7 +84,7 @@ function paintUpdate(s){
  if(!$('releaseStatus'))return
  $('releaseStatus').dataset.phase=phase
  $('updateMessage').textContent=s.message
- $('updateVersion').textContent=s.current+(news&&!repair?' → '+s.latest:'')
+ $('updateVersion').textContent=changelog[0].version+(news&&!repair?' → '+s.latest:'')
  $('updateAuto').setAttribute('aria-pressed',String(s.automatic))
  $('updateBackground').setAttribute('aria-pressed',String(s.automatic&&s.background))
  $('updateBackground').disabled=busy||!s.automatic

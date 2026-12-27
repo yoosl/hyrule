@@ -120,23 +120,28 @@ def _png(key, w, shade, alpha):
     return 'data:image/png;base64,' + base64.b64encode(png).decode('ascii')
 
 
-def _read(folder):
-    with (folder/'romfs.bin').open('rb') as f:
-        dictionaries = _member(f, folder, DICTIONARY)
-        layout = _member(f, folder, LAYOUT)
+def decompress_member(dictionaries, layout):
     import zstandard as zs
-    import texture2ddecoder
     raw = zs.ZstdDecompressor().decompress(dictionaries)
     wanted = zs.get_frame_parameters(layout).dict_id
     dictionary = next(d for _, buf in _archive(raw)
                       if (d := zs.ZstdCompressionDict(bytes(buf))).dict_id() == wanted)
     archive = zs.ZstdDecompressor(dict_data=dictionary).decompress(layout)
+    return archive
+
+
+def _read(folder):
+    with (folder/'romfs.bin').open('rb') as f:
+        dictionaries = _member(f, folder, DICTIONARY)
+        layout = _member(f, folder, LAYOUT)
+    import texture2ddecoder
+    archive = decompress_member(dictionaries, layout)
     data = next(buf for name, buf in _archive(archive) if name == b'timg/__Combined.bntx')
     return {key:_png(key, w, *_pixels(texture2ddecoder, data, w, h, *fmt))
             for key, w, h, *fmt in _textures(data)}
 
 
-def local_icons(home):
+def local_folders(home):
     """Use the same local launcher roots as save discovery, independent of manual save selection."""
     from saves import game_roots
     try:
@@ -145,8 +150,16 @@ def local_icons(home):
         for game in dict.fromkeys(games):
             if not game.is_absolute() or str(game).startswith('\\\\'):
                 continue
+            yield game/'romfs'
+    except (OSError, ValueError, RuntimeError):
+        return
+
+
+def local_icons(home):
+    try:
+        for folder in local_folders(home):
             try:
-                return _read(game/'romfs')
+                return _read(folder)
             except (OSError, ValueError, ImportError, OverflowError, StopIteration, struct.error):
                 continue
     except Exception:

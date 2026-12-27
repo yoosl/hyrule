@@ -75,7 +75,8 @@ def signed(payload,tool,key=KEY,public=PUBLIC):
 def sign_build(version,exe,resources):
     lines=(ROOT/'docs/client/更新日志.md').read_text('utf8').split('## '+version+'\n',1)[1].split('\n## ',1)[0]
     notes=[s[2:].strip() for s in lines.splitlines() if s.startswith('- ')]
-    payload=make_payload(version,exe,ROOT/'data',resources,notes)
+    from atlas_data import manifest_version
+    payload=make_payload(manifest_version(version),exe,ROOT/'data',resources,notes)
     payload['entryHashes']={k:hashlib.sha256(p.read_bytes()).hexdigest() for k,p in (
         (ENTRY,OUT/ENTRY),('更新日志.md',ROOT/'docs/client/更新日志.md'),('使用说明.md',ROOT/'docs/client/使用说明.md'))}
     (OUT/ACTIVE).write_bytes(signed(payload,signer()))

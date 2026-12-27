@@ -6,6 +6,7 @@ import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
 
 from saves import Monitor,automatic
 from map_icons import local_icons
+import quests
 from realtime import LiveTracker
 from marker import MarkerFeed
 from first_run import FirstRun
@@ -115,12 +116,15 @@ class Resources:
                'worldjs':'world.js','worldcss':'world.css',
                'trailjs':'trails.js','trailcss':'trails.css',
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
+        web_files.update(questjs='quests.js',questcss='quests.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
         web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
         web_files.update(connectjs='connect.js',connectcss='connect.css')
         web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
         parts={k:(WEB/v).read_text('utf8') for k,v in web_files.items()}
-        parts.update(nativeicons=compact(local_icons(HOME)))
+        adventure,self.lookup['quests']=quests.catalog(WEB)
+        self.local_logs={}
+        parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)))
         parts.update(shared=compact(self.shared),forge=compact(dict(materials=sorted(self.materials),sources=shop['sources'])),wardrobe=compact(self.wardrobe),themes=compact(THEMES),lookup=compact(self.lookup),items=compact(self.items),tiles=compact(tiles),changes=compact(release_notes()),
                      land=compact(map_landmarks(json.loads(files['land.json'].read_text('utf8')))),version=VERSION)
         parts.update(brand=DISPLAY_NAMES['zh-CN'],languages=language_assets(),
@@ -586,6 +590,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(app.state(choice))
         if not post and url.path=='/tracking':
             return self.send(app.command('/tracking',None))
+        if not post and url.path.startswith('/quest-log/') and not url.query:
+            lang=url.path.removeprefix('/quest-log/')
+            if lang in quests.BANKS:
+                if lang not in app.assets.local_logs:
+                    app.assets.local_logs[lang]=compact(quests.local_log(HOME,lang)).encode('utf8')
+                return self.send(app.assets.local_logs[lang])
         if not post and url.path=='/world' and not url.query:
             return self.send(app.assets.world)
         if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop') and not url.query:

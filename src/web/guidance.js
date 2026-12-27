@@ -121,6 +121,7 @@ function stepGuide(dir){
   const list=t.context.rows
   const i=(t.context.at+dir+list.length)%list.length
   startWorldGuide(list[i],{...t.context,rows:list,at:i},true)
+  if(t.context.journal!=null)goPoint(list[i])
  }else if(navState.legs.length){
   const i=routeIndex(),n=navState.legs.length
   legAt(i<0?(dir>0?0:n-1):(i+dir+n)%n,true)

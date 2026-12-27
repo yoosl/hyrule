@@ -37,10 +37,10 @@ def regular(path):
 
 
 def release_record(version):
-    check(re.fullmatch(r'v[1-9]\d{0,2}\.(?:0|[1-9]\d{0,2})(?:\.[1-9]\d{0,2})?', version)
+    check(re.fullmatch(r'v[1-9]\d{0,2}\.(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2}))?', version)
           and number(version) <= number(VERSION), '请选择本地已有的当前版或历史版。')
     meta = json.loads(regular(ROOT/'versions'/(version+'.json')).read_bytes())
-    check(meta['version'] == version and meta['entry'] == f'hyrule-{version}.exe'
+    check(meta['version'] == version and meta['entry'] == f'hyrule-{publish.manifest_version(version)}.exe'
           and set(meta['bootstrap']) == set(publish.EXTRAS)
           and set(meta['resources']) == set(FILES), '需要已签名的 hyrule 共享资源发行版。')
     return meta
@@ -55,7 +55,7 @@ def checked_zip(meta, delta):
           and digest(regular(path)) == meta[field+'_sha256'], f'发行包校验失败 {path.name}')
     if number(version)>=(1,2,6):
         build = meta.get('portable_full',meta) if not delta and version=='v1.2.6' else meta
-        raw,info = check_archive(path,version,delta,verify,build['bootstrap']['hyrule.exe'],
+        raw,info = check_archive(path,publish.manifest_version(version),delta,verify,build['bootstrap']['hyrule.exe'],
                                  meta.get('changed',[]),build['changelog_sha256'])
         check(hashlib.sha256(raw).hexdigest()==build['bootstrap'][ACTIVE] and
               info['files']['program']['sha256']==build['sha256'] and
@@ -153,7 +153,7 @@ def prepare(version, destination=DEST):
     latest = version == VERSION
     # Existing releases keep their full set of assets after a later VERSION is built.
     online = latest or (folder/'assets/latest.json').is_file()
-    notes = release_notes(full_info, sums, meta.get('update_from'), online)
+    notes = release_notes(dict(full_info,version=version), sums, meta.get('update_from'), online)
     if online:
         sums['latest.json'] = hashlib.sha256(raw).hexdigest()
         sums.update({f['sha256']+'.bin': f['sha256'] for f in info['files'].values()})

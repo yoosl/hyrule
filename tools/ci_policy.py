@@ -5,7 +5,7 @@ REPO='yoosl/hyrule'
 BASELINE='0638f3cd4f13775d49384ba0b80ccc1007baf5cb923dfe86294c66995c9be28f'
 INITIAL='v1.2.2'
 FLOW='.github/workflows/hyrule.yml'
-VERSION=re.compile(r'v([1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})(?:\.([1-9][0-9]{0,2}))?')
+VERSION=re.compile(r'v([1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})(?:\.(0|[1-9][0-9]{0,2}))?')
 SHA=re.compile(r'[0-9a-f]{64}')
 FILES=('images.zip','items.json','land.json','lookup.json','wardrobe.json',
        'workshop.json','world.json','world_state.json')+tuple(
@@ -22,6 +22,12 @@ def version(s):
     m=VERSION.fullmatch(s)
     require(m, 'Invalid client version')
     return tuple(map(int,m.groups('0')))
+
+
+def manifest_version(tag):
+    """Match the legacy launcher grammar without changing the public release tag."""
+    version(tag)
+    return tag[:-2] if tag.count('.') == 2 and tag.endswith('.0') else tag
 
 
 def advance(previous, requested):

@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.error import HTTPError,URLError
 from http.client import HTTPException
 from single_file import pack
-from atlas_data import digest,update_path,FILES,data_folder
+from atlas_data import manifest_version,digest,update_path,FILES,data_folder
 from update_sources import program_name,ACTIVE,OFFICIAL_FEED,MAX_META,UpdateError,Package,open_feed,ranged,source_url
 
 # v1.2.6's portable full ZIP was revised after the original online feed shipped.
@@ -110,6 +110,7 @@ def read_small(path):
 
 class Updates:
     def __init__(self,root,home,bundle,version,*,default_source=''):
+        version=manifest_version(version)
         self.root,self.bundle,self.version=root,bundle,version
         self.pref=home/'在线更新.json'
         single=(root/'.hyrule-single').is_file()

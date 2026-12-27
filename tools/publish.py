@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 sys.path[:0]=[str(ROOT/'src'),str(ROOT/'tools')]
 from release import ENTRY,ACTIVE,EXTRAS
-from atlas_data import document, digest as sha, inventory, update_path
+from atlas_data import manifest_version, document, digest as sha, inventory, update_path
 WORK=ROOT/'.build'
 OUT=WORK/'out'
 DEPS=WORK/'deps'
@@ -13,7 +13,8 @@ VERSION=(ROOT/'VERSION').read_text('utf8').strip()
 if not re.fullmatch(r'v\d+\.\d+(?:\.\d+)?',VERSION):
     raise SystemExit('请检查 VERSION。')
 NAME='hyrule-'+VERSION
-exe=OUT/(NAME+'.exe')
+WIRE=manifest_version(VERSION)
+exe=OUT/('hyrule-'+WIRE+'.exe')
 target=ROOT/exe.name
 archive=ROOT/'发行包'/(NAME+'.zip')
 manifest=ROOT/'versions'/(VERSION+'.json')
@@ -116,16 +117,16 @@ def write_package(tmp,resources,base=None,extras=()):
         raw=(OUT/ACTIVE).read_bytes()
         info=json.loads(base64.b64decode(json.loads(raw)['payload'],validate=True))
         files=info['files']
-        if (info['version']!=VERSION or files['program']['sha256']!=sha(exe)
+        if (info['version']!=WIRE or files['program']['sha256']!=sha(exe)
                 or any(files[k]['sha256']!=v for k,v in resources.items())):
             raise ValueError('构建文件与发行清单不匹配。')
         inputs={'program':exe,**{k:ROOT/'data'/k for k in resources}}
         if base:
-            update_zip(tmp,VERSION,raw,files,inputs,paths)
+            update_zip(tmp,WIRE,raw,files,inputs,paths)
         else:
             docs={k:document(ROOT,k) for k in ('使用说明.md','更新日志.md')}
             docs['第三方许可.txt']=licenses()
-            full_zip(tmp,OUT/ENTRY,raw,files,inputs,docs,VERSION)
+            full_zip(tmp,OUT/ENTRY,raw,files,inputs,docs,WIRE)
         return paths
     folder='' if base else NAME+'/'
     docs=NAME+'-说明/' if base else folder

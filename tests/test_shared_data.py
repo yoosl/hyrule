@@ -91,7 +91,7 @@ class SharedData(unittest.TestCase):
         (self.data/'land.json').write_bytes(b'updated')
         inputs={'program':self.exe,**{k:self.data/k for k in FILES}}
         files={k:dict(size=p.stat().st_size,sha256=publish.sha(p)) for k,p in inputs.items()}
-        info=dict(version=publish.VERSION,brand='hyrule',files=files,entryHashes={
+        info=dict(version=publish.WIRE,brand='hyrule',files=files,entryHashes={
             'hyrule.exe':publish.sha(out/publish.ENTRY),
             **{n:publish.sha(self.root/n) for n in ('使用说明.md','更新日志.md')}})
         raw=json.dumps(dict(payload=base64.b64encode(json.dumps(info).encode()).decode())).encode()
@@ -115,7 +115,7 @@ class SharedData(unittest.TestCase):
             from release_archives import check_archive
             from update_sources import Package
             for archive,delta in ((full,False),(self.root/meta['archive'],True)):
-                received,recorded=check_archive(archive,publish.VERSION,delta,lambda *_:info,
+                received,recorded=check_archive(archive,publish.WIRE,delta,lambda *_:info,
                                                 publish.sha(out/publish.ENTRY),meta['changed'],meta['changelog_sha256'])
                 self.assertEqual(received,raw)
             complete=Package(full)

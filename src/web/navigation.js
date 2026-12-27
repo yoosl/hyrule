@@ -405,6 +405,9 @@ function drawNavigation(){
   const {p,q}=n.link
   $('warpLabel').textContent=(n.unlocked.has(q.rule)?'已解锁 · ':'位置参考 · ')+q.name+'　'+meters(lengthOf(p,q))
  }
+ if(goal?.l===layer&&g.target?.context?.journal!=null){
+  mark(goal,'<button class="qMarker" data-journal-target aria-label="'+esc(g.target.name)+'">'+MapSymbols.glyph(goal.t?.id==='shrine'?'shrine':'quest')+'</button>')
+ }
  gatherLabels(mark)
  const key=markers.map(r=>r.html).join('')
  if(host._key!==key){host._key=key;host.innerHTML=key}

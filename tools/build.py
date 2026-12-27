@@ -8,7 +8,7 @@ args=parser.parse_args()
 ROOT=Path(__file__).resolve().parent.parent
 WORK=ROOT/'.build'
 sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'src')]
-from atlas_data import document,inventory
+from atlas_data import document,inventory,manifest_version
 from compile_window import compile_window
 from release import compile_helpers,sign_build
 compile_helpers()
@@ -21,7 +21,7 @@ parts=[int(x) for x in version[1:].split('.')]
 number=tuple(parts+[0]*(4-len(parts)))
 if max(number)>65535:
     raise SystemExit('版本号超出 Windows 支持范围。')
-name='hyrule-'+version
+name='hyrule-'+manifest_version(version)
 WORK.mkdir(exist_ok=True)
 resource=WORK/'version_info.txt'
 resource.write_text(f"""# UTF-8
