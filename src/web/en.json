@@ -5,7 +5,7 @@
  "导出单文件版": "Export single-file app",
  "单文件版": "Single-file app",
  "文件夹版": "Folder installation",
- "运行文件与更新存放在本机。关闭地图后，按住 Shift 双击下载的文件可移除运行文件。": "Runtime files and updates are stored locally. Close all maps and Shift-double-click the downloaded file to remove the runtime.",
+ "地图和更新保存在启动程序旁的 data 文件夹中。关闭地图后，按住 Shift 双击启动程序可移除此副本的运行文件。": "Maps and updates are in the data folder next to the launcher. Close the map and Shift-double-click the launcher to remove the runtime for this copy.",
  "选择一个空目录导出 hyrule.exe，之后只需打开它。设置和收集进度会保留。": "Export hyrule.exe to an empty folder, then launch it directly. Preferences and collection progress are kept.",
  "正在制作单文件版…": "Building the single-file app…",
  "该文件已存在，请选择空目录或其他文件名。": "File already exists. Choose another name or an empty folder.",

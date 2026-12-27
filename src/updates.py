@@ -8,6 +8,11 @@ from single_file import pack
 from atlas_data import digest,update_path,FILES,data_folder
 from update_sources import program_name,ACTIVE,OFFICIAL_FEED,MAX_META,UpdateError,Package,open_feed,ranged,source_url
 
+# v1.2.6's portable full ZIP was revised after the original online feed shipped.
+# Only recognize the exact signed original as already current. Never stage it
+# over the portable build or use it to choose the installed program.
+ORIGINAL_126='8ce0d7f739be3e4a0e0f32dd013cc6206d4123f2f33e71d931729e3a81b6b94a'
+
 def number(v):
     return tuple(map(int,v[1:].split('.')))
 
@@ -271,7 +276,8 @@ class Updates:
                     exe.unlink()
                 for key,item in stale['files'].items():
                     if key=='program' or item in (current['files'][key],previous['files'][key]):continue
-                    obj=safe(self.root/'data'/update_path(key,item['sha256']),self.root)
+                    data=data_folder(self.root)
+                    obj=safe(data/update_path(key,item['sha256']),data)
                     if match(obj,item):obj.unlink()
                 path.unlink()
             except (OSError,UpdateError):continue
@@ -377,7 +383,11 @@ class Updates:
         if number(ver)<number(self.version):raise UpdateError('更新源版本更旧，已拒绝降级。')
         self.change(last=int(time.time()),latest=ver,notes=release['notes'],local=local)
         if ver==self.version:
-            if release['files']!=installed['files']:raise UpdateError('同版本的文件清单不一致，请下载完整包并解压到新目录。')
+            if release['files']!=installed['files']:
+                original=(ver=='v1.2.6' and hashlib.sha256(raw).hexdigest()==ORIGINAL_126
+                          and all(release['files'][k]==installed['files'][k] for k in FILES))
+                if not original:raise UpdateError('同版本的文件清单不一致，请下载完整包并解压到新目录。')
+                self.change(notes=installed['notes'])
             if pack:return self.scan(pack)
             self.plan=self.archive=None
             self.change(phase='latest',message='本地发行清单已验证。尚未连接远程更新源。' if local else '当前已是最新版本。')

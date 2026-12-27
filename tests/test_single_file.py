@@ -12,7 +12,7 @@ BASE=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(BASE/d) for d in ('src','tools','.build/deps')]
 import clr
 clr.AddReference(str(BASE/'.build/AtlasWindow.dll'))
-from atlas_data import digest
+from atlas_data import digest, inventory, data_folder, update_path
 from single_file import pack
 from update_feed import index
 from updates import Updates,verify,missing,ACTIVE,program_name
@@ -30,12 +30,13 @@ def run():
         download.mkdir()
         env=dict(os.environ,TEMP=tmp,TMP=tmp)
         exe=download/'hyrule.exe'
-        runtime=scratch/'hyrule-diagnostic/Runtime'
+        runtime=download/'data/.hyrule'
 
         def invoke(arg,success=True):
-            p=subprocess.run([exe,arg],cwd=download,env=env,timeout=150,creationflags=subprocess.CREATE_NO_WINDOW)
+            p=subprocess.run([exe,arg],cwd=scratch,env=env,timeout=150,creationflags=subprocess.CREATE_NO_WINDOW)
             assert (p.returncode==0)==success,(arg,p.returncode)
-            assert list(download.iterdir())==[exe]
+            assert list(download.glob('*.exe'))==[exe]
+            assert not (scratch/'data').exists() and not (scratch/'hyrule-diagnostic').exists()
 
         pack(out/'hyrule.exe',exe,raw,files,inputs)
         initial=digest(exe)
@@ -49,9 +50,15 @@ def run():
         assert not (runtime/ACTIVE).exists()
         download=scratch/'single'
         download.mkdir()
+        runtime=download/'data/.hyrule'
         exe=download/'hyrule.exe'
         pack(out/'hyrule.exe',exe,raw,files,inputs)
         invoke('--check')
+        data=download/'data'
+        assert set(download.iterdir())=={exe,data} and data_folder(runtime)==data
+        assert not (runtime/'data').exists() and not (data/'data').exists()
+        assert inventory(data)=={k:f['sha256'] for k,f in files.items() if k!='program'}
+        assert (runtime/'Update/install.lock').is_file()
         report=json.loads((runtime/'客户端自检.json').read_bytes())
         assert report['ok'] and report['singleFile'] and report['marker']
         assert (runtime/ACTIVE).read_bytes()==raw and not missing(runtime,release)
@@ -59,16 +66,43 @@ def run():
         second=scratch/'second'
         second.mkdir()
         stamp=(runtime/program_name(release)).stat().st_mtime_ns
+        mtime=(data/'hd/ground-0.zip').stat().st_mtime_ns
+        (data/'items.json').unlink()
         invoke('--verify')
+        assert digest(data/'items.json')==files['items.json']['sha256']
+        assert (data/'hd/ground-0.zip').stat().st_mtime_ns==mtime
         assert (runtime/program_name(release)).stat().st_mtime_ns==stamp
         client=Updates(runtime,scratch/'preferences',scratch,release['version'])
         assert client.view['single'] and client.view['background']
+        original=BASE/'.build/official-v1.2.6/latest.json'
+        if release['version']=='v1.2.6' and original.is_file():
+            client.configure('folder:'+str(original.parent),True,[],True)
+            client.check()
+            assert client.view['phase']=='latest' and client.plan is None
+            assert (runtime/ACTIVE).read_bytes()==raw
+            print('PASS original signed v1.2.6 feed leaves the portable build in place',flush=True)
         client.bundle=scratch/'bundle'
         (client.bundle/'entry').mkdir(parents=True)
         shutil.copyfile(out/'hyrule.exe',client.bundle/'entry/hyrule.exe')
         client.pick=lambda mode:second/'export.exe'
         client.export_single()
         assert digest(second/'export.exe')==initial
+        first=(download,exe,runtime)
+        download,exe,runtime=second,second/'export.exe',second/'data/.hyrule'
+        runtime.mkdir(parents=True)
+        sentinel=runtime/'unrelated.txt'
+        sentinel.write_bytes(b'keep')
+        invoke('--verify',False)
+        assert sentinel.read_bytes()==b'keep' and not (runtime/ACTIVE).exists()
+        sentinel.unlink()
+        custom=second/'data/items.json'
+        custom.write_bytes(b'keep')
+        invoke('--verify')
+        assert custom.read_bytes()==b'keep' and not missing(runtime,release)
+        assert (second/'data'/update_path('items.json',files['items.json']['sha256'])).is_file()
+        assert (runtime/'.hyrule-single').read_text().endswith('.shared')
+        assert digest(data/'items.json')==files['items.json']['sha256']
+        download,exe,runtime=first
         print('PASS repeat launch, no re-extraction, exact self-contained export',flush=True)
         prior=BASE/'发行包/hyrule-v1.2.5.zip'
         if not prior.exists() or release['version']=='v1.2.5':return

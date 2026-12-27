@@ -77,7 +77,7 @@ function paintUpdate(s){
  $('singleSettings').hidden=!s.canExport
  $('singleExport').disabled=busy||ready||paused||offer
  $('singleMode').textContent=s.single?'单文件版':'文件夹版'
- $('singleTip').textContent=s.single?'运行文件与更新存放在本机。关闭地图后，按住 Shift 双击下载的文件可移除运行文件。':'选择一个空目录导出 hyrule.exe，之后只需打开它。设置和收集进度会保留。'
+ $('singleTip').textContent=s.single?'地图和更新保存在启动程序旁的 data 文件夹中。关闭地图后，按住 Shift 双击启动程序可移除此副本的运行文件。':'选择一个空目录导出 hyrule.exe，之后只需打开它。设置和收集进度会保留。'
  const feed=$('savedFeed')
  if(feed.dataset.list!==JSON.stringify(s.sources)){
   feed.dataset.list=JSON.stringify(s.sources)

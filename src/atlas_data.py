@@ -46,6 +46,10 @@ def update_path(key,sha):
 
 
 def data_folder(home):
+    # Keep the top-level map files next to the launcher in data/, while the
+    # actual client, manifests, updater and rollback are private to data/.hyrule.
+    if home.name.lower()=='.hyrule' and home.parent.name.lower()=='data':
+        return home.parent
     # A local build can be tested directly. No working-directory or broad parent search.
     if (home.name=='out' and home.parent.name=='.build' and not (home/'data').exists()
             and (home.parents[1]/'tools/build.py').is_file()):
@@ -78,6 +82,6 @@ def resolve_files(folder,expected):
         if len(problems)>4:
             details+=f'\n共 {len(problems)} 个文件需要恢复。'
         raise DataError('地图数据不完整。请将对应版本的完整 ZIP 解压到新文件夹，'
-                        '确保 EXE 和 data 文件夹放在一起。使用增量包时，请先解压所需的基础版，再合并增量包内容。'
+                        '运行 hyrule.exe 后，data 文件夹应与它在同一目录。离线增量包仅供已安装的客户端导入。'
                         f'\n\n数据目录\n{folder}\n\n{details}')
     return paths

@@ -18,7 +18,7 @@ import update_feed
 from release_archives import check_archive
 from atlas_data import FILES, digest, update_path
 from update_sources import ACTIVE, OFFICIAL_FEED, Package
-from updates import number, verify
+from updates import ORIGINAL_126, number, verify
 
 DEST = ROOT/'发行包/GitHub'
 REPO = OFFICIAL_FEED.removeprefix('github:')
@@ -54,10 +54,11 @@ def checked_zip(meta, delta):
     check(path.parent == ROOT/'发行包' and path.suffix == '.zip'
           and digest(regular(path)) == meta[field+'_sha256'], f'发行包校验失败 {path.name}')
     if number(version)>=(1,2,6):
-        raw,info = check_archive(path,version,delta,verify,meta['bootstrap']['hyrule.exe'],
-                                 meta.get('changed',[]),meta['changelog_sha256'])
-        check(hashlib.sha256(raw).hexdigest()==meta['bootstrap'][ACTIVE] and
-              info['files']['program']['sha256']==meta['sha256'] and
+        build = meta.get('portable_full',meta) if not delta and version=='v1.2.6' else meta
+        raw,info = check_archive(path,version,delta,verify,build['bootstrap']['hyrule.exe'],
+                                 meta.get('changed',[]),build['changelog_sha256'])
+        check(hashlib.sha256(raw).hexdigest()==build['bootstrap'][ACTIVE] and
+              info['files']['program']['sha256']==build['sha256'] and
               all(info['files'][k]['sha256']==meta['resources'][k] for k in FILES),
               '签名清单与发行记录不一致。')
         return path,raw,info
@@ -103,6 +104,10 @@ def release_notes(info, archives, base, online):
     lines += [f'- [全部历史版本]({links})', '']
     if version == 'v1.2.2':
         lines += ['早期同为 v1.2.2 的构建请将完整包解压到新目录一次，原有用户设置和记录会保留。', '']
+    if version == 'v1.2.6':
+        lines += ['**同级 data 目录修订**　请将完整 ZIP 解压到新的可写文件夹，双击 `hyrule.exe`。'
+                  '地图保存在旁边的 `data`，程序和更新放在 `data/.hyrule`。早期 v1.2.6 用户请重新下载完整包。'
+                  '原在线更新和离线增量包保留旧版兼容性，不会更改原启动器的路径。个人记录继续沿用。', '']
     if online:
         lines += ['在「设置 → 关于与更新」中可检查更新。客户端会自动读取 latest.json 和 .bin，无需手动下载这些附件。', '']
     lines += ['## 本版变化', '', *['- '+line for line in info['notes']], '', '## SHA-256', '']
@@ -125,10 +130,18 @@ def verify_folder(folder, expected, notes):
 def prepare(version, destination=DEST):
     meta = release_record(version)
     full, raw, info = checked_zip(meta, False)
+    full_info = info
     archives = {f'hyrule-{version}.zip': full}
     if meta['package'] == 'update':
-        delta, signed, _ = checked_zip(meta, True)
-        check(signed == raw, '增量包与完整包使用了不同的签名清单。')
+        delta, signed, delta_info = checked_zip(meta, True)
+        if version=='v1.2.6' and 'portable_full' in meta:
+            # Preserve the exact published updater for already installed v1.2.6 clients.
+            check(hashlib.sha256(signed).hexdigest()==ORIGINAL_126 and
+                  all(delta_info['files'][k]==info['files'][k] for k in FILES),
+                  '原版 v1.2.6 在线更新清单或资源与发行记录不符。')
+            raw,info = signed,delta_info
+        else:
+            check(signed == raw, '增量包与完整包使用了不同的签名清单。')
         base = publish.choose_base(meta['update_from'])
         check(base and base['archive_sha256'] == meta['base_archive_sha256']
               and sorted(publish.package_paths(meta['resources'], base)) == meta['changed'], '增量包基础版本不匹配。')
@@ -138,7 +151,7 @@ def prepare(version, destination=DEST):
     latest = version == VERSION
     # Existing releases keep their full set of assets after a later VERSION is built.
     online = latest or (folder/'assets/latest.json').is_file()
-    notes = release_notes(info, sums, meta.get('update_from'), online)
+    notes = release_notes(full_info, sums, meta.get('update_from'), online)
     if online:
         sums['latest.json'] = hashlib.sha256(raw).hexdigest()
         sums.update({f['sha256']+'.bin': f['sha256'] for f in info['files'].values()})

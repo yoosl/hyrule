@@ -15,10 +15,8 @@ static partial class UpdateHost {
         // standalone package as an error, never as a portable directory.
         single=new FileInfo(Assembly.GetExecutingAssembly().Location).Length>2*1024*1024;
         if(!single)return Path.GetFullPath(folder);
-        var args=Environment.GetCommandLineArgs();
-        if(args.Length==2&&(args[1]=="--check"||args[1]=="--verify"))
-            return Path.Combine(Path.GetTempPath(),"hyrule-diagnostic","Runtime");
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"hyrule","Runtime");
+        // All modes, including diagnostics, exercise the same portable layout.
+        return Path.Combine(Path.GetFullPath(folder),"data",".hyrule");
     }
     static void CheckRoot() {
         foreach(var dir in new[]{Directory.GetParent(home).FullName,home}) {
@@ -49,10 +47,10 @@ static partial class UpdateHost {
         var buffer=new byte[131072];
         foreach(var k in keys) {
             var item=r.files[k];
-            string dst=k=="program"?ProgramPath(r):Path.Combine(home,"data",k);
+            string dst=k=="program"?ProgramPath(r):Path.Combine(Assets,k);
             ValidatePath(dst);
             if(k!="program"&&File.Exists(dst)&&!ReleaseTrust.Match(dst,item))
-                dst=Path.Combine(home,"data","updates",item.sha256,k);
+                dst=Path.Combine(Assets,"updates",item.sha256,k);
             ValidatePath(dst);
             if(ReleaseTrust.Match(dst,item)){input.Seek(item.size,SeekOrigin.Current);continue;}
             if(stage!=null)dst=Path.Combine(stage,item.sha256);
@@ -81,8 +79,8 @@ static partial class UpdateHost {
         foreach(var pair in r.files) {
             if(pair.Key=="program")continue;
             var f=pair.Value;
-            var standard=Path.Combine(home,"data",pair.Key);
-            var updated=Path.Combine(home,"data","updates",f.sha256,pair.Key);
+            var standard=Path.Combine(Assets,pair.Key);
+            var updated=Path.Combine(Assets,"updates",f.sha256,pair.Key);
             ValidatePath(standard);ValidatePath(updated);
             if(!(File.Exists(standard)&&new FileInfo(standard).Length==f.size)&&
                !(File.Exists(updated)&&new FileInfo(updated).Length==f.size))return false;
@@ -100,9 +98,14 @@ static partial class UpdateHost {
             ValidatePath(ownership);
             if(Directory.Exists(home)&&!File.Exists(ownership)&&Directory.GetFileSystemEntries(home).Length!=0)
                 throw new IOException("The runtime directory is already in use.");
-            Directory.CreateDirectory(home);
-            if(!File.Exists(ownership))Atomic(ownership,Encoding.ASCII.GetBytes(marker));
-            if(File.ReadAllText(ownership)!=marker)throw new IOException("Unknown runtime.");
+            if(!File.Exists(ownership)) {
+                // Never claim pre-existing map files as ours during Shift-removal.
+                bool shared=Directory.Exists(Assets)&&Directory.GetFileSystemEntries(Assets).Length!=0;
+                Directory.CreateDirectory(home);
+                Atomic(ownership,Encoding.ASCII.GetBytes(shared?marker+".shared":marker));
+            }
+            string owner=File.ReadAllText(ownership);
+            if(owner!=marker&&owner!=marker+".shared")throw new IOException("Unknown runtime.");
             var gate=Path.Combine(work,"install.lock");
             ValidatePath(gate);
             Directory.CreateDirectory(work);
@@ -167,11 +170,14 @@ static partial class UpdateHost {
     static int RemoveSingle() {
         string owner=Path.Combine(home,".hyrule-single");
         ValidatePath(owner);
-        if(!File.Exists(owner)||File.ReadAllText(owner)!=marker)return 0;
+        if(!File.Exists(owner))return 0;
+        string kind=File.ReadAllText(owner);
+        if(kind!=marker&&kind!=marker+".shared")return 0;
+        bool shared=kind==marker+".shared";
         bool en=English();
         var confirm=MessageBox.Show(en?
-            "Remove the shared local runtime, updates and rollback files? Close all maps first. Saved preferences, progress and the downloaded EXE will be kept.":
-            "请先关闭所有地图窗口。移除此电脑当前用户的单文件版运行资源、更新和回退文件？\n设置、图钉、收集记录、游戏存档及下载的 exe 均会保留。",
+            "Close all maps first. Remove this copy's runtime and rollback files? Pre-existing data folders and the downloaded EXE are kept.\n"+Assets:
+            "请先关闭所有地图窗口。移除此副本的运行文件、更新和回退文件？已有的共享资源、游戏存档及下载的 exe 会保留。\n"+Assets,
             "hyrule",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
         if(confirm!=DialogResult.Yes)return 0;
         string prefs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"王国之泪实时地图");
@@ -213,9 +219,9 @@ static partial class UpdateHost {
                 foreach(var pair in r.files) {
                     var f=pair.Value;
                     if(pair.Key=="program")RemoveAsset(ProgramPath(r),f);
-                    else {
-                        RemoveAsset(Path.Combine(home,"data",pair.Key),f);
-                        RemoveAsset(Path.Combine(home,"data","updates",f.sha256,pair.Key),f);
+                    else if(!shared) {
+                        RemoveAsset(Path.Combine(Assets,pair.Key),f);
+                        RemoveAsset(Path.Combine(Assets,"updates",f.sha256,pair.Key),f);
                     }
                 }
                 File.Delete(row.Key);

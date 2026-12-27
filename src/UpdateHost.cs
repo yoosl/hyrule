@@ -21,9 +21,16 @@ static partial class UpdateHost {
     static readonly string work=Path.Combine(home,"Update");
     static readonly Encoding utf=new UTF8Encoding(false);
 
+    // A packaged entry keeps the app, manifests and updater below data/.hyrule.
+    // Legacy folder installations (and their updaters) still use home/data.
+    static readonly bool besideEntry=String.Equals(Path.GetFileName(home),".hyrule",StringComparison.OrdinalIgnoreCase)
+        &&String.Equals(Directory.GetParent(home).Name,"data",StringComparison.OrdinalIgnoreCase);
+    static readonly string Assets=besideEntry?Directory.GetParent(home).FullName:Path.Combine(home,"data");
     static void ValidatePath(string p) {
         var cur=Path.GetFullPath(p);
-        var root=Path.GetFullPath(home).TrimEnd('\\');
+        var root=Path.GetFullPath(besideEntry?Assets:home).TrimEnd('\\');
+        if(besideEntry&&Directory.Exists(root)&&(File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("更新路径不能使用链接");
         if(!cur.StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase))throw new IOException("更新位置无效");
         while(!String.Equals(cur,root,StringComparison.OrdinalIgnoreCase)) {
             if((Directory.Exists(cur)||File.Exists(cur)) && (File.GetAttributes(cur)&FileAttributes.ReparsePoint)!=0)
@@ -91,6 +98,9 @@ static partial class UpdateHost {
             var child=Start(r,check?"--check":"");
             if(check){child.WaitForExit();return child.ExitCode;}
             return 0;
+        }catch(UnauthorizedAccessException) {
+            if(!check&&!verify)MessageBox.Show(English()?"Cannot write to the app folder. Extract the full ZIP to a writable folder, then open hyrule.exe.":"无法写入程序目录。请把完整 ZIP 解压到有写入权限的文件夹，再打开 hyrule.exe。","hyrule");
+            return 1;
         }catch(Exception e) {
             if(!check&&!verify&&single)MessageBox.Show(e.Message,"hyrule");
             else if(!check&&!verify)MessageBox.Show(English()?"Cannot start hyrule. Check atlas-release.json and the versioned executable.":"无法启动，请检查 atlas-release.json 和对应版本程序。\n"+e.Message,"hyrule");
@@ -104,10 +114,10 @@ static partial class UpdateHost {
             string dst;
             if(kv.Key=="program")dst=Path.Combine(home,next.Program);
             else {
-                string standard=Path.Combine(home,"data",kv.Key);
+                string standard=Path.Combine(Assets,kv.Key);
                 ValidatePath(standard);
                 if(ReleaseTrust.Match(standard,f))continue;
-                dst=Path.Combine(home,"data","updates",f.sha256,kv.Key);
+                dst=Path.Combine(Assets,"updates",f.sha256,kv.Key);
             }
             ValidatePath(dst);
             if(ReleaseTrust.Match(dst,f))continue;

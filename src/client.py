@@ -365,7 +365,10 @@ def recover(home=HOME,user=USER,verify=None):
             return updates.command(dict(action=action))
 
     def reopen():
-        subprocess.Popen([home/'hyrule.exe'],cwd=home,creationflags=subprocess.CREATE_NO_WINDOW,
+        # A single-file entry can be renamed or moved. Restart the running
+        # verified client after repair, not a guessed path beside the assets.
+        entry=Path(sys.executable) if getattr(sys,'frozen',False) and (home/'.hyrule-single').is_file() else home/'hyrule.exe'
+        subprocess.Popen([entry],cwd=home,creationflags=subprocess.CREATE_NO_WINDOW,
                          env=dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT='1'))
         win.destroy()
 
