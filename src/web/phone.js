@@ -169,6 +169,18 @@ function dot(a,b,r,ink,edge){
  ctx.beginPath();ctx.arc(a,b,r,0,2*Math.PI);ctx.fillStyle=ink;ctx.fill()
  ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke()
 }
+const markerImages=new Map()
+function drawPlace(type,x,y,size){
+ if(!markerImages.has(type)){
+  const img=new Image()
+  img.onload=paint
+  img.src=MapSymbols.source(type)
+  markerImages.set(type,img)
+ }
+ const img=markerImages.get(type)
+ if(img.complete&&img.naturalWidth)ctx.drawImage(img,x-size/2,y-size/2,size,size)
+ else dot(x,y,4,'#f2da91','#142828')
+}
 function draw(){
  queued=false;bounds();base()
  drawn=[];ctx.font='600 12px '+mapTypeface;ctx.textAlign='center';ctx.lineJoin='round'
@@ -178,14 +190,14 @@ function draw(){
   if(a<4||a>w-4||b<5||b>h-5||!main&&filter==='all'&&k<.085)continue
   if(drawn.some(d=>Math.abs(d.a-a)<(k<.12?34:64)&&Math.abs(d.b-b)<28))continue
   drawn.push({a,b,p})
-  dot(a,b,main?5:4,main?'#ffd990':'#85ffdc','#0a2d27')
+  drawPlace(p.type,a,b,main?24:21)
   if(k>.16||main||filter!=='all'){
    if(goal===p)continue
    const text=t(...p.names)
    const labelWidth=Math.min(ctx.measureText(text).width,145)
-   if(a<labelWidth/2+3||a>w-labelWidth/2-3||b<24)continue
+   if(a<labelWidth/2+3||a>w-labelWidth/2-3||b<30)continue
    ctx.lineWidth=3;ctx.strokeStyle='#0a221e';ctx.fillStyle='#fffbea'
-   ctx.strokeText(text,a,b-10,145);ctx.fillText(text,a,b-10,145)
+   ctx.strokeText(text,a,b-15,145);ctx.fillText(text,a,b-15,145)
   }
  }
  if(goal&&goal.floor===floor){
@@ -203,12 +215,10 @@ function draw(){
  if(player&&player.floor===floor){
   const [a,b]=screen(player)
   ctx.save();ctx.translate(a,b)
-  dot(0,0,18,'#0c443e55','#efffd86b')
-  dot(0,0,9,source==='live'?'#38cfb3':'#e39c37','#ffffff')
   if(player.yaw!=null){
-   ctx.rotate(player.yaw*Math.PI/180);ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(7,-12);ctx.lineTo(-7,-12)
-   ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#0b4235';ctx.stroke()
-  }
+   ctx.rotate(player.yaw*Math.PI/180);ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(12,14);ctx.lineTo(0,9);ctx.lineTo(-12,14)
+   ctx.closePath();ctx.fillStyle='#ffde43';ctx.fill();ctx.strokeStyle='#322910';ctx.lineWidth=2.5;ctx.stroke()
+  }else dot(0,0,9,source==='live'?'#38cfb3':'#e39c37','#ffffff')
   ctx.restore()
  }
 }

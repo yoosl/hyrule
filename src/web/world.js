@@ -67,7 +67,7 @@ function pointStatus(p){
  if(p.armor)return hasMark(p.armor)
  return !p.rule||!atlasWorld.connected||atlasWorld.missing.has(p.rule)?null:atlasWorld.done.has(p.rule)
 }
-function worldIcon(t){return '<span class="worldIcon" style="color:'+t.color+'">'+ico(t.symbol)+'</span>'}
+function worldIcon(t,p){return '<span class="worldIcon">'+MapSymbols.glyph(MapSymbols.kind(t.id,p?.info))+'</span>'}
 const nearNames=Object.fromEntries(planes.map(l=>[l,land.filter(p=>p[2]===l&&p[4]<=3)]))
 function indexPlace(t,l,x,y,h,name,info,rule,armor=null){
  const p={id:atlasWorld.all.length,t,l,x,y,h,name,info,rule,armor,near:''}
@@ -198,7 +198,7 @@ function worldGroups(){
 }
 function worldRow(p){
  const done=pointStatus(p)
- return '<button class="worldRow" data-spot="'+p.id+'">'+worldIcon(p.t)+'<span><b>'+esc(p.name)+'</b><small>'+layers[p.l]+(p.near?' · '+esc(p.near):'')+' · '+coords(p)+'</small></span>'+
+ return '<button class="worldRow" data-spot="'+p.id+'">'+worldIcon(p.t,p)+'<span><b>'+esc(p.name)+'</b><small>'+layers[p.l]+(p.near?' · '+esc(p.near):'')+' · '+coords(p)+'</small></span>'+
    (done?'<span class="tick">'+ico('check')+'</span>':'')+ico('right')+'</button>'
 }
 function worldResults(){
@@ -248,7 +248,7 @@ function inspectPlace(p){
  const link=gear&&(p.armor||index>=0)
  const note=p.t.group===6||p.t.group===7?'固定分布点，当前是否刷新取决于游戏状态。':''
  const pop=$('pop')
- pop.innerHTML='<div class="spread"><h3>'+worldIcon(p.t)+esc(p.name)+'</h3><button class="ic" data-action="close" aria-label="关闭">'+ico('x')+'</button></div>'+
+ pop.innerHTML='<div class="spread"><h3>'+worldIcon(p.t,p)+esc(p.name)+'</h3><button class="ic" data-action="close" aria-label="关闭">'+ico('x')+'</button></div>'+
   '<div class="placeMeta">'+layers[p.l]+' · '+p.t.label+(status?'　<b>'+status+'</b>':'')+(p.near?'<br>附近地标 · '+esc(p.near):'')+'</div><div class="placeInfo">'+esc(info)+(note?'<small>'+note+'</small>':'')+'</div>'+
   '<div class="placeFoot"><span>'+coords(p)+'</span><button data-copy="'+coords(p)+'">'+ico('copy')+' 复制</button></div>'+
   (link?'<button class="link" data-go="'+gear.id+'" data-pt="'+index+'">'+(index===0&&gearBook[gear.id]?.guide?'查看服装和入口指引':'查看服装详情')+'</button>':'')+guideStartButton('world')+travelCard(p,link?gear:null)
@@ -298,12 +298,13 @@ function drawWorld(a=atlasWorld){
   let node=el.children[i]
   if(!node){node=document.createElement('button');node.dataset.m=i;el.append(node)}
   const p=g.points?.[0],t=p?.t,n=g.points?.length||0
-  const key=[p?.id,n,g.done,g.focus].join(':')
+  const symbol=MapSymbols.kind(t?.id,p?.info)
+  const key=[p?.id,symbol,n,g.done,g.focus].join(':')
   if(node.dataset.key!==key){
    node.dataset.key=key
    node.className='mk worldMark'+(g.done?' complete':'')+(g.focus?' target':'')
    node.style.setProperty('--ink',g.done?'#a5c0b5':t?.color||'#f6d68c')
-   node.innerHTML=ico(g.done?'check':t?.symbol||'pin')+(n>1?'<i>'+n+'</i>':'')
+   node.innerHTML=MapSymbols.glyph(symbol)+(n>1?'<i>'+n+'</i>':'')
    node.setAttribute('aria-label',(p?.name||'自定坐标')+(n>1?'等 '+n+' 个点位':''))
   }
   node.style.left=g.x+'px';node.style.top=g.y+'px'

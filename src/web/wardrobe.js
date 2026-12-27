@@ -156,14 +156,14 @@ function guideControls(a,p){
  if(!g)return ''
  const entry=g.entries[entryIndex],cross=entry.l!==p.l
  const options=g.entries.map((o,i)=>'<option value="'+i+'"'+(i===entryIndex?' selected':'')+'>'+esc(o.name)+' · '+distanceTo(o,p)+' 米</option>').join('')
- return '<div class="access"><div class="spread"><b>'+ico('cave')+(g.reference?'参考':'')+g.kind+(g.entries.length>1?' · '+g.entries.length+' 处':'')+'</b><button class="link" data-copy="'+coords(entry)+'">'+ico('copy')+'复制入口</button></div>'+
+ return '<div class="access"><div class="spread"><b>'+MapSymbols.glyph(gateSymbol(g))+(g.reference?'参考':'')+g.kind+(g.entries.length>1?' · '+g.entries.length+' 处':'')+'</b><button class="link" data-copy="'+coords(entry)+'">'+ico('copy')+'复制入口</button></div>'+
   (g.entries.length>1?'<select id="gateChoice" aria-label="切换入口">'+options+'</select>':'<strong>'+esc(entry.name)+' · '+distanceTo(entry,p)+' 米</strong>')+
   '<div class="gateCoords">地表　'+coords(entry)+'</div><div class="gateActions"><button data-guide="entry">看'+g.kind+'</button><button data-guide="both">同屏对照</button><button data-guide="target">看'+(isChest(p)?'宝箱':'目标')+'</button></div>'+
   '<small>'+(cross?'深穴按地表位置投影到地底。连线仅示水平距离，未核实地下通路。':g.reference?'附近入口供地形对照，尚未确认宝箱位于其中。':'按水平距离排序，虚线仅作方位参考。')+'</small></div>'
 }
 function guideLegend(){
  const g=activeGuide(),entry=g.entries[entryIndex],cross=entry.l!==selected.l
- return '<span class="mint">'+ico('cave')+g.kind+(cross&&layer!==entry.l?'投影':'')+'</span><span>'+ico(isChest(selected)?'chest':'quest')+(isChest(selected)?'宝箱':'目标')+(layer!==selected.l?'投影':'')+'</span>'+
+ return '<span class="mint">'+MapSymbols.glyph(gateSymbol(g))+g.kind+(cross&&layer!==entry.l?'投影':'')+'</span><span>'+MapSymbols.glyph(MapSymbols.gear(selected.k))+(isChest(selected)?'宝箱':'目标')+(layer!==selected.l?'投影':'')+'</span>'+
   '<button data-guide="both">同屏 · '+distanceTo(entry,selected)+' 米</button>'
 }
 function focusGuide(mode){
@@ -191,6 +191,7 @@ document.addEventListener('click',e=>{
  const mode=clicked(e,'guide')
  if(mode&&activeGuide()){focusGuide(mode);if(mobile())panel('fold')}
 })
+function gateSymbol(g){return g.kind==='深穴'?'chasm':g.kind==='井口'?'well':'cave'}
 function drawGuide(taken){
  const g=activeGuide(),overlay=$('guidePins')
  overlay.hidden=!g||exploring||trail.open&&!trail.pins||!['ground',selected.l].includes(layer)
@@ -215,6 +216,11 @@ function drawGuide(taken){
   button.hidden=px<0||py<0||px>w||py>h
   if(button.hidden)return
   button.style.left=px+'px';button.style.top=py+'px'
+  const key=id==='entrancePin'?gateSymbol(g):MapSymbols.gear(q.k)
+  if(button.dataset.symbol!==key){
+   button.dataset.symbol=key
+   button.innerHTML=MapSymbols.glyph(key)
+  }
   button.classList.toggle('projected',projected)
   button.title=label;button.setAttribute('aria-label',label)
   textAt(label,px,py+33,13,id==='entrancePin'?'#94fff0':'#ffe19d')

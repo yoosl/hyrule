@@ -521,8 +521,8 @@ function updateMap(){
  else{
   let n=pins.filter(o=>isChest(o.p)).length,m=new Set(pins.filter(o=>!isChest(o.p)).map(o=>o.a?.id)).size
   if(n||m)desc='<span class="floorCount">'+layers[layer]+'</span>'
-  if(n)desc+='<span>'+ico('chest')+'宝箱 '+n+'</span>'
-  if(m)desc+='<span class="mint">'+ico('shop')+'非宝箱 '+m+'</span>'
+  if(n)desc+='<span>'+MapSymbols.glyph('chest')+'宝箱 '+n+'</span>'
+  if(m)desc+='<span class="mint">'+MapSymbols.glyph('armor')+'非宝箱 '+m+'</span>'
   if(!n&&!m)desc='<span>本层暂无点位</span>'
   if(n>1&&!m)desc+='<span>数字表示附近件数</span>'
   if(!pins.length&&!chosen&&!custom&&visible.length&&visible.every(a=>!a.points.length))desc='<span>这些服装没有独立点位</span>'
@@ -548,7 +548,7 @@ function drawButtons(){
  if(forgeMapActive()){drawWorld(forge.map);return}
  if(exploring){drawWorld();return}
  groups=cluster()
- const key=groups.map(g=>g.entries.map(o=>o.a?.id||'pin').join(',')).join(';')
+ const key=groups.map(g=>[!!g.focus,...g.entries.map(o=>o.a?[o.a.id,o.p.k,hasMark(o.a)].join(':'):'pin')].join(',')).join(';')
  const el=$('markers')
  if(lastSignature!==key||el.children.length!==groups.length){
   lastSignature=key
@@ -556,9 +556,9 @@ function drawButtons(){
    const allDone=g.entries.every(o=>o.a&&hasMark(o.a))
    const names=g.entries.map(o=>o.a?displayGear(o.a).name:'自定坐标')
    const mixed=g.entries.some(o=>isChest(o.p))&&g.entries.some(o=>!isChest(o.p))
-   const p=g.entries[0].p,icon=!g.entries[0].a?'pin':g.focus&&isChest(p)?'chest':allDone?'check':isChest(p)?'chest':['任务','挑战','对话'].includes(p.k)?'quest':'shop'
+   const p=g.entries[0].p,icon=g.entries[0].a?MapSymbols.gear(p.k):'pin'
    const count=new Set(g.entries.map(o=>o.a?.id).filter(Boolean)).size
-   return '<button class="mk '+(mixed?'mixed ':'')+(isChest(p)?'':'other ')+(allDone?' done':'')+(g.focus?' target':'')+'" data-m="'+i+'" aria-label="'+esc(names.slice(0,5).join('、')+(count>5?'等 '+count+' 件':''))+'">'+ico(icon)+(count>1?'<i>'+count+'</i>':'')+'</button>'
+   return '<button class="mk '+(mixed?'mixed ':'')+(isChest(p)?'':'other ')+(allDone?' done':'')+(g.focus?' target':'')+'" data-m="'+i+'" aria-label="'+esc(names.slice(0,5).join('、')+(count>5?'等 '+count+' 件':''))+'">'+MapSymbols.glyph(icon)+(count>1?'<i>'+count+'</i>':'')+'</button>'
   }).join('')
  }
  groups.forEach((g,i)=>{

@@ -97,10 +97,10 @@
 @media(prefers-reduced-motion:reduce){.trackOptions i:before{transition:none}}
 
 /* A heading arrow is reserved for a verified live pose. The saved location stays a plain dot. */
-#playerDot svg{display:none;position:absolute;left:-18px;top:-18px;width:36px;height:36px;transform:rotate(var(--yaw,0deg));filter:drop-shadow(0 1px 2px #0b253c)}
+#playerDot svg{display:none;position:absolute;left:-18px;top:-18px;width:36px;height:36px;transform:rotate(var(--yaw,0deg));filter:drop-shadow(0 0 3px #ffe64e)}
 #playerDot.live{z-index:4}
 #playerDot.live svg{display:block}
-#playerDot.live i{left:-18px;top:-18px;width:36px;height:36px;border:none;background:#289bff27;box-shadow:0 0 0 6px #3cafff38}
+#playerDot.live i{left:-18px;top:-18px;width:36px;height:36px;border:none;background:transparent;box-shadow:0 0 15px #ffe36177}
 #playerDock.live{border-color:#7ac7f5a8}
 #playerDock.live #playerLocate{color:var(--skyColor,#b2e5ff)}
 #playerDock.live #playerPlane{color:var(--skyColor,#c2d8de)}

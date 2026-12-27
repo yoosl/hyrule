@@ -338,7 +338,7 @@ function renderSites(){
   const closest=[...points].sort((a,b)=>lengthOf(a,ref)-lengthOf(b,ref))
   const page=f.page
   html+='<div class="forgeTitle"><b>采集点 · '+points.length+' 处</b><button id="showGather">本层总览</button></div>'+
-   closest.slice(page*15,page*15+15).map(p=>'<button class="fieldStop" data-site="'+p.id+'">'+worldIcon(p.t)+'<span>'+esc(p.name)+'<small>'+esc(p.t.label)+' · '+siteDistance(p,ref)+'</small></span>'+ico('right')+'</button>').join('')
+   closest.slice(page*15,page*15+15).map(p=>'<button class="fieldStop" data-site="'+p.id+'">'+worldIcon(p.t,p)+'<span>'+esc(p.name)+'<small>'+esc(p.t.label)+' · '+siteDistance(p,ref)+'</small></span>'+ico('right')+'</button>').join('')
   if(points.length>15)html+='<div class="forgeActions"><button data-fieldpage="-1" '+(page?'':'disabled')+'>上一页</button><small>'+(page+1)+' / '+Math.ceil(points.length/15)+'</small><button data-fieldpage="1" '+(page*15+15<points.length?'':'disabled')+'>下一页</button></div>'
  }
  return html

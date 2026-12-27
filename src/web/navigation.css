@@ -55,12 +55,12 @@ button.navPrimary:hover:not(:disabled){color:var(--accentInk,#12352c);filter:bri
 #navMarks button{pointer-events:auto}
 #navMarks button:hover{z-index:2;outline:2px solid white;outline-offset:2px}
 #navMarks button.userPin,#navMarks .warpPin{width:34px;height:34px;border:2px solid #0b2424;border-radius:50% 50% 50% 7px;background:var(--pin,#87e4fa);color:#092e29;transform:translate(-50%,calc(-100% - 5px)) rotate(-45deg)}
-.userPin .ico,.warpPin .ico{transform:rotate(45deg)}
+.userPin .mapGlyph,.warpPin .mapGlyph{transform:rotate(45deg)}
 .userPin span,.warpPin span{position:absolute;left:50%;top:50%;transform-origin:0 0;transform:rotate(45deg) translate(-50%,-49px);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fffef3;background:#10241feb;border-radius:6px;padding:3px 8px;font-weight:600;font-size:12px;pointer-events:none}
 #navMarks .measureNode,#navMarks .travelStart,#navMarks .planNumber{color:#0b2928;background:#ffdd8f;border:2px solid #132825;width:28px;height:28px}
 #navMarks .measureNode{color:#a8ffea;background:#12352e;border:2px solid #97fce6;width:23px;height:23px}
 #navMarks .travelStart{background:#91eaff;width:26px;height:26px;font-weight:650}
-#navMarks .travelStart .ico{width:15px;height:15px}
+#navMarks .travelStart:has(img){background:#102632;width:31px;height:31px;border-color:#a9ecff}
 #navMarks .goalPin{--pin:#ffdd8f}
 #warpInfo{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);padding:5px 6px 5px 12px;z-index:4;font-size:13px;color:var(--jade);white-space:nowrap}
 #warpInfo button{width:27px;height:27px}

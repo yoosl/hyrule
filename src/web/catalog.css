@@ -27,7 +27,6 @@
 #scopeLabel{white-space:nowrap}
 #legend{gap:10px}
 #legend .floorCount{color:var(--secondary,#b6d4c6);font-weight:600}
-.mk.mixed:not(.done){border-color:#f6d68c #81dfc4 #81dfc4 #f6d68c;border-width:2px}
 @media(max-width:780px){
  #map #legend .floorCount{display:none}
  #map #legend span:has(.ico){display:inline-flex;font-size:11px;gap:3px}

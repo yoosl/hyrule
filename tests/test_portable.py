@@ -61,6 +61,7 @@ def check(temp,full,delta):
     run(app/'hyrule.exe','--check')
     report=json.loads((root/'客户端自检.json').read_bytes())
     assert report['ok'] and report['portable'] and report['updates'][0]==current['version']
+    print('Bundled client native map symbols:', report.get('nativeIcons', 0), flush=True)
     assert not missing(root,current)
     assert {p.name for p in app.iterdir()}=={'hyrule.exe','data','说明'}
     footprint=sum(p.stat().st_size for p in app.rglob('*') if p.is_file())
@@ -99,7 +100,7 @@ def check(temp,full,delta):
     else:raise AssertionError('Must refuse occupied target')
     print('PASS clean portable export and no overwrite',flush=True)
     old_zip=BASE/'发行包/hyrule-v1.2.6.zip'
-    if not old_zip.is_file() or current['version']!='v1.2.7':return
+    if not old_zip.is_file() or current['version'] not in ('v1.2.7','v1.2.9'):return
     legacy=temp/'旧版'
     with zipfile.ZipFile(old_zip) as z:z.extractall(legacy)
     run(legacy/'hyrule.exe','--verify')

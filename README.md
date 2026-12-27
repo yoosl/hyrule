@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>《塞尔达传说 王国之泪》实时地图与收集助手</strong><br>
-  <sub>v1.2.7 · Windows x64 · 简体中文 / English / 日本語</sub>
+  <sub>v1.2.9 · Windows x64 · 简体中文 / English / 日本語</sub>
 </p>
 
 <p align="center">
@@ -19,6 +19,8 @@
 
 **hyrule** 把你在海拉鲁的探索进度标在地图上。打开存档，就能看见附近还有哪些神庙没通关、哪些宝箱没开，以及一套防具还缺哪几件。支持原版和 ZGW 服装模组，也可以离线查图、手动记录。
 
+桌面地图会优先使用本机游戏里的神庙、破魔之根、鸟望台、驿站和商店等图标。已完成的地点会在原图案右下角打勾。没有兼容的游戏资源时，地图会自动使用内置矢量图标。
+
 [![服装图鉴与地表地图，左侧展示服装收集进度，右侧标出玩家朝向、宝箱和已完成的目标](docs/readme/overview.jpg)](docs/readme/overview.jpg)
 
 <p align="center"><sub>截图中的位置、库存和进度均为演示数据。点击图片可放大。</sub></p>
@@ -27,7 +29,7 @@
 
 ## 快速开始
 
-1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.2.7.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
+1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.2.9.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
 2. **双击根目录的 `hyrule.exe`**。轻量启动器会直接使用同级 `data` 中的地图，首次使用无需联网。移动时请一起复制整个文件夹。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。
 3. **选择存档**。首次启动可自动查找存档，也可指定目录、单个 `progress.sav` 或使用手动记录。只玩原版时，把服装范围设为「原版」即可。
 

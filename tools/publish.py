@@ -29,7 +29,7 @@ def licenses():
     text+=section('Python 3.12',Path(sys.base_prefix)/'LICENSE.txt')
     text+=section('Hyrule Heading / Noto Sans SC',ROOT/'src/web/OFL.txt')
     text+=section('Purah Pad for TotK Recomp · player layout and version check',ROOT/'src/LICENSE_PURAH_PAD.txt')
-    for package in ('pywebview','pythonnet','clr_loader','cffi','bottle','typing_extensions','pycparser','packaging','setuptools','segno'):
+    for package in ('pywebview','pythonnet','clr_loader','cffi','bottle','typing_extensions','pycparser','packaging','setuptools','segno','texture2ddecoder','zstandard'):
         info=next(DEPS.glob(package+'-*.dist-info'))
         for file in sorted(info.rglob('LICENSE*')):
             if file.is_file():
