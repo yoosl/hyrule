@@ -251,7 +251,7 @@ function renderRadar(){
  const first=6*g.tabPage
  for(let i=first;i<Math.min(first+6,end);i++){
   const {p,d}=rows[i]
-  html+='<div class="radarRow"><button data-radar="'+p.id+'" title="导航至'+esc(radarName(p))+'">'+worldIcon(p.t)+'<span><b>'+esc(radarName(p))+'</b><small>'+esc(p.t.label)+' · '+guideReading(guidePlayer(),p).height+'</small></span><strong>'+meters(d)+'</strong></button><button data-scout="'+p.id+'" class="ic" title="在地图上查看">'+ico('player')+'</button></div>'
+  html+='<div class="radarRow"><button data-radar="'+p.id+'" title="导航至'+esc(radarName(p))+'">'+worldIcon(p.t,p)+'<span><b>'+esc(radarName(p))+'</b><small>'+esc(p.t.label)+' · '+guideReading(guidePlayer(),p).height+'</small></span><strong>'+meters(d)+'</strong></button><button data-scout="'+p.id+'" class="ic" title="在地图上查看">'+ico('player')+'</button></div>'
  }
  if(end>6)html+='<div class="radarPages"><button class="ic" id="radarPrev" '+(!first?'disabled':'')+'>'+ico('left')+'</button><span>'+(g.tabPage+1)+' / '+Math.ceil(end/6)+(rows.length>end?' · 最近 100 处':'')+'</span><button class="ic" id="radarNext" '+(first+6>=end?'disabled':'')+'>'+ico('right')+'</button></div>'
  if(el._key!==html&&!el.matches(':active')){el._key=html;el.innerHTML=html}

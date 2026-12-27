@@ -224,17 +224,11 @@ def dirs(root,pattern):
             if re.fullmatch(pattern,child.name) and safe_dir(child):
                 yield child
 
-def automatic(home,library=None):
-    """Prefer explicit configuration, then the launcher. No whole-disk scan."""
+def default_game():
+    return Path.home()/'Documents/Games/RecompLaucher Library/The Legend of Zelda Tears of Kindom/TOTK'
+
+def game_roots(home,library=None):
     roots=[]
-    config=home/'存档目录.txt'
-    if config.is_file():
-        try:
-            p=Path(config.read_text('utf-8-sig').strip().strip('"')).expanduser()
-            if p.is_absolute() and not str(p).startswith('\\\\'):
-                return normalize(p),None,'目录配置'
-        except (OSError,ValueError,RuntimeError):
-            pass
     if library is None:
         library=Path(os.environ.get('APPDATA',Path.home()/'AppData/Roaming'))/'com.recomplauncher.app/library.json'
     try:
@@ -248,9 +242,20 @@ def automatic(home,library=None):
                 roots.append((Path(app['path']),'RecompLauncher'))
     except (OSError,ValueError,TypeError,AttributeError):
         pass
-    default=Path.home()/'Documents/Games/RecompLaucher Library/The Legend of Zelda Tears of Kindom/TOTK'
-    roots.extend(((default,'默认安装目录'),(home/'TOTK','应用附近'),(home,'应用附近'),(home.parent/'TOTK','应用附近')))
-    for game,origin in roots:
+    roots.extend(((default_game(),'默认安装目录'),(home/'TOTK','应用附近'),(home,'应用附近'),(home.parent/'TOTK','应用附近')))
+    return roots
+
+def automatic(home,library=None):
+    """Prefer explicit configuration, then the launcher. No whole-disk scan."""
+    config=home/'存档目录.txt'
+    if config.is_file():
+        try:
+            p=Path(config.read_text('utf-8-sig').strip().strip('"')).expanduser()
+            if p.is_absolute() and not str(p).startswith('\\\\'):
+                return normalize(p),None,'目录配置'
+        except (OSError,ValueError,RuntimeError):
+            pass
+    for game,origin in game_roots(home,library):
         try:
             if not game.is_absolute() or str(game).startswith('\\\\') or not game.is_dir():
                 continue
@@ -270,7 +275,7 @@ def automatic(home,library=None):
                 return profile,custom,origin
         except (OSError,ValueError):
             continue
-    return default/'profile',None,'默认安装目录'
+    return default_game()/'profile',None,'默认安装目录'
 
 def normalize(folder):
     if (folder/'TOTK/profile').is_dir():

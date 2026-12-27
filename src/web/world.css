@@ -27,7 +27,6 @@
 .kindBox[aria-pressed=true] svg,#worldBar .active i{background:var(--jade);border-color:var(--jade);color:var(--accentInk,#0d3028)}
 .kindLabel{font-size:14px;min-height:38px;gap:7px;min-width:0}
 .kindLabel small strong{color:var(--accentText,#b9eedb)}
-.kindLabel .worldIcon svg{width:17px;height:17px}
 .kindLabel>.ico,.familyTitle>.ico,.worldRow>.ico{height:15px;width:15px;color:var(--mut)}
 #worldBar{padding:14px var(--pad) 17px;border-top:1px solid var(--line);justify-content:space-between;gap:6px;flex:none;background:var(--bg)}
 #worldBar button{font-size:14px;gap:8px}
@@ -42,8 +41,6 @@
 #pop .worldRow{padding:7px 0;font-size:13px}
 .worldPages,.placeFoot{justify-content:space-between;gap:8px;margin:8px 0 0;font-size:13px}
 .worldPages button,.placeFoot button{color:var(--jade);height:32px;font-size:13px;white-space:nowrap}
-.worldMark.complete:not(:hover):not(.target){background:#213e37;opacity:.84}
-.worldMark i{font-variant-numeric:tabular-nums}
 #pop h3{gap:9px;min-width:0}
 #pop .placeMeta{color:var(--mut);margin-top:4px}
 #pop .placeMeta b{color:var(--jade);font-weight:500}

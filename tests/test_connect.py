@@ -54,6 +54,7 @@ def run_http(res,tmp):
             assert fetch('/fonts/'+filename,'')==(200,(BASE/'src/web'/filename).read_bytes())
         assert fetch('/fonts/../en.json','')[0]==403
         assert fetch('/fonts/../en.json')[0]==404
+        assert b'data:image/png;base64,' not in fetch('/map.js','')[1]
         assert fetch('/position','')[0]==403
         assert fetch('/position',Host='not-local')[0]==403
         assert fetch('/position',Origin='https://example.org')[0]==403

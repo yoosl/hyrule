@@ -47,7 +47,7 @@
  --thumbGlow:color-mix(in srgb,var(--gold) 18%,var(--bg2))
 }
 :root[data-theme]:not([data-theme=forest]) :is(.item,.block button+button){border-color:var(--line)}
-:root:is([data-theme=parchment],[data-theme=snow]) :is(.worldIcon,.familyTitle>span){filter:brightness(.51) saturate(1.55)}
+:root:is([data-theme=parchment],[data-theme=snow]) .familyTitle>span{filter:brightness(.51) saturate(1.55)}
 :root:is([data-theme=parchment],[data-theme=snow]) .ic:hover{background:var(--hover)}
 :root:is([data-theme=parchment],[data-theme=snow]) .trackOptions i:before{background:white}
 :root[data-theme]:not([data-theme=forest]) :is(#gainOpen img,.gainRow img){background:var(--thumb)}

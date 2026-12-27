@@ -141,6 +141,8 @@ def smoke(app):
             wait_js(win,"[...tileCache.values()].some(i=>i.complete&&i.naturalWidth>0) && [...document.querySelectorAll('.thumb img')].some(i=>i.naturalWidth>0)")
             status['title']=win.run_js("document.title")
             status['landmarks']=win.run_js("land.length")
+            wait_js(win,"all('.mk .mapGlyph').some(img=>img.complete && img.naturalWidth>0)")
+            status['nativeIcons']=win.run_js("MapSymbols.nativeCount")
             if app.desktop_error:
                 raise RuntimeError(app.desktop_error)
             wait_js(win,"desk.ready && desk.screens.length>0")

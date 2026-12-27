@@ -13,6 +13,7 @@
 @@trailcss@@
 @@catalogcss@@
 @@worldcss@@
+@@symbolcss@@
 @@themescss@@
 @@settingscss@@
 @@wardrobecss@@
@@ -96,8 +97,8 @@
 <div id="navMarks"></div>
 <div id="guideHalo" hidden></div>
 <button id="compactCompass" hidden></button>
-<div id="guidePins" hidden><button id="entrancePin" data-icon="cave" data-guide="entry"></button><button id="projectionPin" data-icon="chest" data-guide="target"></button></div>
-<div id="playerDot" hidden aria-hidden="true"><i></i><svg viewBox="0 0 36 36"><path d="M18 2L31 31 18 25 5 31Z" fill="#2499ff" stroke="#f6fdff" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 6V23L8 28Z" fill="#81ddff"/></svg></div>
+<div id="guidePins" hidden><button id="entrancePin" data-guide="entry"></button><button id="projectionPin" data-guide="target"></button></div>
+<div id="playerDot" hidden aria-hidden="true"><i></i><svg viewBox="0 0 36 36"><path d="M18 3L30 32 18 27 6 32Z" fill="#ffde43" stroke="#322910" stroke-width="2.7" stroke-linejoin="round"/><path d="M18 7V25L9 29Z" fill="#fff697"/></svg></div>
 <div id="playerDock" hidden role="group" aria-label="存档位置与跟随">
 <button id="playerLocate" data-icon="player" title="定位到玩家位置"><span>玩家位置</span><small id="playerPlane"></small></button>
 <button id="followPlayer" aria-pressed="false" title="保存后自动跟随玩家"><i></i>跟随</button>
@@ -212,6 +213,8 @@
 <template id="englishHelp">@@helpenglish@@</template>
 <template id="japaneseHelp">@@helpjapanese@@</template>
 @@languages@@
+<script type="application/json" id="nativeIcons">@@nativeicons@@</script>
+<script>@@symbols@@</script>
 <script>@@code@@
 @@wardrobejs@@
 @@themesjs@@

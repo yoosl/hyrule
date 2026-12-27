@@ -1,0 +1,50 @@
+/* The hit area stays fixed. Only the symbol scales or fades. */
+.mapGlyph{display:inline-block;flex:none;vertical-align:middle;width:19px;height:19px;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 1px 1px #071721)}
+#legend .mapGlyph,.pinDot .mapGlyph{width:16px;height:16px}
+.pinChoices .mapGlyph,#guidePins .mapGlyph{width:22px;height:22px}
+.mk{
+ --ink:#ffdf8c;position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);
+ width:32px;height:32px;background:transparent;border:0;border-radius:50%;padding:0;
+ pointer-events:auto;touch-action:manipulation;
+}
+.mk.other{--ink:#9be7d3}
+.mk .mapGlyph{
+ width:25px;height:25px;
+ filter:drop-shadow(0 1px 1px #020e13) drop-shadow(0 0 1px #101813);
+ transition:transform .16s ease-out,opacity .16s;
+}
+.mk .mapGlyph:is([data-glyph=shrine],[data-glyph=root],[data-glyph=tower]){
+ width:29px;height:29px;filter:drop-shadow(0 0 1px #061828) drop-shadow(0 0 3px #22bfff);
+}
+.mk:has(>img:is([data-glyph=shrine],[data-glyph=root],[data-glyph=tower])):before{
+ content:"";position:absolute;inset:6px;background:#0a2944e8;transform:rotate(45deg);
+ box-shadow:0 0 0 1px #d8f9ff,0 0 7px 1px #0089ff;
+}
+.mk .mapGlyph:is([data-glyph=korok],[data-glyph=well],[data-glyph=cave],[data-glyph=npc]){width:22px;height:22px}
+.mk .mapGlyph[data-glyph=carry]{width:30px}
+.mk .mapGlyph[data-glyph=zgwbox]{width:22px;filter:drop-shadow(0 1px 1px #031514) drop-shadow(0 0 2px #030f0c)}
+.mk i{
+ position:absolute;top:-5px;right:-6px;min-width:16px;height:16px;border-radius:8px;
+ padding:0 3px;color:#fff7da;background:#0a1c21f5;box-shadow:0 0 0 1px var(--ink);
+ font:700 11px/16px var(--font);font-variant-numeric:tabular-nums;pointer-events:none;
+}
+.mk.mixed i{box-shadow:1px 1px #9be7d3,-1px -1px #ffdf8c}
+.mk:is(.done,.complete) .mapGlyph{opacity:.69}
+.mk:is(.done,.complete):after{
+ content:"";position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;
+ background:#102b26 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' fill='none' stroke='%23e1ffca' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/cover;
+ box-shadow:0 0 0 1px #d4efb9,0 1px 2px #061917;
+}
+.mk:is(.hot,:hover,:focus-visible,.target){z-index:3}
+.mk:is(.hot,:hover,:focus-visible,.target) .mapGlyph{opacity:1;transform:scale(1.17)}
+.mk:is(.hot,:hover,:focus-visible){outline:2px solid #fff6b9;outline-offset:3px;box-shadow:0 0 0 6px #13291fec}
+.mk.target{
+ z-index:2;width:42px;height:42px;border-radius:0;
+ --bracket:linear-gradient(#ffea8d,#ffea8d);
+ background:var(--bracket) left top,var(--bracket) right top,var(--bracket) right bottom,var(--bracket) left bottom,
+            var(--bracket) left top,var(--bracket) right top,var(--bracket) right bottom,var(--bracket) left bottom;
+ background-repeat:no-repeat;background-size:10px 3px,10px 3px,10px 3px,10px 3px,3px 10px,3px 10px,3px 10px,3px 10px;
+ filter:drop-shadow(0 1px 2px #0c1a1b);
+}
+.mk.target:has(>img:is([data-glyph=shrine],[data-glyph=root],[data-glyph=tower])):before{inset:9px}
+@media(prefers-reduced-motion:reduce){.mk .mapGlyph{transition:none}}

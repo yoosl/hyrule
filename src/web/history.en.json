@@ -1,4 +1,8 @@
 {
+ "地图图标与探索进度": "Map symbols and exploration progress",
+ "神庙、破魔之根、鸟望台和商店等地点优先显示本机游戏图标。找不到兼容资源时自动使用内置图标。": "Shrines, Lightroots, Skyview Towers and shops use local game icons when available. Built-in symbols take over automatically.",
+ "首领和材料按种类显示不同图案。完成后保留原图标，右下角显示对勾，右上角的数字表示附近点位数。": "Bosses and materials have distinct silhouettes. Completed markers retain their symbol with a check at the lower right and a group count at the upper right.",
+ "实时朝向改用金色箭头，选中目标显示金色边角。手机地图也可用图标辨认地点。": "A gold arrow shows live heading and gold corners frame the selected target. The phone map now uses place icons too.",
  "便携版与版本管理": "Portable app and version management",
  "轻量启动器和地图资源随完整包一同提供。保留同级 data 文件夹即可离线使用。": "The full ZIP includes a small launcher and the maps. Keep the data folder beside the launcher for offline use.",
  "可导出便携版，查看磁盘占用，清理过期版本，或回退到已验证的上一版本。": "Export a portable copy, check disk use, remove obsolete versions or return to the verified previous version.",

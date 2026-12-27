@@ -71,6 +71,9 @@ class MapServer(ThreadingHTTPServer):
         self.permits=threading.BoundedSemaphore(20)
         self.static={url:((web/f).read_bytes(),mime+'; charset=utf-8') for url,f,mime in (
             ('/','phone.html','text/html'),('/map.css','phone.css','text/css'),('/map.js','phone.js','text/javascript'))}
+        # Never expose local ROM textures on the phone's public script endpoint.
+        script, mime = self.static['/map.js']
+        self.static['/map.js'] = ((web/'symbols.js').read_bytes()+b'\n'+script, mime)
         self.static.update(assets.fonts)
         self.catalog=places(web,json.loads(assets.world))
         super().__init__((ip,0),MapRequest)

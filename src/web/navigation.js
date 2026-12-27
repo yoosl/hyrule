@@ -45,7 +45,7 @@ function travelCard(p,a=null){
  const via=stationGoal(a,p),t=rankStation(via,p)
  if(!t)return ''
  const tag=t.unlocked?(via!==p?'推荐传送点 · 至入口':'推荐传送点 · 已解锁'):atlasWorld.connected?'同层暂无其他已确认解锁的传送点':'未连接存档 · 位置参考'
- return '<button class="travelCard" data-warp="'+t.p.id+'" data-via="'+(via!==p?'1':'0')+'">'+ico(t.p.t.symbol)+'<span><small>'+tag+'</small><b>'+esc(t.p.name)+'</b> · '+meters(t.d)+'</span>'+ico('right')+'</button>'
+ return '<button class="travelCard" data-warp="'+t.p.id+'" data-via="'+(via!==p?'1':'0')+'">'+MapSymbols.glyph(t.p.t.id)+'<span><small>'+tag+'</small><b>'+esc(t.p.name)+'</b> · '+meters(t.d)+'</span>'+ico('right')+'</button>'
 }
 function showStation(p,q){
  if(!p||!q||p.l!==q.l)return
@@ -65,7 +65,7 @@ function showPin(p=null){
  closePop()
  showModal(editing?'编辑图钉':'添加图钉','<form id="pinForm"><div class="pinLocation">'+ico('pin')+layers[loc.l]+'　'+coords(loc)+'</div>'+
   '<label>名称<input id="pinName" maxlength="36" autocomplete="off" placeholder="我的图钉"></label>'+
-  '<fieldset><legend>图标</legend><div class="pinChoices">'+Object.entries(pinIcons).map(([id,name])=>'<button type="button" title="'+name+'" aria-label="'+name+'" data-pinicon="'+id+'">'+ico(id)+'</button>').join('')+'</div></fieldset>'+
+  '<fieldset><legend>图标</legend><div class="pinChoices">'+Object.entries(pinIcons).map(([id,name])=>'<button type="button" title="'+name+'" aria-label="'+name+'" data-pinicon="'+id+'">'+MapSymbols.stamp(id)+'</button>').join('')+'</div></fieldset>'+
   '<fieldset><legend>颜色</legend><div class="pinChoices">'+pinColors.map((c,i)=>'<button type="button" data-ink="'+i+'" title="'+pinNames[i]+'" aria-label="'+pinNames[i]+'" style="--pin:'+c+'"><i>'+ico('check')+'</i></button>').join('')+'</div></fieldset>'+
   '<label>备注<textarea rows="3" id="pinNote" maxlength="180" placeholder="例如，下次带炸弹花来"></textarea></label>'+
   '<div class="pinFormActions">'+(editing?'<button type="button" id="removePin">删除图钉</button>':'')+'<button type="button" id="cancelPin">取消</button><button type="submit" class="navPrimary" id="savePin">保存图钉</button></div></form>')
@@ -236,7 +236,7 @@ function renderNav(){
  if(tab==='pins'){
   head=n.pins.length+' 个'
   hint='右键地图添加图钉，点击图钉可编辑。'
-  body=n.pins.map((p,i)=>'<div class="navEntry"><button data-gopin="'+i+'"><i class="pinDot" style="--pin:'+pinColors[p.color]+'">'+ico(p.icon)+'</i>'+
+  body=n.pins.map((p,i)=>'<div class="navEntry"><button data-gopin="'+i+'"><i class="pinDot" style="--pin:'+pinColors[p.color]+'">'+MapSymbols.stamp(p.icon)+'</i>'+
    '<span><b translate="no">'+esc(p.title)+'</b><small>'+layers[p.l]+' · '+coords(p)+'</small>'+(p.note?'<em translate="no">'+esc(p.note)+'</em>':'')+'</span></button>'+
    '<button class="ic" title="导航到图钉" data-guidepin="'+i+'">'+ico('compass')+'</button><button class="ic" data-pinwarp="'+i+'" title="查看附近传送点" aria-label="查看附近传送点">'+ico('temple')+'</button><button class="editPin" data-pinidx="'+i+'">编辑</button></div>').join('')
   actions=navButton('pinCenter','在地图中心添加','plus',false,true)
@@ -376,7 +376,7 @@ function drawNavigation(){
    if(r.from&&!(desk.mini&&goal)){
     if(r.via!==r.p)line(r.via,r.p,'#95f4e0',[4,4])
     line(r.from,r.via,r.travel?'#81eaff':'#ffdb85',r.travel?[5,6]:[])
-    if(r.travel)mark(r.from,'<span class="travelStart" title="'+esc(r.from.name)+'">'+ico(r.from.t.symbol)+'</span>')
+    if(r.travel)mark(r.from,'<span class="travelStart" title="'+esc(r.from.name)+'">'+MapSymbols.glyph(r.from.t.id)+'</span>')
     else if(i===0)mark(r.from,'<span class="travelStart">起</span>')
    }
    mark(r.p,'<button class="planNumber" data-gostop="'+i+'" title="'+esc(displayGear(r.a).name)+'">'+(i+1)+'</button>')
@@ -385,7 +385,7 @@ function drawNavigation(){
  n.pins.forEach((p,i)=>{
   if(p.l!==layer)return
   const name=esc(p.title),more=p.note?' · '+esc(p.note):''
-  mark(p,'<button class="userPin" data-pinidx="'+i+'" aria-label="'+name+'" title="'+name+more+'" style="--pin:'+pinColors[p.color]+'">'+ico(p.icon)+(n.pinFocus===p||k>.55?'<span>'+name+'</span>':'')+'</button>')
+  mark(p,'<button class="userPin" data-pinidx="'+i+'" aria-label="'+name+'" title="'+name+more+'" style="--pin:'+pinColors[p.color]+'">'+MapSymbols.stamp(p.icon)+(n.pinFocus===p||k>.55?'<span>'+name+'</span>':'')+'</button>')
  })
  if(n.tab==='measure'){
   n.measure.forEach((p,i)=>{
@@ -397,8 +397,8 @@ function drawNavigation(){
  if(n.link&&layer===n.link.q.l){
   const {p,q}=n.link
   line(p,q,'#a0eaff',[5,5],meters(lengthOf(p,q)))
-  mark(q,'<button class="warpPin" data-travelmark="q">'+ico(q.t.symbol)+'<span>'+esc(q.name)+'</span></button>')
-  if(!n.pins.includes(p))mark(p,'<button class="warpPin goalPin" data-travelmark="p">'+ico('pin')+'</button>')
+  mark(q,'<button class="warpPin" data-travelmark="q">'+MapSymbols.glyph(q.t.id)+'<span>'+esc(q.name)+'</span></button>')
+  if(!n.pins.includes(p))mark(p,'<button class="warpPin goalPin" data-travelmark="p">'+MapSymbols.glyph('pin')+'</button>')
  }
  $('warpInfo').hidden=!n.link||n.link.q.l!==layer
  if(!$('warpInfo').hidden){
