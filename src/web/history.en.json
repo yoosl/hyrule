@@ -1,4 +1,8 @@
 {
+ "游戏内目标标记": "In-game destination marker",
+ "在寻宝导航中开启游戏内目标标记，切回游戏就能看到当前目的地。转动镜头时，标记会跟随目标移动。": "Enable the in-game marker in Navigation and return to the game. The marker follows the current destination as you turn the camera.",
+ "目标移出画面时，边缘箭头会指示方向和水平距离。没有高度的图钉只显示方位和距离。": "An arrow at the edge of the screen shows the direction and horizontal distance to off-screen targets. Pins without altitude show only bearing and distance.",
+ "标记随入口、宝箱和路线站点自动切换。切出游戏、结束导航或实时定位中断时会自动隐藏。": "The marker follows the active entrance, chest or route stop. It hides when you switch away, stop navigating or lose live tracking.",
  "初次设置与手机地图": "Quick setup and mobile map",
  "首次启动时可选择界面语言、存档、游戏版本和地图偏好。已有设置会保留，也可以在存档联动中重新打开引导。": "Choose a language, save source, game version and map preferences on first launch. Existing settings are preserved. Reopen quick setup under Save sync.",
  "设置中心新增手机地图。在可信的局域网内开启共享，用手机或平板扫码即可查看实时位置。实时信号不可用时会标明存档位置。": "Start Mobile map in Settings on a trusted LAN. Scan the code with a phone or tablet to follow your live position. Saved positions are labeled when live tracking is unavailable.",

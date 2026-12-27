@@ -6,6 +6,7 @@ import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
 
 from saves import Monitor,automatic
 from realtime import LiveTracker
+from marker import MarkerFeed
 from first_run import FirstRun
 from phone import PhoneMap,public_point
 from trails import Trails
@@ -254,6 +255,7 @@ class Atlas:
         self.intro=FirstRun(home,self.monitor)
         self.tracking=Tracking(home,resources.items)
         self.live=LiveTracker()
+        self.marker=MarkerFeed(self)
         self.trail=Trails(home)
         self.next_sample=0
         self.current=None
@@ -371,7 +373,7 @@ class Atlas:
                 key,value=payload['key'],payload['value']
                 if type(key) is not str:
                     raise ValueError('窗口设置有误')
-                if key in ('top','mini','pass','remember','tray','flight','wheel','inertia','smooth','beacon'):
+                if key in ('top','mini','pass','remember','tray','flight','wheel','inertia','smooth','beacon','marker'):
                     valid=type(value) is bool
                 elif key in ('speed','opacity'):
                     valid=type(value) is int and (50<=value<=200 if key=='speed' else 20<=value<=100)
@@ -379,6 +381,8 @@ class Atlas:
                     valid=value is True
                 elif key in ('key0','key1','key2','key3','key4','screen'):
                     valid=type(value) is str and len(value)<=64
+                elif key=='markerGoal':
+                    return self.marker.set_goal(value)
                 elif key=='beaconData':
                     valid=(type(value) is list and len(value)==4 and
                            all(type(s) is str and len(s)<=120 and not any(ord(c)<32 for c in s)
@@ -392,7 +396,10 @@ class Atlas:
             if self.desktop is None:
                 return {'unavailable':True}
             # Invoke on WinForms without holding the save monitor lock.
-            return json.loads(self.desktop.Command(key,str(value)))
+            result=json.loads(self.desktop.Command(key,str(value)))
+            if key=='marker' and not value:
+                self.marker.set_goal(None)
+            return result
         if path in self.navigation.files:
             with self.lock:
                 return self.navigation.handle(path,payload,atomic_json)

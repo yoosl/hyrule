@@ -1,4 +1,13 @@
 {
+ "游戏内目标标记": "In-game destination marker",
+ "在游戏画面中跟随当前导航目标": "Track your destination in the game",
+ "请先开启实时定位": "Enable live tracking first",
+ "请先选择导航目标": "Choose a destination first",
+ "等待存档联动": "Waiting for save sync",
+ "等待游戏镜头": "Waiting for the game camera",
+ "仅方位 · 切回游戏查看": "Bearing only · Return to the game",
+ "已开启 · 切回游戏查看": "On · Return to the game",
+ "开启实时定位并开始导航，切回游戏即可看到目标。金色菱形标出位置，边缘箭头指示方向，距离按水平直线计算。无高度的目标只显示方位。": "Enable live tracking, start navigation and return to the game. A gold diamond marks the destination. An arrow points to off-screen targets. Distances are horizontal. Targets without altitude show a bearing only.",
  "暂未找到 GitHub 正式版更新清单，仍可离线使用。": "The GitHub release manifest is unavailable. You can still use the map offline.",
  "同版本的文件清单不一致，请下载完整包并解压到新目录。": "This version has different files. Download the full package and extract it into a new folder.",
  "可检查在线更新。": "Ready to check for updates.",

@@ -37,7 +37,7 @@ namespace AtlasDesktop {
         }
     }
     public sealed class Preferences {
-        public bool top, tray;
+        public bool top, tray, marker;
         public bool remember = true, flight = true, wheel = true, inertia = true, smooth = true;
         public int opacity = 100, speed = 100;
         public string[] keys = {"6:119","6:120","6:121","6:117","6:118"};
@@ -144,6 +144,18 @@ namespace AtlasDesktop {
         readonly Timer settle = new Timer {Interval=400};
         readonly bool[] bound = new bool[5];
         readonly BearingStrip strip;
+        readonly GameMarker marker;
+        public bool MarkerEnabled { get { return marker.EnabledForGame; } }
+        public bool MarkerForeground(int pid) { return marker.EnabledForGame && GameMarker.Foreground(pid)!=IntPtr.Zero; }
+        public void ClearMarker() { marker.Current=null; }
+        public void SetMarker(int pid,double x,double y,double angle,string mode,int distance,double aspect,string name) {
+            if(MarkerEnabled)marker.Current=new GameMarker.Frame(pid,x,y,angle,mode,distance,aspect,name);
+        }
+        void ToggleMarker(bool on) {
+            cfg.marker=on;
+            marker.Enable(on);
+            pulse.Enabled=on||strip.Visible;
+        }
         readonly Timer pulse = new Timer {Interval=150};
         DateTime lastData;
         readonly Preferences cfg;
@@ -201,9 +213,9 @@ namespace AtlasDesktop {
             strip=new BearingStrip(delegate { ShowStrip(false); },delegate { Reveal(true); });
             strip.MouseUp+=delegate { RememberStrip();Save(); };
             pulse.Tick+=delegate {
-                if(!strip.Visible||disposed)return;
+                if((!strip.Visible&&!cfg.marker)||disposed)return;
                 if(!form.Visible||form.WindowState==FormWindowState.Minimized) Send("atlas-pulse");
-                if((DateTime.UtcNow-lastData).TotalSeconds>4)
+                if(strip.Visible&&(DateTime.UtcNow-lastData).TotalSeconds>4)
                     strip.UpdateData(japanese?new[]{"位置情報を一時停止中","—","マップへの接続待ち…","-1"}:english?new[]{"Tracking paused","—","Waiting for map…","-1"}:new[]{"定位已暂停","—","等待地图连接…","-1"});
             };
             regular=cfg.normal; small=cfg.compact;
@@ -222,6 +234,8 @@ namespace AtlasDesktop {
                 uiFont=new Font(faces.Families[0],menu.Font.SizeInPoints,FontStyle.Regular,GraphicsUnit.Point);
                 strip.Font=menu.Font=uiFont;
             }
+            marker=new GameMarker(uiFont??menu.Font,testing);
+            ToggleMarker(cfg.marker);
             menu.Items.Add("显示地图",null,delegate { Reveal(true); });
             menu.Items.Add("隐藏地图",null,delegate { HideMap(); });
             menu.Items.Add(new ToolStripSeparator());
@@ -403,7 +417,8 @@ namespace AtlasDesktop {
                 StripStyle();
                 strip.Show();pulse.Start();
             } else if(!show) {
-                pulse.Stop();RememberStrip();strip.Hide();Save();
+                if(!cfg.marker)pulse.Stop();
+                RememberStrip();strip.Hide();Save();
                 if(!form.Visible&&!testing) Reveal(true);
             }
             Push();
@@ -475,7 +490,7 @@ namespace AtlasDesktop {
                 id=screen.DeviceName, label="显示器 "+DisplayNumber(screen,index)+(screen.Primary?" · 主屏":"")+"　"+screen.Bounds.Width+" × "+screen.Bounds.Height
             }).ToArray();
             return json.Serialize(new {
-                rev=revision,beacon=strip.Visible,top=cfg.top,pinned=form.TopMost,opacity=cfg.opacity,mini=mini,pass=pass,
+                rev=revision,beacon=strip.Visible,marker=cfg.marker,top=cfg.top,pinned=form.TopMost,opacity=cfg.opacity,mini=mini,pass=pass,
                 remember=cfg.remember,tray=cfg.tray,keys=cfg.keys,bound=bound,
                 flight=cfg.flight,wheel=cfg.wheel,inertia=cfg.inertia,smooth=cfg.smooth,speed=cfg.speed,
                 screen=current.DeviceName,screens=screens,visible=form.Visible,width=form.Width,height=form.Height,
@@ -502,6 +517,7 @@ namespace AtlasDesktop {
             switch(key) {
                 case "read": return State("");
                 case "beacon": ShowStrip(toggle);return State("");
+                case "marker": ToggleMarker(toggle);break;
                 case "beaconData":
                     if(strip.Visible) {
                         var data=json.Deserialize<object[]>(value);
@@ -570,7 +586,7 @@ namespace AtlasDesktop {
             form.FormClosing-=Closing; form.FormClosed-=Closed;
             form.Move-=Moved; form.Resize-=Moved;
             settle.Stop(); settle.Dispose();
-            pulse.Stop();pulse.Dispose();strip.Dispose();
+            pulse.Stop();pulse.Dispose();strip.Dispose();marker.Dispose();
             tray.Visible=false;tray.Dispose();menu.Dispose();icon.Dispose();
             if(uiFont!=null)uiFont.Dispose();
             faces.Dispose();
