@@ -14,7 +14,15 @@ static partial class UpdateHost {
         // A normal portable launcher has no appended payload. Treat a damaged
         // standalone package as an error, never as a portable directory.
         single=new FileInfo(Assembly.GetExecutingAssembly().Location).Length>2*1024*1024;
-        if(!single)return Path.GetFullPath(folder);
+        if(!single) {
+            // The small entry works in both a legacy folder and a portable ZIP.
+            string nested=Path.Combine(folder,"data",".hyrule");
+            if(File.Exists(Path.Combine(nested,"atlas-release.json"))||
+               File.Exists(Path.Combine(nested,"Backup","previous.json"))) {
+                return nested;
+            }
+            return Path.GetFullPath(folder);
+        }
         // All modes, including diagnostics, exercise the same portable layout.
         return Path.Combine(Path.GetFullPath(folder),"data",".hyrule");
     }

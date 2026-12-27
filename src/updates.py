@@ -13,6 +13,11 @@ from update_sources import program_name,ACTIVE,OFFICIAL_FEED,MAX_META,UpdateErro
 # over the portable build or use it to choose the installed program.
 ORIGINAL_126='8ce0d7f739be3e4a0e0f32dd013cc6206d4123f2f33e71d931729e3a81b6b94a'
 
+PRIOR_PROGRAM='a01bb6c22f843650247830b41285a444544842011ed3164b44fdf98c9609fbb6'
+ORIGINAL_PORTABLE={'hyrule.exe':'cddfce7cd4ad0e2019d199bff4c05553bd25c6c97f7af85878160f30a817dfa6',
+                   '使用说明.md':'729146a800122aae22f4cb8608978f96c54bb3bcb97c4ec02d2949cbbd8c1755',
+                   '更新日志.md':'fe70f99f2f2358aeb291cda414988331e4554929aa0851e0a0bd4055575592bc'}
+
 def number(v):
     return tuple(map(int,v[1:].split('.')))
 
@@ -50,13 +55,13 @@ def atomic(p,raw):
     try:os.replace(tmp,p)
     finally:tmp.unlink(missing_ok=True)
 
-def start_installer(root,bundle,program,stage):
+def start_installer(root,bundle,program,stage,rollback=False):
     active=verify((root/ACTIVE).read_bytes(),False)
     if not match(program,active['files']['program']):
         raise UpdateError('当前程序与已安装版本不一致。')
     agent=safe(root/'Update/Updater.exe',root)
     atomic(agent,(bundle/'Updater.exe').read_bytes())
-    proc=subprocess.Popen([agent,'--apply',str(os.getpid()),stage.name],cwd=root,
+    proc=subprocess.Popen([agent,'--rollback' if rollback else '--apply',str(os.getpid()),stage.name],cwd=root,
                           env=dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT='1'),
                           creationflags=subprocess.CREATE_NO_WINDOW,close_fds=True)
     time.sleep(.65)
@@ -108,8 +113,12 @@ class Updates:
         self.root,self.bundle,self.version=root,bundle,version
         self.pref=home/'在线更新.json'
         single=(root/'.hyrule-single').is_file()
+        self.portable=data_folder(root)==root.parent
+        self.directory=root.parent.parent if self.portable else root
+        self.backup=root/'Backup/previous.json'
         self.view=dict(phase='idle',automatic=True,source='',sources=[],current=version,last=0,
-                       single=single,background=single,canExport=(bundle/'entry/hyrule.exe').is_file(),
+                       single=single,portable=self.portable,background=single or self.portable,
+                       storage=None,previous='',canRollback=False,entryNotice='',canExport=(bundle/'entry/hyrule.exe').is_file(),
                        message='可检查本地发布清单，或配置在线更新源。',result='',cache=0,removed=0)
         try:
             state=json.loads(self.pref.read_text('utf8'))
@@ -228,6 +237,10 @@ class Updates:
                 self.begin('checking','请选择文件或发布目录…',lambda:self.choose(action))
             elif action=='scan':
                 self.begin('checking','正在核对已安装版本的地图资源…',self.scan)
+            elif action=='rollback' and self.exit and not self.block_install and self.view['canRollback'] and msg.get('version')==self.view['previous']:
+                self.begin('installing','正在校验上一版本…',lambda:self.rollback(msg['version']))
+            elif action=='portable' and self.view['canExport'] and not self.block_install:
+                self.begin('exporting','正在导出便携版…',self.export_portable)
             elif action=='single' and phase not in ('available','paused','ready') and self.view['canExport'] and not self.block_install:
                 self.begin('exporting','正在制作单文件版…',self.export_single)
             elif action=='clean':
@@ -241,6 +254,139 @@ class Updates:
                 self.begin('installing','正在重新打开地图…',self.reopen)
             else:raise ValueError()
             return dict(self.view)
+
+    def preflight(self,required):
+        # All update writes stay on the installation volume. Probe before
+        # downloading, then repeat immediately before handing off to the helper.
+        work=safe(self.root/'Update',self.root)
+        try:
+            work.mkdir(parents=True,exist_ok=True)
+            for folder in {work,self.root,data_folder(self.root)}:
+                if not folder.exists():continue
+                if folder.is_symlink() or folder.is_junction():raise UpdateError('更新目录不能是链接。')
+                with tempfile.TemporaryFile(dir=folder):pass
+            free=shutil.disk_usage(work).free
+        except OSError as error:
+            raise UpdateError('地图目录不可写，请将整个文件夹移到有写入权限的位置。') from error
+        self.change(free=free,required=required+32*1024**2)
+        if free<required+32*1024**2:raise UpdateError('更新空间不足，请清理磁盘后重试。')
+
+    def previous(self):
+        if not safe(self.backup,self.root).is_file():return None
+        return verify(read_small(self.backup),False)
+
+    def measure(self):
+        # Count known files only. No recursive walk through user directories.
+        def size(p):
+            try:return p.stat().st_size if p.is_file() and not p.is_symlink() else 0
+            except OSError:return 0
+        _,current=self.installed()
+        try:prior=self.previous()
+        except (OSError,UpdateError):prior=None
+        data=data_folder(self.root)
+        maps=sum(size(safe(data/k,data)) for k in FILES)
+        updates=safe(data/'updates',data)
+        if updates.is_dir():
+            for folder in updates.iterdir():
+                if not re.fullmatch('[a-f0-9]{64}',folder.name) or folder.is_junction() or folder.is_symlink():continue
+                for k in FILES:maps+=size(safe(folder/k,data))
+        entry=size(safe(self.directory/'hyrule.exe',self.directory))
+        program=size(self.root/program_name(current))
+        previous=prior['version'] if prior and number(prior['version'])<number(self.version) else ''
+        backup=size(self.root/program_name(prior)) if previous else 0
+        # An unconverted SFX would reapply its embedded version at next launch.
+        can=bool(previous and backup and 0<entry<=2*1024**2 and not self.recovery)
+        history=safe(self.root/'Backup/history',self.root)
+        self.change(previous=previous,canRollback=can,history=history.is_dir() and any(history.glob('v*.json')),
+                    storage=dict(maps=maps,program=program+entry,
+                    backup=backup,free=shutil.disk_usage(self.root).free))
+
+    def rollback(self,expected):
+        if not getattr(sys,'frozen',False):raise UpdateError('请使用发行版安装更新。')
+        self.preflight(0)
+        with exclusive(self.root):
+            _,current=self.installed()
+            source=read_small(safe(self.backup,self.root))
+            prior=verify(source,False)
+            if prior['version']!=expected or number(expected)>=number(self.version) or missing(self.root,prior):
+                raise UpdateError('上一版本不完整，已取消回退。')
+            if not match(Path(sys.executable),current['files']['program']):
+                raise UpdateError('当前程序与已安装版本不一致。')
+            ident=hashlib.sha256(source).hexdigest()
+        start_installer(self.root,self.bundle,Path(sys.executable),Path(ident),rollback=True)
+        self.exit()
+
+    def entry_files(self,release):
+        expected=release.get('entryHashes',{})
+        for name in ('hyrule.exe','使用说明.md','更新日志.md'):
+            src=self.bundle/'entry'/name if name=='hyrule.exe' else self.bundle/name
+            if not src.is_file() or digest(src)!=expected.get(name):
+                raise UpdateError('启动器或说明文件校验失败。')
+            yield name,src
+
+    def sync_entry(self):
+        if not self.portable or not self.view['canExport']:return
+        _,current=self.installed()
+        if not current.get('entryHashes'):return
+        if not match(self.root/program_name(current),current['files']['program']):
+            raise UpdateError('当前程序与已安装版本不一致。')
+        prior=self.previous() or {}
+        trusted=dict(prior.get('entryHashes',{}))
+        # The first published portable build predated signed launcher digests.
+        # Only its exact original files qualify for the one-time conversion.
+        if prior.get('version')=='v1.2.6' and prior['files']['program']['sha256']==PRIOR_PROGRAM:
+            trusted=ORIGINAL_PORTABLE
+        launcher=safe(self.directory/'hyrule.exe',self.directory)
+        if not launcher.is_file():return
+        if launcher.stat().st_size>2*1024**2 and trusted is not ORIGINAL_PORTABLE:return
+        for name,src in self.entry_files(current):
+            dst=self.directory/name if name=='hyrule.exe' else self.directory/'说明'/name
+            safe(dst,self.directory)
+            if dst.exists():
+                if not dst.is_file() or dst.stat().st_nlink!=1:continue
+                if name!='hyrule.exe' and dst.stat().st_size>2*1024**2:continue
+                present=digest(dst)
+                if present==current['entryHashes'][name]:continue
+                if present!=trusted.get(name):
+                    if name=='hyrule.exe':self.change(entryNotice='保留了自定义启动器。可导出便携版以使用轻量启动器。')
+                    continue
+            elif name=='hyrule.exe':
+                continue
+            # Only replace a recognized target, including during an interrupted retry.
+            atomic(dst,src.read_bytes())
+
+    def export_portable(self):
+        target=self.pick('portable') if self.pick else None
+        if not target:
+            self.change(phase='idle',message='未选择文件或目录。')
+            return
+        if not target.is_dir() or target.is_symlink() or target.is_junction() or any(target.iterdir()):
+            raise UpdateError('请选择一个空的普通文件夹。')
+        if target.resolve().is_relative_to(data_folder(self.root).resolve()):
+            raise UpdateError('请在地图资源目录之外另选空文件夹。')
+        raw,info=self.installed()
+        if shutil.disk_usage(target).free<sum(f['size'] for f in info['files'].values())+8*1024**2:
+            raise UpdateError('更新空间不足，请清理磁盘后重试。')
+        with tempfile.TemporaryDirectory(dir=target,prefix='export-') as temp:
+            stage=Path(temp)/'hyrule'
+            runtime=stage/'data/.hyrule'
+            runtime.mkdir(parents=True)
+            (stage/'说明').mkdir()
+            for key,item in info['files'].items():
+                src=next((p for p in candidates(self.root,info,key) if match(p,item)),None)
+                if src is None:raise UpdateError('请先校验并修复地图资源。')
+                dest=runtime/program_name(info) if key=='program' else stage/'data'/key
+                dest.parent.mkdir(exist_ok=True)
+                shutil.copyfile(src,dest)
+                if not match(dest,item):raise UpdateError('资源校验未通过，请重新校验。')
+            (runtime/ACTIVE).write_bytes(raw)
+            for name,src in self.entry_files(info):
+                shutil.copyfile(src,stage/name if name=='hyrule.exe' else stage/'说明'/name)
+            shutil.copyfile(self.bundle/'第三方许可.txt',stage/'说明/第三方许可.txt')
+            if any(p!=Path(temp) for p in target.iterdir()):raise UpdateError('请选择一个空的普通文件夹。')
+            # Publish the entry last so an interrupted export cannot be started.
+            for n in ('data','说明','hyrule.exe'):(stage/n).rename(target/n)
+        self.change(phase='idle',message='便携版已导出，请从新文件夹打开 hyrule.exe。原目录和个人记录已保留。')
 
     def export_single(self):
         path=self.pick('single') if self.pick else None
@@ -261,9 +407,10 @@ class Updates:
     def prune_history(self):
         # Retire only signed, exact copies superseded by both the active and rollback releases.
         folder=safe(self.root/'Backup/history',self.root)
-        if not folder.is_dir():return
+        if not folder.is_dir() or not any(folder.glob('v*.json')):return
         current=self.installed()[1]
-        previous=verify(read_small(safe(self.root/'Backup/previous.json',self.root)),False)
+        previous=self.previous()
+        if not previous:return
         if missing(self.root,current) or missing(self.root,previous):return
         floor=min(number(current['version']),number(previous['version']))
         for path in folder.glob('v*.json'):
@@ -278,29 +425,43 @@ class Updates:
                     if key=='program' or item in (current['files'][key],previous['files'][key]):continue
                     data=data_folder(self.root)
                     obj=safe(data/update_path(key,item['sha256']),data)
-                    if match(obj,item):obj.unlink()
+                    if match(obj,item):
+                        obj.unlink()
+                        # Prune only empty directories along this owned asset path.
+                        parent=obj.parent
+                        while parent!=data/'updates':
+                            try:parent.rmdir()
+                            except OSError:break
+                            parent=parent.parent
                 path.unlink()
             except (OSError,UpdateError):continue
 
     def tidy(self):
         with exclusive(self.root):
+            try:self.sync_entry()
+            except (OSError,UpdateError):
+                self.change(entryNotice='无法同步启动器或说明，保留原文件。请检查目录权限或导出便携版。')
             self.sweep(automatic=True)
             self.prune_history()
+            self.measure()
 
-    def after_upgrade(self):
+    def after_upgrade(self,refresh=None):
         def later():
             # The installer still owns the lock until its trial has returned.
             for _ in range(12):
                 time.sleep(1)
                 try:
                     self.tidy()
-                    return
                 except (UpdateError,OSError):continue
+                if refresh:
+                    try:refresh()
+                    except Exception:pass  # The window may have closed during cleanup.
+                return
         threading.Thread(target=later,daemon=True).start()
 
     def startup(self):
         try:
-            if not self.block_install and (self.root/'Update/stage').is_dir():
+            if not self.block_install and (self.root/ACTIVE).is_file() and data_folder(self.root).is_relative_to(self.directory):
                 self.tidy()
         except (OSError,UpdateError):pass
         if self.recovery:self.scan()
@@ -349,6 +510,8 @@ class Updates:
     def clear(self):
         with exclusive(self.root):
             removed=self.sweep(clear=True)
+            self.prune_history()
+            self.measure()
         self.plan=self.archive=None
         self.change(phase='idle',message='已清理 '+format(removed/1048576,'.2f')+' MiB 更新缓存。')
 
@@ -407,6 +570,7 @@ class Updates:
         stage=self.stage(raw)
         total=sum(release['files'][k]['size'] for k in keys)
         done=sum(self.offset(stage,release['files'][k]) for k in keys)
+        self.preflight(max(0,total-done))
         self.plan=(raw,release,keys)
         self.archive=pack
         needs_source=repair and not pack and done<total and not self.view['source'] and not (self.root/'UpdateFeed/objects').is_dir()
@@ -501,6 +665,7 @@ class Updates:
                 try:stage.rmdir()
                 except OSError:pass
             self.sweep()
+        self.measure()
         if repair:self.change(phase='repaired',message=f'已修复 {len(keys)} 个资源，全部校验通过。重新打开地图即可生效。')
         else:self.change(phase='ready',message='文件校验完成。安装时只会重启地图。')
 
@@ -512,5 +677,6 @@ class Updates:
             not match(safe(stage/release['files'][k]['sha256'],self.root),release['files'][k]) for k in keys):
             raise UpdateError('待安装文件已改变，请重新检查。')
         if not getattr(sys,'frozen',False):raise UpdateError('请使用发行版安装更新。')
+        self.preflight(0)
         start_installer(self.root,self.bundle,Path(sys.executable),stage)
         self.exit()

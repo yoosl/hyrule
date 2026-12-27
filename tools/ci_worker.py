@@ -114,6 +114,7 @@ def package_build(source,meta,changed,issued,cfg,preview):
     require(issued<=time.time()+600 and issued+180*86400>time.time(),'Stale build')
     data=dict(brand='hyrule',product='totk-atlas-win-x64',format=1,version=v,
               issued=issued,expires=issued+180*86400,notes=meta['notes'],files=info)
+    data['entryHashes']={k:digest(source/k) for k in (LAUNCHER,'更新日志.md','使用说明.md')}
     signed=sign(jsonbytes(data),source,cfg,preview)
     (dest/'latest.json').write_bytes(signed)
     # Use only packaging code installed alongside this worker, never code from the candidate.
@@ -122,10 +123,11 @@ def package_build(source,meta,changed,issued,cfg,preview):
     from release_archives import full_zip,update_zip
     full=name+'.zip'
     update=name+'-update.zip'
-    full_zip(dest/full,source/LAUNCHER,signed,info,inputs,{n:source/n for n in DOCS})
+    full_zip(dest/full,source/LAUNCHER,signed,info,inputs,{n:source/n for n in DOCS},v)
     update_zip(dest/update,v,signed,info,inputs,changed)
     link=f'https://github.com/{REPO}/releases/download/{v}/'
-    notes=['## Windows x64','',f'- [下载完整包 {full}]({link}{full}) · 解压后双击唯一的启动程序 `hyrule.exe`。',
+    notes=['## Windows x64','',f'- [下载完整包 {full}]({link}{full}) · 请完整解压到新文件夹，保留同级 data，双击 `hyrule.exe`。',
+           '- 从同级 data 版 v1.2.6 在线升级后，已识别的原版启动器会自动精简。其他旧版可在「关于与更新」导出便携版。',
            f'- [离线增量包 {update}]({link}{update}) · 仅供导入。请在「设置 → 关于与更新 → 导入增量包」中选择原 ZIP，无需解压。',
            f'- [历史版本](https://github.com/{REPO}/releases)','',
            '已安装的客户端也可直接在线更新。latest.json 和 .bin 由客户端自动读取，无需手动下载。','', '## 本版变化','']

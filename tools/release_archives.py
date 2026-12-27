@@ -34,7 +34,14 @@ def write_zip(path,entries):
             raise ValueError('ZIP verification failed')
 
 
-def full_zip(path,launcher,raw,files,inputs,docs):
+def full_zip(path,launcher,raw,files,inputs,docs,version):
+    if tuple(map(int,version[1:].split('.')))>=(1,2,7):
+        entries={'hyrule.exe':launcher,'data/.hyrule/atlas-release.json':raw,
+                 'data/.hyrule/hyrule-'+version+'.exe':inputs['program']}
+        entries.update({'data/'+k:inputs[k] for k in sorted(files) if k!='program'})
+        entries.update({'说明/'+k:docs[k] for k in DOCS})
+        write_zip(path,entries)
+        return
     with tempfile.TemporaryDirectory(dir=path.parent,prefix='full-') as tmp:
         single=Path(tmp)/'hyrule.exe'
         pack(launcher,single,raw,files,inputs)
@@ -76,12 +83,27 @@ def check_archive(path,version,delta,verify,launcher_hash,changed,log_hash):
         return h.hexdigest()
 
     with zipfile.ZipFile(path) as z:
-        raw=z.read('payload/atlas-release.json') if delta else signed_manifest(z)
+        portable=not delta and tuple(map(int,version[1:].split('.')))>=(1,2,7)
+        raw=(z.read('payload/atlas-release.json') if delta else
+             z.read('data/.hyrule/atlas-release.json') if portable else signed_manifest(z))
         info=verify(raw,False)
         files=info['files']
         if info['version']!=version or info.get('brand')!='hyrule':
             raise ValueError('Unexpected release')
-        if delta:
+        if portable:
+            allowed={'hyrule.exe','data/.hyrule/atlas-release.json',*('说明/'+n for n in DOCS)}
+            if z.getinfo('hyrule.exe').file_size>2*1024**2 or hashlib.sha256(z.read('hyrule.exe')).hexdigest()!=launcher_hash:
+                raise ValueError('Launcher mismatch')
+            hashes=info['entryHashes']
+            if hashes['hyrule.exe']!=launcher_hash or hashes['更新日志.md']!=log_hash:
+                raise ValueError('Unexpected launcher or changelog')
+            for k,item in files.items():
+                name='data/.hyrule/hyrule-'+version+'.exe' if k=='program' else 'data/'+k
+                allowed.add(name)
+                with z.open(name) as stream:
+                    if digest(stream,item['size'])!=item['sha256'] or stream.read(1):
+                        raise ValueError('Invalid portable object '+k)
+        elif delta:
             refs={'payload/hyrule-'+version+'.exe':'program'}
             refs.update({'payload/data/updates/'+files[k]['sha256']+'/'+k:k for k in changed})
             allowed={GUIDE,'payload/atlas-release.json',*refs}
@@ -101,10 +123,13 @@ def check_archive(path,version,delta,verify,launcher_hash,changed,log_hash):
                         raise ValueError('Invalid embedded object '+k)
                 if f.read(len(raw))!=raw or len(f.read(17))!=16:
                     raise ValueError('Manifest mismatch')
+        if not delta:
             for n in DOCS:
                 doc=z.read('说明/'+n)
                 if not 0<len(doc)<2000000:raise ValueError('Invalid documentation')
                 doc.decode('utf-8-sig')
+                if portable and n in ('使用说明.md','更新日志.md') and hashlib.sha256(doc).hexdigest()!=hashes[n]:
+                    raise ValueError('Portable document mismatch')
                 if n=='更新日志.md' and hashlib.sha256(doc).hexdigest()!=log_hash:
                     raise ValueError('Changelog mismatch')
         if set(z.namelist())!=allowed or len(z.namelist())!=len(allowed):

@@ -133,7 +133,7 @@ static partial class UpdateHost {
     static void Result(string s) {
         try {Atomic(Path.Combine(work,"result.txt"),utf.GetBytes(s));}catch{}
     }
-    static int Apply(int pid,string id) {
+    static int Apply(int pid,string id,bool rollback=false) {
         // No writes to the running client or to the base map. The only commit is replacing active.
         var old=Installed(active);
         Process parent=null;
@@ -142,16 +142,30 @@ static partial class UpdateHost {
         string nonce=Guid.NewGuid().ToString("N");
         string ready=Path.Combine(work,nonce+".ready");
         var stage=Path.Combine(work,"stage",id);
-        string nextManifest=Path.Combine(stage,"release.json");
+        string nextManifest=rollback?previous:Path.Combine(stage,"release.json");
         try {
             ValidatePath(nextManifest);
             byte[] raw=File.ReadAllBytes(nextManifest);
             using(var ms=new MemoryStream(raw))if(ReleaseTrust.Hash(ms)!=id)throw new IOException("待安装清单已变化");
-            var next=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Release>(ReleaseTrust.Open(utf.GetString(raw),true));
-            if(next.Number<=old.Number)throw new InvalidDataException("拒绝安装旧版本");
-            ValidatePath(previous);
-            if(!File.Exists(previous))Atomic(previous,File.ReadAllBytes(active));
-            Prepare(stage,next);
+            // A rollback can only select the local signed backup confirmed by
+            // this client. Downloaded manifests still require freshness and a higher version.
+            var next=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Release>(ReleaseTrust.Open(utf.GetString(raw),!rollback));
+            if(rollback) {
+                if(next.Number>=old.Number)throw new InvalidDataException("回退版本无效");
+                foreach(var pair in next.files) {
+                    if(pair.Key=="program")continue;
+                    var a=Path.Combine(Assets,pair.Key);
+                    var b=Path.Combine(Assets,"updates",pair.Value.sha256,pair.Key);
+                    ValidatePath(a);ValidatePath(b);
+                    if(!ReleaseTrust.Match(a,pair.Value)&&!ReleaseTrust.Match(b,pair.Value))
+                        throw new InvalidDataException("备份资源不完整");
+                }
+            } else {
+                if(next.Number<=old.Number)throw new InvalidDataException("拒绝安装旧版本");
+                ValidatePath(previous);
+                if(!File.Exists(previous))Atomic(previous,File.ReadAllBytes(active));
+                Prepare(stage,next);
+            }
             var probe=Start(next,"--trial "+nonce
 #if PROBE
                 +" --check"
@@ -167,12 +181,12 @@ static partial class UpdateHost {
                     if(File.Exists(previous)) {
                         try {
                             var prior=Installed(previous);
-                            if(prior.Number<old.Number)Atomic(Path.Combine(home,"Backup","history",prior.version+".json"),File.ReadAllBytes(previous));
+                            if(!rollback&&prior.Number<old.Number)Atomic(Path.Combine(home,"Backup","history",prior.version+".json"),File.ReadAllBytes(previous));
                         } catch(IOException){} catch(InvalidDataException){}
                     }
                     Atomic(previous,File.ReadAllBytes(active));
                     Atomic(active,raw);
-                    Result("升级成功，已从 "+old.version+" 更新到 "+next.version+"。");
+                    Result((rollback?"已回退到 "+next.version:"升级成功，已从 "+old.version+" 更新到 "+next.version)+"。");
 #if PROBE
                     probe.WaitForExit(30000);
 #endif
@@ -195,11 +209,11 @@ static partial class UpdateHost {
     [STAThread] static int Main(string[] args) {
         try {
             int pid;
-            if(args.Length!=3||args[0]!="--apply"||!Int32.TryParse(args[1],out pid)||pid<1||
+            if(args.Length!=3||(args[0]!="--apply"&&args[0]!="--rollback")||!Int32.TryParse(args[1],out pid)||pid<1||
                 !Regex.IsMatch(args[2],@"\A[a-f0-9]{64}\z"))return 2;
             ValidatePath(Path.Combine(work,"install.lock"));
             using(var gate=new FileStream(Path.Combine(work,"install.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
-                return Apply(pid,args[2]);
+                return Apply(pid,args[2],args[0]=="--rollback");
         }catch(Exception ex){ Result("无法执行更新。"+ex.Message);return 3; }
     }
 #endif

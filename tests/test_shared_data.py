@@ -91,7 +91,9 @@ class SharedData(unittest.TestCase):
         (self.data/'land.json').write_bytes(b'updated')
         inputs={'program':self.exe,**{k:self.data/k for k in FILES}}
         files={k:dict(size=p.stat().st_size,sha256=publish.sha(p)) for k,p in inputs.items()}
-        info=dict(version=publish.VERSION,brand='hyrule',files=files)
+        info=dict(version=publish.VERSION,brand='hyrule',files=files,entryHashes={
+            'hyrule.exe':publish.sha(out/publish.ENTRY),
+            **{n:publish.sha(self.root/n) for n in ('使用说明.md','更新日志.md')}})
         raw=json.dumps(dict(payload=base64.b64encode(json.dumps(info).encode()).decode())).encode()
         (out/publish.ACTIVE).write_bytes(raw)
         full=self.root/'发行包'/(publish.NAME+'.zip')
@@ -106,14 +108,21 @@ class SharedData(unittest.TestCase):
             self.assertEqual(meta['full_archive_sha256'],publish.sha(full))
             self.assertEqual(meta['archive_sha256'],publish.sha(self.root/meta['archive']))
             with zipfile.ZipFile(full) as z:
-                self.assertEqual([k for k in z.namelist() if k.lower().endswith('.exe')],['hyrule.exe'])
-                self.assertTrue(z.read('hyrule.exe').startswith(b'MZ'))
+                self.assertEqual([k for k in z.namelist() if '/' not in k and k.lower().endswith('.exe')],['hyrule.exe'])
+                self.assertEqual(z.read('hyrule.exe'),(out/publish.ENTRY).read_bytes())
+                self.assertEqual(z.read('data/.hyrule/'+self.exe.name),self.exe.read_bytes())
+                self.assertEqual(z.read('data/land.json'),b'updated')
             from release_archives import check_archive
             from update_sources import Package
             for archive,delta in ((full,False),(self.root/meta['archive'],True)):
                 received,recorded=check_archive(archive,publish.VERSION,delta,lambda *_:info,
                                                 publish.sha(out/publish.ENTRY),meta['changed'],meta['changelog_sha256'])
                 self.assertEqual(received,raw)
+            complete=Package(full)
+            self.assertEqual(complete.manifest(),raw)
+            self.assertEqual(complete.member(info,'program'),'data/.hyrule/'+self.exe.name)
+            for key in FILES:
+                self.assertEqual(complete.member(info,key,True),'data/'+key)
             pkg=Package(self.root/meta['archive'])
             self.assertEqual(pkg.manifest(),raw)
             self.assertEqual(pkg.member(info,'program'),'payload/'+self.exe.name)

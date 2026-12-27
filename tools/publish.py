@@ -125,7 +125,7 @@ def write_package(tmp,resources,base=None,extras=()):
         else:
             docs={k:document(ROOT,k) for k in ('使用说明.md','更新日志.md')}
             docs['第三方许可.txt']=licenses()
-            full_zip(tmp,OUT/ENTRY,raw,files,inputs,docs)
+            full_zip(tmp,OUT/ENTRY,raw,files,inputs,docs,VERSION)
         return paths
     folder='' if base else NAME+'/'
     docs=NAME+'-说明/' if base else folder

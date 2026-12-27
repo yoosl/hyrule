@@ -9,11 +9,13 @@ function updateSettings(el){
  '<section id="maintain"><h4>离线更新与维护</h4><div class="maintainActions">'+
  '<button id="importZip" class="border">'+ico('download')+'导入增量包</button><button id="scanAssets" class="border">'+ico('check')+'校验资源</button>'+
  '<button id="cleanCache" class="border">清理缓存 <small id="updateCache"></small></button></div>'+
- '<div id="confirmClean" hidden><p>将清除未完成的下载和待安装文件，保留地图资源和回退文件。</p><div class="maintainActions"><button class="border" id="doClean">确认清理</button><button class="link" id="noClean">取消</button></div></div></section>'+
+ '<div id="confirmClean" hidden><p>将清除下载缓存和过期版本，保留当前版本和上一版本。</p><div class="maintainActions"><button class="border" id="doClean">确认清理</button><button class="link" id="noClean">取消</button></div></div></section>'+
  '<div class="trackOptions"><button type="button" id="updateAuto" aria-pressed="false"><span>启动时自动检查<small>启动地图时检查新版本。</small></span><i></i></button>'+
  '<button type="button" id="updateBackground" aria-pressed="false"><span>后台下载更新<small>启动检查发现新版后自动下载，仅在你确认后重启安装。</small></span><i></i></button></div>'+
- '<section id="singleSettings" hidden><div class="spread"><h4 id="singleMode"></h4><button class="border" id="singleExport">'+ico('download')+'导出单文件版</button></div>'+
- '<p id="singleTip"></p></section>'+
+ '<section id="singleSettings" hidden><div class="spread"><h4 id="singleMode"></h4><button class="link" id="rollback" hidden>回退上一版本</button></div>'+
+ '<div id="diskStats" hidden><div>程序<strong id="diskProgram"></strong></div><div>地图资源<strong id="diskMaps"></strong></div><div>备份程序<strong id="diskBackup"></strong></div><div>磁盘可用<strong id="diskFree"></strong></div></div>'+
+ '<div id="confirmRollback" hidden><p>将关闭地图并回退到 <b id="rollbackVersion"></b>。个人记录会保留。</p><div class="maintainActions"><button class="border" id="doRollback">确认回退并重启</button><button class="link" id="noRollback">取消</button></div></div>'+
+ '<p id="singleTip"></p><p id="entryNotice" hidden></p><div class="exports"><button class="border" id="portableExport">'+ico('download')+'导出便携版</button><button class="border" id="singleExport">'+ico('download')+'导出单文件版</button></div></section>'+
  '<div class="spread updateSourceLine"><h4>更新源</h4><div><button id="forgetFeed" class="link" hidden>移除当前源</button><button id="editFeed" class="link">添加地址'+ico('right')+'</button></div></div>'+
  '<div class="sourceRow"><select aria-label="切换更新源" id="savedFeed"></select><button id="pickFolder" class="border">选择目录</button></div>'+
  '<form id="feedForm" hidden><div class="sourceRow"><select id="feedKind" aria-label="更新源类型"><option value="">发布目录</option><option value="github:">GitHub</option></select><input aria-label="更新源地址" placeholder="https://example.com/atlas" id="feedInput" maxlength="1024" autocomplete="off" required spellcheck="false"></div><p id="feedHelp"></p>'+
@@ -21,6 +23,7 @@ function updateSettings(el){
  '<div class="settingsFoot"><span>'+ico('lock')+'发行签名与文件校验</span><small id="updateTime"></small></div>'
  const start=action=>{
   $('confirmClean').hidden=true
+  $('confirmRollback').hidden=true
   $('feedForm').hidden=true
   $('settingsPage').scrollTop=0
   updateTask(action)
@@ -35,6 +38,17 @@ function updateSettings(el){
  $('doClean').onclick=()=>start('clean')
  $('updateNotesButton').onclick=()=>$('release').click()
  $('singleExport').onclick=()=>start('single')
+ $('portableExport').onclick=()=>start('portable')
+ $('rollback').onclick=()=>{
+  $('rollbackVersion').textContent=updateView.state.previous
+  $('confirmRollback').hidden=false
+ }
+ $('noRollback').onclick=()=>$('confirmRollback').hidden=true
+ $('doRollback').onclick=()=>{
+  $('confirmRollback').hidden=true
+  $('settingsPage').scrollTop=0
+  updateTask('rollback',{version:$('rollbackVersion').textContent})
+ }
  $('updateBackground').onclick=()=>updateTask('configure',{source:updateView.state.source,automatic:true,background:!updateView.state.background})
  $('updateAuto').onclick=()=>updateTask('configure',{source:updateView.state.source,automatic:!updateView.state.automatic})
  const selectSource=async source=>{
@@ -59,7 +73,7 @@ function updateSettings(el){
   selectSource($('feedKind').value+$('feedInput').value.trim())
  }
  if(updateView.state)paintUpdate(updateView.state)
- else updateTask('status')
+ updateTask('status')
 }
 function paintUpdate(s){
  const phase=s.phase,checking=phase==='checking',down=phase==='downloading',installing=phase==='installing'
@@ -76,8 +90,16 @@ function paintUpdate(s){
  $('updateBackground').disabled=busy||!s.automatic
  $('singleSettings').hidden=!s.canExport
  $('singleExport').disabled=busy||ready||paused||offer
- $('singleMode').textContent=s.single?'单文件版':'文件夹版'
- $('singleTip').textContent=s.single?'地图和更新保存在启动程序旁的 data 文件夹中。关闭地图后，按住 Shift 双击启动程序可移除此副本的运行文件。':'选择一个空目录导出 hyrule.exe，之后只需打开它。设置和收集进度会保留。'
+ $('portableExport').disabled=busy||ready||paused||offer
+ $('rollback').hidden=!s.canRollback
+ $('rollback').disabled=busy||ready||paused
+ if(!s.canRollback||busy||ready||paused)$('confirmRollback').hidden=true
+ $('diskStats').hidden=!s.storage
+ if(s.storage)for(const key of ['Program','Maps','Backup','Free'])$('disk'+key).textContent=updateBytes(s.storage[key.toLowerCase()]||0)
+ $('entryNotice').hidden=!s.entryNotice
+ $('entryNotice').textContent=s.entryNotice||''
+ $('singleMode').textContent=s.portable?'版本与存储':s.single?'单文件版':'文件夹版'
+ $('singleTip').textContent=s.portable?'移动时请将 hyrule.exe 和 data 一起复制。导出时请选择空文件夹。':'建议导出便携版到空文件夹，再打开其中的 hyrule.exe。原安装和个人记录会保留。'
  const feed=$('savedFeed')
  if(feed.dataset.list!==JSON.stringify(s.sources)){
   feed.dataset.list=JSON.stringify(s.sources)
@@ -94,7 +116,7 @@ function paintUpdate(s){
  $('updateResult').textContent=s.result||''
  $('updateCache').textContent=updateBytes(s.cache)
  for(const b of all('#maintain button,.updateSourceLine button,.sourceRow button,.sourceRow select,#updateAuto,#feedForm input,#feedForm button,#updateCheck'))b.disabled=busy
- $('cleanCache').disabled=busy||!s.cache
+ $('cleanCache').disabled=busy||(!s.cache&&!s.history)
  $('updateCheck').hidden=down||installing||ready
  $('updateCheck').className=offer||paused?'border':'navPrimary'
  $('updateCheck').innerHTML=ico('reset')+(checking?'正在检查…':'检查更新')
