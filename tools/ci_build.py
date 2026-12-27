@@ -37,13 +37,14 @@ def plan_versions(commits, pulls, tags, declared):
 
 
 def changelog(text, additions):
-    existing={s.strip()[3:] for s in text.splitlines() if s.startswith('## ')}
+    header,*sections=text.split('\n## ')
+    # Keep hand-written sections, even if earlier automatic entries aren't in main.
+    by_version={section.splitlines()[0].strip():section.strip() for section in sections}
     blocks=[]
     for ver,pr in reversed(additions):
-        if ver not in existing:
-            blocks.append('## '+ver+'\n\n- '+title(pr['title'])+'\n\n')
-    header,body=text.split('\n',1)
-    result=header+'\n\n'+''.join(blocks)+body.lstrip('\n')
+        blocks.append(by_version.pop(ver,None) or ver+'\n\n- '+title(pr['title']))
+    blocks.extend(by_version.values())
+    result=header.strip()+'\n\n'+'\n\n'.join('## '+s for s in blocks)+'\n'
     require(result.splitlines()[2]=='## '+additions[-1][0],'Check the latest changelog heading')
     return result
 
