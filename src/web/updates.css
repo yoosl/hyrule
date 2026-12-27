@@ -31,7 +31,11 @@
 #updateStats .spread>:last-child{flex:none}
 #maintain .maintainActions,.sourceRow,.updateSourceLine>div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #maintain .maintainActions{margin-top:8px}
-#maintain .border,.sourceRow .border{height:35px;font-size:13px;padding:0 11px;gap:6px}
+#singleSettings{padding:10px 13px;margin:0 0 13px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+#settingsFields #singleSettings h4{margin:0;color:var(--jade)}
+#settingsFields #singleTip{margin:6px 0 0;font-size:12.5px;line-height:1.55}
+#singleSettings .spread{gap:8px;flex-wrap:wrap}
+#singleSettings .border,#maintain .border,.sourceRow .border{height:35px;font-size:13px;padding:0 11px;gap:6px}
 #maintain small{color:var(--mut);font-variant-numeric:tabular-nums}
 #settingsFields .sourceRow select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;font-size:13px;height:36px;padding:0 8px;min-width:0;margin:0}
 .sourceRow #savedFeed,.sourceRow #feedInput{flex:1;min-width:0}

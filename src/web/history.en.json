@@ -1,4 +1,8 @@
 {
+ "单文件启动与后台更新": "Single-file launch and background updates",
+ "下载 hyrule.exe 即可离线启动。程序、地图和更新缓存在本机管理，下载目录只需保留这一个文件。": "Download hyrule.exe and launch offline. The app manages the runtime, maps and update cache locally, keeping your download folder tidy.",
+ "在「关于与更新」中可导出单文件版。原有设置、图钉和收集记录会保留。": "Export a single-file copy from About & updates. Preferences, pins and collection records are preserved.",
+ "可选择在后台下载增量更新。确认后重启安装，新版本启动成功再切换，并保留上一个版本。": "Optionally download incremental updates in the background. Confirm to restart. The app switches only after the new version starts and keeps the previous version for recovery.",
  "游戏内目标标记": "In-game destination marker",
  "在寻宝导航中开启游戏内目标标记，切回游戏就能看到当前目的地。转动镜头时，标记会跟随目标移动。": "Enable the in-game marker in Navigation and return to the game. The marker follows the current destination as you turn the camera.",
  "目标移出画面时，边缘箭头会指示方向和水平距离。没有高度的图钉只显示方位和距离。": "An arrow at the edge of the screen shows the direction and horizontal distance to off-screen targets. Pins without altitude show only bearing and distance.",

@@ -10,7 +10,10 @@ function updateSettings(el){
  '<button id="importZip" class="border">'+ico('download')+'导入增量包</button><button id="scanAssets" class="border">'+ico('check')+'校验资源</button>'+
  '<button id="cleanCache" class="border">清理缓存 <small id="updateCache"></small></button></div>'+
  '<div id="confirmClean" hidden><p>将清除未完成的下载和待安装文件，保留地图资源和回退文件。</p><div class="maintainActions"><button class="border" id="doClean">确认清理</button><button class="link" id="noClean">取消</button></div></div></section>'+
- '<div class="trackOptions"><button type="button" id="updateAuto" aria-pressed="false"><span>启动时自动检查<small>仅检查版本，下载和安装都由你决定。</small></span><i></i></button></div>'+
+ '<div class="trackOptions"><button type="button" id="updateAuto" aria-pressed="false"><span>启动时自动检查<small>启动地图时检查新版本。</small></span><i></i></button>'+
+ '<button type="button" id="updateBackground" aria-pressed="false"><span>后台下载更新<small>启动检查发现新版后自动下载，仅在你确认后重启安装。</small></span><i></i></button></div>'+
+ '<section id="singleSettings" hidden><div class="spread"><h4 id="singleMode"></h4><button class="border" id="singleExport">'+ico('download')+'导出单文件版</button></div>'+
+ '<p id="singleTip"></p></section>'+
  '<div class="spread updateSourceLine"><h4>更新源</h4><div><button id="forgetFeed" class="link" hidden>移除当前源</button><button id="editFeed" class="link">添加地址'+ico('right')+'</button></div></div>'+
  '<div class="sourceRow"><select aria-label="切换更新源" id="savedFeed"></select><button id="pickFolder" class="border">选择目录</button></div>'+
  '<form id="feedForm" hidden><div class="sourceRow"><select id="feedKind" aria-label="更新源类型"><option value="">发布目录</option><option value="github:">GitHub</option></select><input aria-label="更新源地址" placeholder="https://example.com/atlas" id="feedInput" maxlength="1024" autocomplete="off" required spellcheck="false"></div><p id="feedHelp"></p>'+
@@ -31,6 +34,8 @@ function updateSettings(el){
  $('noClean').onclick=()=>$('confirmClean').hidden=true
  $('doClean').onclick=()=>start('clean')
  $('updateNotesButton').onclick=()=>$('release').click()
+ $('singleExport').onclick=()=>start('single')
+ $('updateBackground').onclick=()=>updateTask('configure',{source:updateView.state.source,automatic:true,background:!updateView.state.background})
  $('updateAuto').onclick=()=>updateTask('configure',{source:updateView.state.source,automatic:!updateView.state.automatic})
  const selectSource=async source=>{
   if(await updateTask('configure',{source,automatic:updateView.state.automatic})&&$('releaseStatus'))start('check')
@@ -58,7 +63,7 @@ function updateSettings(el){
 }
 function paintUpdate(s){
  const phase=s.phase,checking=phase==='checking',down=phase==='downloading',installing=phase==='installing'
- const ready=phase==='ready',offer=phase==='available',paused=phase==='paused',busy=checking||down||installing||phase==='cleaning'
+ const ready=phase==='ready',offer=phase==='available',paused=phase==='paused',busy=checking||down||installing||phase==='cleaning'||phase==='exporting'
  const news=down||offer||ready||installing||paused
  const repair=news&&s.repair
  $('settingsButton')?.classList.toggle('hasRelease',news&&!repair)
@@ -67,6 +72,12 @@ function paintUpdate(s){
  $('updateMessage').textContent=s.message
  $('updateVersion').textContent=s.current+(news&&!repair?' → '+s.latest:'')
  $('updateAuto').setAttribute('aria-pressed',String(s.automatic))
+ $('updateBackground').setAttribute('aria-pressed',String(s.automatic&&s.background))
+ $('updateBackground').disabled=busy||!s.automatic
+ $('singleSettings').hidden=!s.canExport
+ $('singleExport').disabled=busy||ready||paused||offer
+ $('singleMode').textContent=s.single?'单文件版':'文件夹版'
+ $('singleTip').textContent=s.single?'运行文件与更新存放在本机。关闭地图后，按住 Shift 双击下载的文件可移除运行文件。':'选择一个空目录导出 hyrule.exe，之后只需打开它。设置和收集进度会保留。'
  const feed=$('savedFeed')
  if(feed.dataset.list!==JSON.stringify(s.sources)){
   feed.dataset.list=JSON.stringify(s.sources)
@@ -125,7 +136,7 @@ async function updateTask(action,options={}){
   if(seq!==updateView.seq)return false
   updateView.state=state
   paintUpdate(state)
-  if(['checking','downloading','installing','cleaning'].includes(state.phase)){
+  if(['checking','downloading','installing','cleaning','exporting'].includes(state.phase)){
    updateView.timer=setTimeout(()=>updateTask('status'),state.phase==='downloading'?240:480)
   }else if(!state.repair&&['available','ready'].includes(state.phase)&&updateView.notified!==state.phase+state.latest){
    updateView.notified=state.phase+state.latest

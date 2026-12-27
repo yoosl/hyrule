@@ -8,10 +8,10 @@ using System.Windows.Forms;
 using AtlasDesktop;
 
 // The installed startup link has a fixed filename. Only a signed manifest selects the program.
-static class UpdateHost {
+static partial class UpdateHost {
     static readonly string folder=AppDomain.CurrentDomain.BaseDirectory;
 #if LAUNCHER
-    static readonly string home=Path.GetFullPath(folder);
+    static readonly string home=EntryHome();
 #else
     // Installed from the trusted executable at Update/Updater.exe.
     static readonly string home=Directory.GetParent(folder.TrimEnd('\\')).FullName;
@@ -76,6 +76,10 @@ static class UpdateHost {
         bool verify=args.Length==1&&args[0]=="--verify";
         bool check=args.Length==1&&args[0]=="--check";
         try {
+            if(single) {
+                int handled=InitializeSingle(args,verify,check);
+                if(handled>=0)return handled;
+            }
             Release r;
             try { r=Installed(active); }
             catch {
@@ -88,11 +92,12 @@ static class UpdateHost {
             if(check){child.WaitForExit();return child.ExitCode;}
             return 0;
         }catch(Exception e) {
-            if(!check&&!verify)MessageBox.Show(English()?"Cannot start hyrule. Check atlas-release.json and the versioned executable.":"无法启动，请检查 atlas-release.json 和对应版本程序。\n"+e.Message,"hyrule");
+            if(!check&&!verify&&single)MessageBox.Show(e.Message,"hyrule");
+            else if(!check&&!verify)MessageBox.Show(English()?"Cannot start hyrule. Check atlas-release.json and the versioned executable.":"无法启动，请检查 atlas-release.json 和对应版本程序。\n"+e.Message,"hyrule");
             return 1;
         }
     }
-#else
+#endif
     static void Prepare(string stage,Release next) {
         foreach(var kv in next.files) {
             var f=kv.Value;
@@ -122,7 +127,7 @@ static class UpdateHost {
         // No writes to the running client or to the base map. The only commit is replacing active.
         var old=Installed(active);
         Process parent=null;
-        try {parent=Process.GetProcessById(pid);}catch(ArgumentException){}
+        try {if(pid>0)parent=Process.GetProcessById(pid);}catch(ArgumentException){}
         if(parent!=null&&!parent.WaitForExit(45000)) {Result("更新取消，旧版仍在运行。");return 2;}
         string nonce=Guid.NewGuid().ToString("N");
         string ready=Path.Combine(work,nonce+".ready");
@@ -134,7 +139,8 @@ static class UpdateHost {
             using(var ms=new MemoryStream(raw))if(ReleaseTrust.Hash(ms)!=id)throw new IOException("待安装清单已变化");
             var next=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Release>(ReleaseTrust.Open(utf.GetString(raw),true));
             if(next.Number<=old.Number)throw new InvalidDataException("拒绝安装旧版本");
-            Atomic(previous,File.ReadAllBytes(active));
+            ValidatePath(previous);
+            if(!File.Exists(previous))Atomic(previous,File.ReadAllBytes(active));
             Prepare(stage,next);
             var probe=Start(next,"--trial "+nonce
 #if PROBE
@@ -147,6 +153,14 @@ static class UpdateHost {
                     Thread.Sleep(350);
                     if(probe.HasExited)break;
                     if(Installed(active).Number!=old.Number)throw new IOException("当前版本已改变");
+                    // Keep the last known-good rollback until the trial actually succeeds.
+                    if(File.Exists(previous)) {
+                        try {
+                            var prior=Installed(previous);
+                            if(prior.Number<old.Number)Atomic(Path.Combine(home,"Backup","history",prior.version+".json"),File.ReadAllBytes(previous));
+                        } catch(IOException){} catch(InvalidDataException){}
+                    }
+                    Atomic(previous,File.ReadAllBytes(active));
                     Atomic(active,raw);
                     Result("升级成功，已从 "+old.version+" 更新到 "+next.version+"。");
 #if PROBE
@@ -167,6 +181,7 @@ static class UpdateHost {
             try {File.Delete(ready);}catch{}
         }
     }
+#if !LAUNCHER
     [STAThread] static int Main(string[] args) {
         try {
             int pid;

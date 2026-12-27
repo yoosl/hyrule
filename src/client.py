@@ -39,6 +39,9 @@ def pick(win,mode,folder,home=USER):
         elif mode=='file':
             chosen=win.create_file_dialog(webview.FileDialog.OPEN,directory=str(folder),
                                           file_types=('セーブデータ (*.sav)' if ja else 'Game save (*.sav)' if en else '王国之泪存档 (*.sav)',))
+        elif mode=='single':
+            chosen=win.create_file_dialog(webview.FileDialog.SAVE,directory=str(folder),
+                            save_filename='hyrule.exe',file_types=('hyrule (*.exe)',))
         elif mode=='export':
             chosen=win.create_file_dialog(webview.FileDialog.SAVE,directory=str(folder),
                             save_filename='hyrule-progress.json' if en or ja else 'hyrule-收集进度.json',
@@ -90,7 +93,7 @@ def launch(app,verify=None,hidden=False,show_intro=None):
                      min_size=(min(width,750),min(height,550)),hidden=hidden,
                      background_color='#102322',text_select=True)
             app.choose=lambda action,folder:pick(win,action,folder,app.home)
-            app.updates.pick=lambda mode:pick(win,mode,HOME/'发行包' if mode=='zip' and (HOME/'发行包').is_dir() else HOME,app.home)
+            app.updates.pick=lambda mode:pick(win,mode,Path.home()/'Desktop' if mode=='single' else HOME/'发行包' if mode=='zip' and (HOME/'发行包').is_dir() else HOME,app.home)
             def prepare_window():
                 try:
                     attach_desktop(app,win,dll,hidden)
@@ -223,6 +226,10 @@ def smoke(app):
             status['companion']=True
             win.run_js("document.querySelector('[data-settings=updates]').click()")
             wait_js(win,"$('updateCheck') && updateView.state?.phase==='latest'")
+            wait_js(win,"$('updateBackground') && $('singleExport')")
+            if getattr(sys,'frozen',False):
+                wait_js(win,"!$('singleSettings').hidden && updateView.state.canExport")
+            status['singleFile']=win.run_js("Boolean(updateView.state.canExport)")
             status['updates']=win.run_js("[updateView.state.current,updateView.state.latest,updateView.state.automatic]")
             for key,check in [('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
                 win.run_js("document.querySelector('[data-settings="+key+"]').click()")
@@ -331,6 +338,7 @@ def trial(nonce,diagnostic):
                 while time.monotonic()<end:
                     if verify_release((HOME/'atlas-release.json').read_bytes(),False)['version']==VERSION:
                         app.updates.block_install=False
+                        if not diagnostic:app.updates.after_upgrade()
                         app.updates.change(result='更新成功，当前版本为 '+VERSION+'。')
                         if diagnostic:win.destroy()
                         else:win.run_js("updateTask('status');notify('更新成功 · '+changelog[0].version)")

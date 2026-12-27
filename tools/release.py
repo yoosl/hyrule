@@ -48,7 +48,9 @@ def compile_helpers(out=OUT,public=PUBLIC):
                         f'[assembly:AssemblyFileVersion("{number}")]\n'
                         f'[assembly:AssemblyInformationalVersion("{version}")]\n','utf8')
         for filename,symbol in ((ENTRY,'LAUNCHER'),(AGENT,'INSTALLER')):
-            csc(out/filename,[*src,info],public=public,define=symbol)
+            sources=[*src,info]
+            if symbol=='LAUNCHER':sources.append(ROOT/'src/SingleEntry.cs')
+            csc(out/filename,sources,public=public,define=symbol)
 
 def make_payload(version,program,data,resources,notes):
     if not re.fullmatch(r'v[1-9]\d{0,2}\.(?:0|[1-9]\d{0,2})(?:\.[1-9]\d{0,2})?',version):
