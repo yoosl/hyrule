@@ -49,11 +49,11 @@ def check():
                 assert titles==[name+' '+VERSION],titles
                 assert js("document.title")==titles[0]
                 assert js("document.querySelector('.ts-title').textContent")==name
+                assert js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
                 assert js("Array.from(document.querySelectorAll('[data-app-name]')).every(el=>el.textContent===languageUI.brand)")
             check_title('海拉鲁大陆')
             js("""void document.fonts.load('24px "Hyrule Heading"','海拉鲁大陆')""")
             wait("Array.from(document.fonts).some(f=>f.family.includes('Hyrule Heading') && f.status==='loaded')")
-            assert js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
             # 鲁 needs a separate long horizontal between 田 and 日. The text
             # and font family alone cannot detect a missing stroke in the WOFF.
             assert js("""(()=>{
@@ -66,6 +66,35 @@ def check():
                     && !ink(y-7).some(Boolean) && !ink(y+7).some(Boolean))
             })()"""),'Missing or merged horizontal stroke in 鲁'
             capture('title-zh')
+            js("$('handbookOpen').click()")
+            wait("$('hbDetail')?.innerText.includes('旅人之剑') && $('hbDetail').querySelector('img')?.naturalWidth>0")
+            capture('book-zh')
+            def press(action,value):
+                js(f"""document.querySelector('#handbook [data-b="{action}"][data-bv="{value}"]').click()""")
+            def change(key,value):
+                js(f"$('{key}').value='{value}';$('{key}').dispatchEvent(new Event('change',{{bubbles:true}}))")
+            press('tab','monsters')
+            press('jump','Item_Enemy_77')
+            assert js("$('hbDetail').innerText.includes('防具强化需求')")
+            capture('material-zh')
+            press('fusePart','Item_Enemy_77')
+            assert js("document.querySelector('.hbCalc b').innerText==='9'")
+            capture('fuse-zh')
+            press('tab','suggest')
+            change('hbSource','manual')
+            js("""const input=document.querySelector('[data-qty="Item_Fruit_H"]');input.value=4;input.dispatchEvent(new Event('input',{bubbles:true}))""")
+            assert js("$('hbDetail').innerText.includes('等级 3')")
+            capture('recommend-zh')
+            js("document.querySelector('#hbDetail [data-b=load]').click()")
+            assert js("$('hbDetail').innerText.includes('3:20')")
+            capture('pot-zh')
+            press('tab','weapons')
+            press('map','Weapon_Sword_106')
+            wait("forgeMapActive() && forge.map.pins.length>0 && $('hbReturn')")
+            capture('map-weapons')
+            js("$('hbReturn').click()")
+            assert js("$('modal').open&&$('hbDetail').innerText.includes('旅人之剑')")
+            js("$('cancel').click();closeForge()")
             js("document.documentElement.dataset.theme='parchment'")
             capture('title-light')
             js("document.documentElement.dataset.theme='forest'")
@@ -76,7 +105,15 @@ def check():
             wait("document.documentElement.lang==='en' && $('dialogTitle').textContent==='Settings'")
             assert language_at(home)=='en'
             check_title('hyrule')
-            assert not js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
+            # A missing Latin glyph silently falls back to another family even
+            # when the correct font is first in the computed CSS stack.
+            assert js("""(()=>{
+                const ctx=document.createElement('canvas').getContext('2d')
+                ctx.font='100px "Hyrule Heading"'
+                const widths=[74,71,50,72,29,70]
+                return [...languageUI.brand].every((letter,i)=>
+                    Math.abs(ctx.measureText(letter).width-widths[i])<0.1)
+            })()"""),'English heading uses fallback glyphs'
             assert js("Object.keys(settingsSections).length===9")
             assert js("languageUI.english('监视堡垒')==='Lookout Landing'")
             unlocalized=js("""(()=>{
@@ -98,6 +135,14 @@ def check():
             report('#side')
             report('#map')
             capture('en')
+            js("$('handbookOpen').click()")
+            wait("$('dialogTitle').innerText==='Field guide'")
+            for page in ('weapons','monsters','materials','cook','suggest','fuse'):
+                press('tab',page)
+                assert not re.search('[一-鿿]',js("$('handbook').innerText")),page
+                assert js("['handbook','hbList','hbDetail'].every(k=>$(k).scrollWidth<=$(k).clientWidth+1)"),page
+                if page=='monsters':capture('monster-en')
+            js("$('cancel').click()")
             js("$('search').value='Elegant Braid';updateList()")
             assert js("visible.some(a=>a.id==='Armor_SexyGown_Head')")
             js("openItem(byId.get('Armor_SexyGown_Head'))")

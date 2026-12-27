@@ -1,4 +1,11 @@
 {
+ "海拉鲁百科 · 图鉴与料理": "Field guide · Compendium and cooking",
+ "新增武器图鉴，收录单手武器、双手武器、长枪、弓箭和盾牌，可查看属性与地图线索。": "Look up weapons, bows, arrows and shields, compare stats and locate sources on the map.",
+ "新增怪物图鉴，可查看出没范围、可能掉落物和图鉴登记情况。": "Explore monster habitats, drops and compendium registration.",
+ "材料百科整合背包数量、售价、料理效果、余料攻击力和防具强化需求。": "Browse materials with inventory counts, prices, cooking effects, Fuse power and armor upgrade requirements.",
+ "料理锅支持最多五份食材，预览常规料理结果、回复量、增益和持续时间。": "Combine up to five ingredients to preview meals, healing, bonuses and duration.",
+ "料理推荐可按背包库存和目标效果筛选，支持手动试算和将方案放入料理锅。": "Find recipes for a desired effect using your inventory or temporary quantities, then try them in the cooking pot.",
+ "余料建造模拟支持武器、弓和盾牌，分开显示基础数值、余料加成和条件特性。": "Preview Fuse combinations for melee weapons, bows and shields with separate base values, bonuses and conditional traits.",
  "hyrule · 语言与更新中心": "hyrule · Languages and updates",
  "应用更名为 hyrule。请使用 hyrule.exe 启动，原有存档联动、收藏、图钉和偏好继续保留。": "The app is now called hyrule. Launch hyrule.exe to keep using your save sync, favorites, pins and preferences.",
  "设置中心新增简体中文和 English 切换。地图地名、服装、材料和界面随语言切换，下次启动自动沿用。": "Switch between Simplified Chinese and English in Settings. The interface, gear, materials and map labels change together. Your preference is saved.",

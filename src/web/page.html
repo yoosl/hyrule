@@ -21,6 +21,7 @@
 @@guidancecss@@
 @@forgecss@@
 @@updatecss@@
+@@bookcss@@
 @font-face{font-family:"Hyrule Heading";src:url(data:font/woff;base64,@@titlefont@@) format("woff");font-display:swap}
 @@localecss@@</style>
 <!-- Figtree · @@license@@ -->
@@ -40,6 +41,7 @@
  <button id="wardrobeView" aria-pressed="true" data-icon="book">服装图鉴</button>
  <button id="worldView" aria-pressed="false" data-icon="stack">地图分类</button>
  <button id="forgeView" aria-pressed="false" data-icon="enhance">强化助手</button>
+ <button id="handbookOpen" aria-haspopup="dialog" aria-controls="modal" title="海拉鲁百科">百科</button>
 </nav>
 <section id="worldPanel" aria-label="地图分类" hidden>
  <div class="search"><span data-icon="search"></span><input type="search" id="worldSearch" aria-label="搜索全部分类" placeholder="搜索地点、材料、宝箱内容或装置" autocomplete="off"><button id="worldErase" data-icon="x" aria-label="清除搜索" hidden></button></div>
@@ -192,6 +194,7 @@
  <div id="themeOptions" role="group" aria-label="选择配色主题"></div>
  <span id="themeHint" role="status">选择后自动保存</span>
 </section>
+<script type="application/json" id="guideData">@@bookdata@@</script>
 <script type="application/json" id="forgeData">@@forge@@</script>
 <script type="application/json" id="themeData">@@themes@@</script>
 <script type="application/json" id="wardrobeData">@@wardrobe@@</script>
@@ -217,6 +220,8 @@
 @@guidancejs@@
 @@forgejs@@
 @@updatejs@@
+@@kitchenjs@@
+@@bookjs@@
 startNavigation()</script>
 </body>
 </html>

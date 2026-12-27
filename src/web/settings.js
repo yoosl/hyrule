@@ -27,6 +27,7 @@ function showSettings(key='save'){
    try{
     const {language}=prefs({language:picker.value},'/language')
     languageUI.use(language)
+    if(forgeMapActive()&&forge.entry){forge.type='all';prepareSites(false)}
     paint()
     $('settingsQuery').value=''
     $('settingsQuery').oninput()

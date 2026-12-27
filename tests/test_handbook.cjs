@@ -1,0 +1,65 @@
+// Run from the project root with node tests/test_handbook.cjs
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),vm=require('node:vm')
+const data=JSON.parse(fs.readFileSync('src/web/handbook.json','utf8'))
+const {cook,suggest,fuse,idMap:db}=vm.runInNewContext(fs.readFileSync('src/web/kitchen.js','utf8')+'\nfieldRules')(data)
+const apple='Item_Fruit_A',banana='Item_Fruit_H',pepper='Item_Fruit_I',horn='Item_Enemy_77'
+assert.equal(Object.keys(db).length,564)
+for(const x of Object.values(db))assert(x.zh&&x.en&&x.desc.length===2)
+for(const x of [...data.weapons,...data.monsters]){
+ assert(data.sites[x.id].length>0)
+ for(const [i,a,b,h,src,r] of data.sites[x.id]){
+  assert([0,1,2].includes(i)&&Number.isFinite(a)&&Number.isFinite(b)&&(Number.isFinite(h)||h==null))
+  if(['shrine','chest'].includes(src))assert(r>0)
+ }
+ for(const k of x.loot||[])assert(db[k])
+}
+assert.equal(cook([apple]).hp,4)
+assert.equal(cook([pepper]).seconds,150)
+assert.equal(cook([pepper,banana]).effect,'')
+assert.equal(cook([pepper,banana]).mix,true)
+assert.equal(cook([horn]).failed,true)
+assert.equal(cook(['Item_Ore_A']).id,'Item_Cook_O_02')
+assert.equal(cook(['Animal_Insect_F']).id,'Item_Cook_C_16')
+assert.equal(cook(['Animal_Insect_H',horn]).id,'Item_Cook_C_17')
+assert.equal(cook(['Item_Mushroom_N']).level,4)
+assert.equal(cook(['Item_Mushroom_N']).full,true)
+assert.equal(cook(['Item_Fruit_P']).critical,true)
+assert.equal(cook([apple,'Item_Material_08']).random,true)
+assert.equal(cook([apple,'Item_Material_01','Item_Material_07', 'Item_Fruit_B']).id,'Item_Cook_N_02')
+assert.notEqual(cook([apple,apple,'Item_Material_01','Item_Material_07']).id,'Item_Cook_N_02')
+assert.equal(cook([]),null)
+assert.equal(cook(Array(6).fill(apple)),null)
+assert.equal(cook(['unknown']),null)
+for(const x of data.materials){
+ const r=cook([x.id])
+ assert(data.dishes[r.id]&&Number.isFinite(r.price)&&Number.isFinite(r.hp)&&Number.isFinite(r.seconds))
+}
+const stock=Object.fromEntries(data.materials.map(x=>[x.id,3]))
+const before=JSON.stringify(stock)
+for(const goal of new Set(['heal',...data.materials.map(x=>x.effect).filter(k=>k!=='None')])){
+ const rows=suggest(stock,goal)
+ assert(rows.length>0,goal)
+ for(const r of rows){
+  assert(!r.failed&&(goal==='heal'?r.hp>0:r.effect===goal))
+  assert(r.ids.length<=5&&r.ids.every(k=>r.ids.filter(id=>k===id).length<=stock[k]))
+ }
+}
+assert.equal(JSON.stringify(stock),before)
+assert.equal(suggest({[banana]:4},'AttackUp')[0].level,3)
+assert.equal(suggest({[banana]:4},'AttackUp',2)[0].ids.length,2)
+assert.equal(suggest({Animal_Insect_H:2},'StaminaRecover').length,0)
+assert.equal(suggest({Animal_Insect_H:2,[horn]:2},'StaminaRecover')[0].id,'Item_Cook_C_17')
+assert.equal(suggest(null,'AttackUp').length,0)
+assert.equal(fuse(db.Weapon_Sword_106,db[horn]).attack,9)
+assert.equal(fuse(db.Weapon_Sword_052,db.Item_Enemy_151).attack,138)
+assert.equal(fuse(db.Weapon_Sword_101,db.Item_Enemy_130).attack,11)
+assert.equal(fuse(db.Weapon_Sword_101,data.devices[0]).bonus,3)
+assert.equal(fuse(db.Weapon_Sword_127,db[horn],true).attack,2*(db.Weapon_Sword_127.attack+4))
+assert.equal(fuse(db.Weapon_Shield_001,db.Item_Enemy_151).guard,2)
+assert.equal(fuse(db.Weapon_Shield_001,db.Item_Enemy_151).bash,55)
+assert.equal(fuse(db.Weapon_Bow_032,db.Item_Enemy_01).shots,3)
+assert.equal(fuse(db.Weapon_Bow_032,db.Item_Enemy_01).part,2*db.Item_Enemy_01.fuse)
+assert.equal(fuse(db.Weapon_Bow_032,db.Weapon_Sword_106),null)
+assert.equal(fuse(db.Weapon_Sword_106,db.Animal_Insect_B),null)
+console.log('PASS locations, drops, 251 materials, recipe slots, 20 goals, quantities, Fuse modifiers and guards')

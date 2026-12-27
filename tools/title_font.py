@@ -1,4 +1,4 @@
-"""Build the five hand-lettered map heading glyphs. Requires fontTools only for editing the type."""
+"""Build the hand-lettered Chinese and English map headings. Requires fontTools only for editing the type."""
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
@@ -8,6 +8,26 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 # Stroke outlines on a 100x100 grid, y down. Edges have small cuts at the
 # terminals, with wide open counters for the smallest sidebar size.
 STROKES = {
+    # Lowercase Latin for the English wordmark. The common baseline leaves
+    # room for the tail of y. Keep the same cut edges as the Chinese strokes.
+    'h': [
+        '3,2 17,0 19,2 23,1 23,34 29,28 40,24 51,24 61,29 68,38 70,49 70,84 53,85 50,83 50,51 47,44 41,41 34,41 27,45 23,52 23,84 3,85 3,64 5,62 3,61',
+    ],
+    'y': [
+        '0,27 20,24 36,62 49,25 65,24 70,26 57,60 55,61 55,64 43,92 35,102 25,107 12,108 6,107 4,91 17,91 23,88 26,83 15,60 15,57 13,56',
+    ],
+    'r': [
+        '3,26 18,24 21,26 21,37 28,29 37,25 47,24 48,42 36,44 28,49 23,59 23,84 4,85 3,75 4,73 3,71',
+    ],
+    'u': [
+        '3,26 20,24 23,26 23,58 26,66 33,69 41,68 47,63 49,56 49,26 61,25 63,27 65,25 69,25 69,84 52,85 50,77 42,83 32,86 21,85 11,80 5,71 3,60 4,48 3,46',
+    ],
+    'l': [
+        '4,2 20,0 24,2 24,45 22,47 24,48 24,84 8,85 4,83',
+    ],
+    'e': [
+        '67,60 22,60 25,66 32,70 44,70 54,66 56,64 66,75 57,82 45,86 31,86 18,82 8,74 3,63 2,50 6,39 14,30 24,25 36,23 49,25 60,33 66,44 67,51',
+    ],
     '海': [
         '11,3 25,10 24,13 27,14 20,27 3,17 4,14',
         '7,30 14,33 14,35 16,34 25,39 18,53 2,44 3,41',
@@ -50,9 +70,12 @@ STROKES = {
     ],
 }
 COUNTERS = {
+    'e': [(23,40,47,49)],
     '鲁': [(27,25,43,31), (57,25,73,31), (27,37,43,43),
           (57,37,73,43), (30,73,70,79), (30,84,70,90)]
 }
+# Advance widths in the same hundred-unit grid. Han characters occupy one em.
+ADVANCES = {'h':74, 'y':71, 'r':50, 'u':72, 'l':29, 'e':70}
 
 
 def glyph(char):
@@ -82,11 +105,12 @@ def build():
     fb.setupGlyphOrder(list(glyphs))
     fb.setupCharacterMap(names)
     fb.setupGlyf(glyphs)
-    fb.setupHorizontalMetrics({n:(1000,getattr(g,'xMin',0)) for n,g in glyphs.items()})
+    widths = {names[ord(c)]:10*w for c,w in ADVANCES.items()}
+    fb.setupHorizontalMetrics({n:(widths.get(n,1000),getattr(g,'xMin',0)) for n,g in glyphs.items()})
     fb.setupHorizontalHeader(ascent=850, descent=-150)
     fb.setupNameTable(dict(familyName='Hyrule Heading',styleName='Regular',
                            fullName='Hyrule Heading',psName='HyruleHeading-Regular',
-                           uniqueFontIdentifier='hyrule.heading.1'))
+                           uniqueFontIdentifier='hyrule.heading.2'))
     fb.setupOS2(sTypoAscender=850,sTypoDescender=-150,usWinAscent=850,usWinDescent=150)
     fb.setupPost()
     fb.font['head'].created = fb.font['head'].modified = 3849984000

@@ -188,6 +188,12 @@ def smoke(app):
             status['workshop']['route']=win.run_js("forge.route.length")
             win.run_js("$('wardrobeView').click()")
             wait_js(win,"!forge.open && !$('browser').hidden")
+            win.run_js("$('handbookOpen').click()")
+            wait_js(win,"all('#handbook .hbTabs button').length===6 && $('hbDetail').querySelector('img')?.naturalWidth>0")
+            status['handbook']=win.run_js('handbook.counts')
+            win.run_js("document.querySelector('#handbook [data-bv=fuse]').click()")
+            wait_js(win,"document.querySelector('.hbCalc b')?.innerText==='9'")
+            win.run_js("$('cancel').click()")
             win.run_js("$('settingsButton').click()")
             wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===9")
             status['settings']=win.run_js("all('[data-settings]').map(b=>b.textContent)")
@@ -259,6 +265,7 @@ def smoke(app):
             wait_js(win,"document.documentElement.lang==='en' && $('dialogTitle').textContent==='Settings' && $('wardrobeView').textContent==='Wardrobe'")
             assert win.run_js("document.title")==window_title('en')
             assert win.run_js("document.querySelector('.ts-title').textContent")==DISPLAY_NAMES['en']
+            assert win.run_js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
             status['language']=win.run_js("[languageUI.locale,languageUI.text('监视堡垒'),languageUI.text('典雅发辫')]")
             win.run_js("$('language').value='zh-CN';$('language').onchange()")
             wait_js(win,"$('dialogTitle').textContent==='设置中心' && $('wardrobeView').textContent==='服装图鉴'")
@@ -267,6 +274,7 @@ def smoke(app):
             wait_js(win,"Array.from(document.fonts).some(f=>f.family.includes('Hyrule Heading') && f.status==='loaded')")
             status['appHeading']=win.run_js("document.querySelector('.ts-title').textContent")
             status['ok']=(status['appHeading']==DISPLAY_NAMES['zh-CN'] and win.run_js('document.title')==TITLE and status['title']==TITLE and status['catalog']==[312,135,177] and
+                         status['handbook']==[175,111,251,27] and
                          status['notes'][0]==VERSION and 'v0.1' in status['notes'] and status['hdTiles']==9000 and
                          not status['tilesFailed'] and win.run_js('sync.error!=="offline"'))
         except Exception:

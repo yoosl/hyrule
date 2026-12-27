@@ -29,7 +29,20 @@ def check_stock(app,original):
     inv=parse_save(fixture,index)['inventory']
     assert inv['rupees']==85 and inv['stock']=={'波克布林的犄角':5,'琥珀':5},inv
     assert inv['ranks']=={'Armor_001_Head':1,'Armor_001_Upper':0,'Armor_001_Lower':0}
+    assert set(inv['equipment'])=={'bow','melee','shield','arrow'}
+    assert all(isinstance(v,dict) for v in inv['equipment'].values())
+    assert len(inv['album'])==452 and len(inv['broken'])==31
+    assert len(app.assets.guide_icons)==724 and not app.assets.guide.testzip()
     fields=dict(ENTRY.iter_unpack(fixture[32:U32.unpack_from(fixture,8)[0]]))
+    positions={ENTRY.unpack_from(fixture,i)[0]:i+4 for i in range(32,U32.unpack_from(fixture,8)[0],8)}
+    U32.pack_into(fixture,positions[1472800933],2585752812)
+    U32.pack_into(fixture,positions[2324465008],3202296373)
+    U32.pack_into(fixture,positions[2031897099],3)
+    updated=parse_save(fixture,index)['inventory']
+    assert updated['album']['Enemy_Bokoblin_Junior']==1
+    assert updated['album']['Weapon_Sword_101']==2
+    assert updated['equipment']['bow'] is None and updated['equipment']['melee']==inv['equipment']['melee']
+    print('PASS compendium, weapon pouches, arrows, invalid optional offset and offline icons.')
     U32.pack_into(fixture,fields[MATERIAL_STOCK],2)
     unknown=parse_save(fixture,index)['inventory']
     assert unknown['stock'] is None and unknown['rupees']==85
@@ -46,6 +59,15 @@ def check_workshop(app,win,js,wait,click,capture,simulate,original):
     wait("atlasWorld.loaded && forge.scope && forge.bag && !sync.error")
     js("window.workIssues=[];window.addEventListener('error',e=>workIssues.push(e.message))")
     assert js("forge.bag.rupees") == parse_save(original,app.assets.lookup)['inventory']['rupees']
+    click('#handbookOpen')
+    wait("$('hbDetail')?.innerText.includes('旅人之剑')")
+    assert js("Object.keys(forge.bag.album).length===452 && $('hbCount').innerText.includes('登记')")
+    click('[data-bv=monsters]')
+    assert js("$('hbDetail').innerText.includes('波克布林的犄角')")
+    click('[data-bv=suggest]')
+    js("$('hbGoal').value='heal';$('hbGoal').dispatchEvent(new Event('change',{bubbles:true}))")
+    assert js("all('.hbRecipe').length>0")
+    click('#cancel')
     click('#forgeView')
     click('[data-work=bag]')
     capture('workshop-bag')
@@ -62,7 +84,13 @@ def check_workshop(app,win,js,wait,click,capture,simulate,original):
     click('#clearWork')
     click('#clearWork')
     stamp=int(time.time())-10000
+    click('#handbookOpen')
+    click('[data-bv=monsters]')
+    click('[data-b=jump][data-bv=Item_Enemy_77]')
     simulate(edited_gear(original,85,3),stamp)
+    wait("ownedMaterial('波克布林的犄角')===5 && $('hbDetail') && all('#hbDetail .hbStats b').some(n=>n.innerText==='5')")
+    click('#cancel')
+    print('PASS inventory-driven suggestions and open field guide refresh.')
     wait("forge.bag.rupees===85 && currentRank('Armor_001_Head')===1")
     click('#addEquipment')
     js("$('equipStyle').value='base';$('equipStyle').dispatchEvent(new Event('change'))")

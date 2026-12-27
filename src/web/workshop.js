@@ -25,6 +25,7 @@ function workshopSync(inventory,scope){
   if(guideRun.target?.context?.gather)stopGuide()
   forge.route=[];forge.resource=null;forge.siteLayer=''
  }
+ document.dispatchEvent(new CustomEvent('bookinventory',{detail:{changed}}))
  if(chosen)detail(true)
  if($('upgradeSheet')&&$('modal').open&&chosen)upgradePanel()
  if($('modal').open){
@@ -259,7 +260,7 @@ function prepareSites(focus){
  const f=forge
  if(!f.item)return
  f.worldSig=atlasWorld.status
- const all=materialSites(f.item)
+ const all=f.entry?handbook.sites(f.entry):materialSites(f.item)
  f.sites=all;f.map.points=new Map(all.map(p=>[p.id,p]))
  if(!all.some(p=>p.t.label===f.type))f.type='all'
  if(focus){
@@ -289,7 +290,7 @@ function refreshSitesLayer(){
  if(f.siteLayer!==layer){
   f.siteLayer=layer;f.map.focus=null
   f.map.pins=f.sites.filter(p=>p.l===layer&&(f.type==='all'||p.t.label===f.type))
-  f.hotspots=f.type==='飞行路线参考'||f.map.pins[0]?.t.label==='飞行路线参考'?[]:denseAreas(f.map.pins)
+  f.hotspots=f.type==='飞行路线参考'||f.map.pins[0]?.t.label==='飞行路线参考'||f.map.pins[0]?.t.label==='Flight path'?[]:denseAreas(f.map.pins)
   f.page=0
   if(f.route.length&&f.route[0].l!==layer){
    if(guideRun.target?.context?.gather)stopGuide()
@@ -298,7 +299,7 @@ function refreshSitesLayer(){
   renderForge(true)
  }
  for(const n of all('#layers button'))flip(n,layer===n.dataset.layer)
- $('legend').innerHTML='<span>'+ico('gem')+esc(f.item)+'</span><span>'+layers[layer]+' · '+f.map.pins.length+' 处参考</span>'
+ $('legend').innerHTML='<span>'+ico('gem')+esc(f.entry&&languageUI.locale==='en'?f.entry.en:f.item)+'</span><span>'+layers[layer]+' · '+f.map.pins.length+' 处参考</span>'
  lastSignature='';closePop();paint()
 }
 function siteDistance(p,start){
@@ -307,7 +308,7 @@ function siteDistance(p,start){
 function renderSites(){
  const f=forge,points=f.map.pins,start=guidePlayer(),value=ownedMaterial(f.item)
  const demand=calculateForge().rows.find(r=>r.name===f.item),tags=[...new Set(f.sites.map(p=>p.t.label))]
- const sell='<div class="forgeTitle"><h3>'+esc(f.item)+'</h3><button data-amount="'+forgeData.materials.indexOf(f.item)+'">'+ico('plus')+'采集目标</button></div>'+
+ const sell=f.entry?handbook.siteHeading(f.entry):'<div class="forgeTitle"><h3>'+esc(f.item)+'</h3><button data-amount="'+forgeData.materials.indexOf(f.item)+'">'+ico('plus')+'采集目标</button></div>'+
    '<p class="forgeNote">持有 '+forgeNum(value)+(demand?' · 需要 '+demand.need+' · '+forgeCost(demand.need,value):'')+'</p>'
  const layersRow='<div class="tabs siteLayers">'+planes.map(l=>{
   const n=f.sites.filter(p=>p.l===l&&(f.type==='all'||f.type===p.t.label)).length
@@ -412,7 +413,7 @@ function closeForge(){
  $('showList').lastChild.textContent=' 服装图鉴'
  lastSignature='';closePop();updateMap()
 }
-function openForge(tab=forge.tab,name=null){
+function openForge(tab=forge.tab,name=null,entry=null){
  if(trail.open)toggleTrail(false)
  if(navState.tab)setNav('')
  if(exploring)exploreMode(false)
@@ -422,7 +423,7 @@ function openForge(tab=forge.tab,name=null){
  $('side').classList.add('forging');$('forgePanel').hidden=false;$('browser').hidden=true
  flip($('forgeView'),true);flip($('wardrobeView'),false)
  $('showList').lastChild.textContent=' 强化助手'
- if(name){forge.item=name;forge.type='all';forge.siteLayer=''}
+ if(name){forge.entry=entry;forge.item=name;forge.type='all';forge.siteLayer=''}
  if(forgeMapActive()){
   if(!atlasWorld.loaded)loadWorld()
   prepareSites(!!name)

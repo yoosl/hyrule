@@ -2,6 +2,16 @@
 
 项目包含 Windows 客户端源代码、服装数据库、离线图像和构建工具。请从项目根目录的固定入口「hyrule.exe」启动。参见 [使用说明](使用说明.md)、[更新日志](更新日志.md) 和 [版本清单](versions)。
 
+## v1.2 · 海拉鲁百科
+
+左栏「百科」包含武器、怪物、材料、料理模拟、库存推荐和余料建造。界面用法和估算范围见[使用说明](使用说明.md)。数据与图标随版本程序离线携带，沿用原有的 23 份共享资源。
+
+- 先运行项目原有的世界扫描流程。需要重新生成百科数据时，在项目根目录运行 `python.exe -B -X utf8 tools/handbook.py "<游戏目录>"`，读取本机 1.4.3 资源、消息、图鉴、烹饪表、物品属性和地图扫描缓存。脚本需要原扫描环境、NumPy、Pillow 和 texture2ddecoder。仅更改规则时可加 `--skip-icons`。构建客户端无需重新扫描。
+- `src/web/handbook.json` 收录 175 个装备及箭矢条目、111 个怪物类条目、251 种材料、27 种左纳乌装置、173 条料理匹配规则和 18,952 条点位关联。一个地点可能对应多个条目。内置 `guide-icons.zip` 按需提供 724 个图标。图像和游戏文本仅用于本机离线工具，公网发布前需单独核对授权。
+- `src/saves.py` 解析图鉴枚举、武器损坏计数和四类装备袋。未识别字段保留未知状态。原始存档不提供给网页。怪物、装备位置复用地图图层、开箱标记和导航。
+- `src/web/kitchen.js` 按游戏表顺序匹配配方，用不同种食材满足不同槽位。推荐搜索不超过库存的目标食材组合，再尝试常见辅料和药引，按效果强度和所选次序排序。属于有限候选搜索，未穷举所有组合。规则核对参考[料理机制](https://www.scribd.com/document/836734999/Tears-of-the-Kingdom-Cooking-Explanation)、[料理计算器](https://github.com/Echocolat/TOTK-Cooking-Calculator)、[余料攻击力](https://www.zeldadungeon.net/wiki/index.php?mobileaction=toggle_view_desktop&title=Fuse_Attack_Power)和[地底武器类型](https://github.com/zeldamods/radar-totk/blob/main/build.ts)。
+- 运行 `node.exe tests/test_handbook.cjs` 检查配方、库存上限、全目标推荐和组合数值。运行 `python.exe -I -B -X utf8 tests/test_language.py --screens` 检查六个页面。按下文设置 PYTHONPATH 后运行 `python.exe -B -X utf8 tests/test_atlas.py --workshop` 验证存档副本和界面联动。
+
 ## v1.1.1 · 中英文客户端
 
 打开 `hyrule.exe`，按 Ctrl + 逗号，选择简体中文或 English 即可切换。界面支持在运行中切换和下次启动恢复。已有用户的收藏、设置、存档来源及路线继续使用原来的本地目录。项目根目录已改为 `hyrule`。

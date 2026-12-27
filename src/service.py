@@ -113,6 +113,18 @@ class Resources:
                      titlefont=base64.b64encode((WEB/'heading.woff').read_bytes()).decode('ascii'),
                      localecss=(WEB/'language.css').read_text('utf8'),
                      helpenglish=(WEB/'help.en.html').read_text('utf8'))
+        book=json.loads((WEB/'handbook.json').read_bytes())
+        for key,field in [('photos','photo'),('breaks','unlock')]:
+            self.lookup[key]={}
+            for group in ('weapons','monsters','materials'):
+                for item in book[group]:
+                    if item.get(field):
+                        self.lookup[key][item[field]]=item['id']
+                        item[field]=True
+        self.guide=zipfile.ZipFile(WEB/'guide-icons.zip')
+        self.guide_icons={'/guide/'+name:name for name in self.guide.namelist()}
+        parts.update(bookdata=compact(book),bookjs=(WEB/'handbook.js').read_text('utf8'),
+                     kitchenjs=(WEB/'kitchen.js').read_text('utf8'),bookcss=(WEB/'handbook.css').read_text('utf8'))
         page=(WEB/'page.html').read_text('utf8')
         self.page=re.sub(r'@@([a-z]+)@@',lambda m:parts[m[1]],page).encode('utf8')
         self.world=files['world.json'].read_bytes()
@@ -492,6 +504,8 @@ class Handler(BaseHTTPRequestHandler):
         app=srv.atlas
         if not post and url.path=='/':
             return self.send(app.assets.page,'text/html; charset=utf-8')
+        if not post and url.path in app.assets.guide_icons:
+            return self.send(app.assets.guide.read(app.assets.guide_icons[url.path]),'image/webp')
         if not post and url.path in app.assets.images:
             return self.send(*app.assets.images[url.path])
         if not post and url.path in app.assets.hd:

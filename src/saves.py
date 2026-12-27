@@ -109,13 +109,34 @@ def stock_values(b,end,names,amounts,labels):
             result[name]=result.get(name,0)+num
     return result
 
+ARROW_NAME,ARROW_STOCK=618476130,1404206484
+POUCHES={1710215358:'melee',657559796:'shield',2031897099:'bow'}
+PHOTO_STATES={2375459525:0,2585752812:1,3202296373:2}
+
+def gear_counts(b,end,offset):
+    """Missing or malformed optional pouches are unknown, never an empty bag."""
+    if not end<=offset<=len(b)-4 or offset%4:return None
+    size=U32.unpack_from(b,offset)[0]
+    if not 1<=size<=256 or offset+4+size*64>len(b):return None
+    rows={}
+    for start in range(offset+4,offset+4+size*64,64):
+        value=b[start:start+64].split(b'\0',1)[0]
+        if not value:continue
+        if not re.fullmatch(rb'[a-zA-Z0-9_]{1,63}',value):return None
+        item=value.decode('ascii')
+        rows[item]=rows.get(item,0)+1
+    return rows
+
 def parse_save(b,index,caption=None):
     """Parse player, inventory and chest flags by field type and key, never fixed offsets."""
     need(0x28<=len(b)<=16*1024*1024 and b[:4]==b'\x04\x03\x02\x01')
     end=U32.unpack_from(b,8)[0]
     need(32<end<len(b) and end%8==0)
-    kind=bag=tail=materials=stock=0
+    kind=bag=tail=materials=stock=arrows=quiver=0
     money=None
+    photos=index.get('photos',{})
+    breaks=index.get('breaks',{})
+    album,broken,pouches={},{},{}
     checks=index.get('world',{})
     completed=[]
     # DungeonState.Open and Enter enable travel before the Clear objective.
@@ -134,6 +155,16 @@ def parse_save(b,index,caption=None):
                 unlocked.append(rule)
             if v==value:
                 completed.append(rule)
+        elif kind==6 and key in photos and v in PHOTO_STATES:
+            album[photos[key]]=PHOTO_STATES[v]
+        elif kind==2 and key in breaks and v<2**31:
+            broken[breaks[key]]=v
+        elif kind==17 and key in POUCHES:
+            pouches[POUCHES[key]]=gear_counts(b,end,v)
+        elif key==ARROW_NAME and kind==17:
+            arrows=v
+        elif key==ARROW_STOCK and kind==3:
+            quiver=v
         elif key==MATERIAL_NAME and kind==17:
             materials=v
         elif key==MATERIAL_STOCK and kind==3:
@@ -172,6 +203,9 @@ def parse_save(b,index,caption=None):
             if entrance and position:
                 position['entrance']=True
             bagdata=dict(stock=stock_values(b,end,materials,stock,index.get('materials')),rupees=money,ranks=ranks)
+            if photos:
+                pouches['arrow']=stock_values(b,end,arrows,quiver,{'NormalArrow':'NormalArrow'})
+                bagdata.update(album=album,broken=broken,equipment=pouches)
             return dict(owned=sorted(own),opened=sorted(opened),position=position,inventory=bagdata,
                         saved=stamp,world=sorted(completed),warps=sorted(unlocked),
                         unknown=[checks[k][key][0] for k in (0,6) for key in checks.get(k,{}) if key in missing] if missing else [])
