@@ -1,0 +1,98 @@
+/* The settings pages use the shared native dialog and the current palette. */
+#modal:has(#settingsCenter){
+ width:min(770px,100vw - 32px);height:min(570px,100dvh - 32px);max-height:calc(100dvh - 32px);
+ overflow:hidden;box-shadow:0 15px 70px #030e1a73
+}
+#modal:has(#settingsCenter)::backdrop{background:#04101266}
+#modal:has([data-page=appearance])::backdrop{background:#04101224}
+#modal:has(#settingsCenter) #dialogHead{padding:13px 18px 13px 23px}
+#modal:has(#settingsCenter) #dialogTitle{display:flex;align-items:center;gap:11px}
+#dialogTitle .ico{width:23px;height:23px;color:var(--jade)}
+#dialogBody:has(#settingsCenter){flex:1;min-height:0;padding:0;overflow:hidden;color:var(--text)}
+#settingsCenter{height:100%;display:grid;grid-template-columns:184px minmax(0,1fr);position:relative}
+#settingsNav{
+ min-height:0;padding:15px 11px;display:flex;flex-direction:column;gap:4px;
+ background:color-mix(in srgb,var(--bg2) 60%,var(--bg));border-right:1px solid var(--line);overflow:auto
+}
+#settingsNav button{
+ color:var(--mut);flex:none;font-size:14px;font-weight:550;justify-content:flex-start;
+ border-radius:9px;gap:12px;padding:0 14px;min-height:45px;white-space:nowrap
+}
+#settingsNav button:hover{background:var(--hover,#203c37);color:var(--text)}
+#settingsNav button[aria-current]{background:var(--selected,#2b5249);color:var(--jade);font-weight:650}
+.settingsVersion{font-size:12px;text-align:center;margin-top:auto;color:var(--mut);padding:10px 0 4px}
+#settingsPage{padding:21px 26px;overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-gutter:stable}
+.settingsHeading{margin-bottom:17px}
+#settingsCenter #pageTitle{color:var(--text);font-size:18px;margin:0;font-weight:650}
+.settingsHeading small,.settingsFoot span,#settingsFields p{color:var(--mut);font-size:13px}
+#settingsFields h4,#settingsFields>label{display:block;font-size:14px;font-weight:600;line-height:1.5;margin:0}
+#settingsFields p{margin:7px 0 0;line-height:1.65}
+#settingsFields p.warn{color:var(--gold);margin:0 0 10px}
+#settingsFields .saveFacts{padding:15px 17px;border-radius:11px;margin-bottom:18px}
+#settingsFields .saveFacts small{margin:4px 0 9px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#settingsFields .saveFacts .savedPosition{font-size:13px;gap:7px;padding-bottom:0}
+#settingsFields .saveFacts .ts-button{margin-top:14px}
+#syncSummary .spread b{font-size:16px;color:var(--jade)}
+#syncSummary .spread span{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+#settingsFields .border{background:var(--bg2);white-space:nowrap}
+#settingsFields .border:hover{border-color:var(--jade);color:var(--jade)}
+#settingsFields .border svg,#settingsFields .link svg{width:17px;height:17px}
+.slotActions{display:flex;gap:10px;margin:7px 0 18px}
+.slotActions #saveChoice{min-width:0;margin:0;flex:1;white-space:nowrap;text-overflow:ellipsis}
+#settingsFields #sources{margin:8px 0;gap:9px}
+#settingsFields #sources button{padding:9px 6px;gap:7px}
+.settingsFoot,.settingsFoot span{display:flex;align-items:center;gap:7px}
+.settingsFoot{margin-top:15px;padding-top:13px;border-top:1px solid var(--line);justify-content:space-between}
+.settingsFoot span svg{width:15px;height:15px}
+.settingsFoot button{font-size:13px;gap:3px;height:29px}
+#settingsFields .liveInfo{padding:10px 14px;border-radius:9px}
+#settingsFields .trackOptions{margin:9px 0 0;padding:0;border-top:none}
+#settingsFields .trackOptions button{padding:9px 0;gap:15px;font-size:14px}
+#settingsFields .trackOptions button+button{border-top:1px solid var(--line)}
+#settingsFields .trackOptions small{font-size:12.5px;line-height:1.52}
+#settingsFields .trackOptions i{margin-right:2px}
+#settingsFields .trackOptions button:focus-visible{outline-offset:2px;border-radius:4px}
+#settingsFields #themePanel+.trackOptions{border-top:1px solid var(--line);border-bottom:none;margin-top:18px}
+#settingsFields #themeHint{font-size:13px}
+#settingsFields .themeChoice{border-radius:10px}
+#settingsFields .themeChoice span{height:35px}
+#settingsFields .themeChoice.active{box-shadow:0 0 0 1px var(--jade)}
+#backupFacts{border-bottom:1px solid var(--line);padding-bottom:17px;margin-bottom:18px}
+#backupFacts>.spread span{font-size:13px;color:var(--mut)}
+#backupFacts>.spread b{color:var(--jade);font-size:16px}
+.backupGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#backupFacts .saveFacts{padding:13px 15px;margin:0}
+#backupFacts .saveFacts>b{font-size:14px;color:var(--mut)}
+#backupFacts .saveFacts strong{display:block;font-weight:650;font-size:20px;line-height:1.6}
+#backupFacts .statline{font-size:13px;color:var(--mut);margin-top:3px}
+#backupFacts .statline b{color:var(--text);font-size:14px}
+#settingsFields .ctrls{margin:16px 0 11px}
+#settingsNotice{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:9px;box-shadow:0 5px 20px #0003;width:max-content;max-width:94%;pointer-events:none}
+@media(max-height:580px){
+ #modal:has(#settingsCenter) #dialogHead{padding-block:7px}
+ #settingsPage{padding:14px 18px}
+ .settingsHeading{margin-bottom:9px}
+ #settingsFields .trackOptions button{padding:8px 0}
+ #settingsFields .saveFacts{margin-bottom:12px;padding:10px 14px}
+ #settingsFields .slotActions{margin:6px 0 10px}
+ #settingsFields .settingsFoot{margin-top:9px;padding-top:7px}
+ #settingsFields #themePanel+.trackOptions{margin-top:10px}
+}
+@media(max-width:735px){
+ #settingsCenter{grid-template-columns:154px minmax(0,1fr)}
+ #settingsNav{padding-inline:8px}
+ #settingsNav button{padding:0 10px;gap:9px}
+ #settingsPage{padding-inline:16px}
+ .settingsVersion{font-size:11px}
+}
+@media(max-width:640px){
+ #settingsCenter{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+ #settingsNav{flex-direction:row;border:0;border-bottom:1px solid var(--line);padding:6px}
+ #settingsNav button{font-size:13px;padding:0 6px;flex:1;min-height:34px;justify-content:center}
+ #settingsNav button svg,.settingsVersion{display:none}
+}
+@media(max-width:480px){
+ #themeOptions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .backupGrid{grid-template-columns:1fr}
+ #settingsFields #sources button svg{display:none}
+}

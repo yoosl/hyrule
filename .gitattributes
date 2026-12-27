@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+data/world*.json text eol=crlf
+data/wardrobe.json text eol=crlf
+*.zip binary
+*.ico binary
+*.woff binary
+
+# Keep signed resources byte-identical in downloads and checkouts.
+data/**/*.json -text
+data/*.json -text
+*.ttf binary

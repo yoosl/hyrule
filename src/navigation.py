@@ -1,0 +1,96 @@
+"""Validate persistent atlas data. These files never contain game save records."""
+import json
+
+PLANES=('ground','sky','depths')
+
+def require(value):
+    if not value:
+        raise ValueError('地图导航数据无效')
+
+def fields(obj,names):
+    require(type(obj) is dict and obj.keys()==set(names.split()))
+
+def number(v,low,high):
+    require(type(v) in (int,float) and low<=v<=high)
+
+def text(value,limit):
+    require(type(value) is str and len(value)<=limit and '\x00' not in value)
+    value.encode('utf8')
+
+def position(p):
+    require(p['l'] in PLANES)
+    number(p['x'],-6000,6000)
+    number(p['y'],-5000,5000)
+
+class Navigation:
+    def __init__(self,home,resources):
+        self.files={'/navigation':home/'图钉与路线.json','/view':home/'上次视野.json','/guidance':home/'寻宝导航.json'}
+        self.points={a['id']:len(a['points']) for a in resources.items if a['id'] in resources.wardrobe}
+        self.categories=resources.categories
+
+    def check_plan(self,obj):
+        fields(obj,'pins stops warp show')
+        require(type(obj['warp']) is bool and type(obj['show']) is bool)
+        require(type(obj['pins']) is list and len(obj['pins'])<=200)
+        for pin in obj['pins']:
+            fields(pin,'l x y title note color icon')
+            position(pin)
+            text(pin['title'],36)
+            text(pin['note'],180)
+            require(pin['title'].strip() and pin['icon'] in ('pin','star','chest','gem','leaf','swords','cave','house'))
+            require(type(pin['color']) is int and 0<=pin['color']<6)
+        stops=obj['stops']
+        require(type(stops) is list and len(stops)<=len(self.points))
+        seen=set()
+        for stop in stops:
+            fields(stop,'id pt')
+            key=stop['id']
+            require(type(key) is str and key in self.points and key not in seen)
+            require(type(stop['pt']) is int and 0<=stop['pt']<self.points[key])
+            seen.add(key)
+
+    def check_guidance(self,obj):
+        fields(obj,'arrival deviation radius auto radar filters')
+        for key,low,high in (('arrival',5,100),('deviation',0,1000),('radius',50,3000)):
+            require(type(obj[key]) is int and low<=obj[key]<=high)
+        require(type(obj['auto']) is bool and type(obj['radar']) is bool)
+        filters=obj['filters']
+        require(type(filters) is list and 1<=len(filters)<=6 and
+                all(t in ('outfit','box','shrine','korok','cave','tower') for t in filters) and
+                len(set(filters))==len(filters))
+
+    def check_view(self,obj):
+        fields(obj,'remember mini scene')
+        require(type(obj['remember']) is bool and type(obj['mini']) is bool)
+        s=obj['scene']
+        if s is None:
+            return
+        require(obj['remember'])
+        fields(s,'x y l k fit mode library route source slot state onlyHere favs q exploring category worldQ here expanded page')
+        position(s)
+        number(s['k'],.001,9)
+        for flag in ('fit','onlyHere','favs','exploring','here'):
+            require(type(s[flag]) is bool)
+        require(s['mode'] in ('list','grid','sets') and s['library'] in ('all','base','zgw'))
+        require(s['route'] in ('all','box','other') and s['state'] in ('all','done','missing'))
+        require(s['source'] in ('all','shop','trade','koltin','quest','npc','draw','modbox','swap','addon','extras'))
+        require(s['slot'] in ('全部','头饰','上衣','下装','特殊'))
+        text(s['q'],240)
+        text(s['worldQ'],240)
+        require(type(s['category']) is str and (not s['category'] or s['category'] in self.categories))
+        require(type(s['page']) is int and 0<=s['page']<=5000)
+        groups=s['expanded']
+        require(type(groups) is list and len(groups)<=32 and all(type(v) is int and 0<=v<32 for v in groups))
+
+    def handle(self,path,payload,write):
+        dest=self.files[path]
+        validate={'/navigation':self.check_plan,'/view':self.check_view,'/guidance':self.check_guidance}[path]
+        if payload is None:
+            if not dest.exists():
+                return {}
+            data=json.loads(dest.read_text('utf-8-sig'))
+            validate(data)
+            return data
+        validate(payload)
+        write(dest,payload)
+        return {'ok':True}

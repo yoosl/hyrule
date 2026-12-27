@@ -1,0 +1,71 @@
+#mapActions{position:absolute;display:flex;gap:8px;right:98px;top:23px}
+#settingsButton,#trailToggle{height:45px;gap:8px;padding:0 15px;font-size:14px;font-weight:600;background:var(--panel);border:1px solid var(--border,#92ab9566);box-shadow:0 4px 14px #080f103b;border-radius:12px;color:var(--primary,#e2f6ea)}
+#mapActions .ico{color:var(--jade)}
+#mapActions button:hover,#settingsButton[aria-expanded=true]{border-color:var(--jade)}
+#trailToggle.active,#trailToggle.active .ico{background:var(--jade);color:var(--accentInk,#113828)}
+#map.tracing :is(#readout,#legend,#showList),#map.hidePins #markers{display:none}
+#map.reviewing #playerDot{visibility:hidden}
+#trailPanel{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:min(485px,100% - 44px);padding:12px 15px 10px;border-radius:16px;border:1px solid var(--border,#83bba86b);background:var(--overlay,#102725f7);box-shadow:0 6px 32px #06141360;backdrop-filter:blur(12px);font-size:13px;font-variant-numeric:tabular-nums}
+.trailRow,.trailTabs{display:flex;align-items:center;gap:6px}
+.trailTabs{padding:3px;background:var(--low,#091c1b);border-radius:10px;margin-right:auto;gap:2px}
+.trailTabs button{padding:6px 15px;color:var(--mut);border-radius:8px;white-space:nowrap}
+.trailTabs button.active,#trailPins.active{background:var(--selected,#2b5047);color:var(--accentText,#a3f1d5)}
+.trailFacts{justify-content:space-between;gap:10px;margin:11px 2px 6px;color:var(--primary,#e9f4eb)}
+#trailStep{color:var(--gold);white-space:nowrap}
+#trailPlay{background:var(--jade);width:34px;height:34px;border-radius:50%;color:var(--accentInk,#102925);flex:none}
+#trailPlay:hover:not(:disabled){background:var(--accentHover,#acffe0);color:var(--accentInk,#102925)}
+#trailPlay svg{fill:currentColor;stroke-width:2.4;width:17px}
+#trailSeek{flex:1;min-width:40px;height:24px;accent-color:var(--jade);margin:0 5px;cursor:pointer}
+#trailSeek:disabled{opacity:.4}
+#trailSpeed{height:31px;width:43px;border:1px solid var(--border,#5d7f72a6);border-radius:8px;font-weight:600;font-size:14px}
+.trailInfo,#trailConfirm{border-top:1px solid var(--border,#385049);margin-top:9px;padding:8px 2px 0;gap:12px;min-height:33px;font-size:12px;color:var(--secondary,#b8cec6)}
+#trailMessage,#trailConfirm span{margin-right:auto;min-width:0}
+.trailInfo button,#trailConfirm button{height:26px;white-space:nowrap;color:var(--jade)}
+#trailRecord.active:before{content:"";width:6px;height:6px;background:var(--jade);border-radius:50%}
+#trailClear,#trailDelete{color:var(--danger,#f3b4a0)}
+#trailPanel:has(#trailConfirm:not([hidden])) .trailInfo{display:none}
+@container (max-width:930px){
+ #mapActions{right:85px}
+ #settingsButton,#trailToggle{padding:0 9px;gap:6px}
+}
+@container (max-width:840px){
+ #mapActions{right:82px;top:21px}
+ #settingsButton,#trailToggle{height:36px;font-size:13px;border-radius:10px}
+}
+@container (max-width:780px){
+ #north{top:0;transform:scale(.8)}
+ #mapActions{right:15px;top:78px}
+}
+@container (max-width:640px){
+ #trailPanel{bottom:12px;padding:10px 12px;width:min(465px,100% - 24px)}
+ .trailTabs button{padding:6px 10px}
+ .trailRow{gap:4px}
+ .trailInfo{gap:10px}
+}
+@media(min-width:781px) and (max-height:710px){
+ #trailPanel{left:14px;transform:none;width:min(485px,100% - 90px);bottom:12px}
+ #map.tracing #tools{bottom:auto;top:128px;transform:none;gap:6px}
+}
+@media(max-width:780px){
+ #mapActions{top:60px;right:10px}
+ #side.full+#map #mapActions{display:none}
+ #side.fold+#map.tracing #tools{bottom:200px}
+ #side.fold+#map.tracing #showList{display:none}
+}
+@media(min-width:675px) and (max-width:780px){
+ #mapActions{top:13px;right:62px}
+ #north{top:-5px;transform:scale(.66)}
+}
+@media(max-width:674px){
+ #north{top:-5px;transform:scale(.66)}
+}
+@media(max-width:570px){
+ #mapActions{top:58px}
+ #settingsButton,#trailToggle{height:34px}
+ #trailPanel{font-size:12px}
+ #trailPanel .ic{width:30px}
+}
+@media(max-width:355px){#settingsButton span,#trailToggle span{display:none}}
+@media(max-width:780px) and (max-height:610px){
+ #map.tracing #tools{display:none}
+}

@@ -1,0 +1,72 @@
+/* Workshop inherits the active theme and native DPI scale. */
+#navMarks .gatherNumber{z-index:1}
+.bagItem span{overflow-wrap:anywhere}
+#views button{padding-inline:2px;gap:5px;white-space:nowrap}
+#views button .ico{width:17px;height:17px}
+#side.forging footer{display:none}
+#forgePanel{display:flex;min-height:0;flex:1;flex-direction:column;font-size:14px;font-variant-numeric:tabular-nums}
+#forgeTabs,#forgeState{margin:0 var(--pad);flex:none}
+#forgeState,.forgeTitle,.forgeEdit,.forgePiece,.forgeActions,.forgeLine,.extraGoal,.bagItem,.fieldStop,.hotspot,.tuneCost,.forgeSearch,#extraForm label{display:flex;align-items:center;gap:8px}
+#forgeState,.forgeTitle,#extraForm label{justify-content:space-between}
+#forgeState{padding:10px 0;color:var(--mut);font-size:12px;border-bottom:1px solid var(--line)}
+#forgeState b,.forgeTitle strong,.forgeBudget strong,.stockRow b,.hotspot b,.extraGoal b,.forgePiece b,.forgeEdit span{color:var(--gold);white-space:nowrap}
+#forgeBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) 26px;flex:1}
+.forgeBudget{padding:14px 15px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);margin-top:13px}
+.forgeBudget strong{font-size:22px}
+.forgeBudget .spread+.spread{color:var(--mut);margin-top:8px;font-size:12px}
+.forgeBudget small,.forgeTitle small,.forgePiece small,.fieldStop small,.hotspot small,#dialogBody .forgeNote,#forgeBody .forgeNote{color:var(--mut);font-size:12px;line-height:1.65;font-weight:400}
+#dialogBody .forgeNote,#forgeBody .forgeNote{margin:10px 0}
+.forgeMeter{height:4px;border-radius:4px;margin-top:8px;background:var(--line);overflow:hidden}
+.forgeMeter i{display:block;height:100%;background:var(--jade)}
+.forgeTitle{margin:16px 0 8px;gap:6px}
+.forgeTitle button,.stockRow i,.forgeEdit b,.forgePiece[aria-pressed=true] .ico,.forgePiece>.ico,.bagItem .ico,.fieldStop>.ico,.hotspot>.ico{color:var(--jade);font-style:normal}
+.forgeTitle button{font-size:13px;min-height:26px}
+.forgeTitle .ico,.forgePiece>.ico,.fieldStop>.ico,.forgeEdit>.ico,.hotspot>.ico,.forgeActions .ico,.bagItem>.ico{height:16px;width:16px}
+.forgeTitle h3{font-size:17px}
+.forgeActions,.forgeSearch{margin-top:12px}
+.forgeActions button,.forgeActions select,.forgeSearch input,.forgeSearch select,#extraInput,.forgeSearch button{min-width:0;height:36px;border-radius:8px;padding:0 10px;font-size:13px}
+.forgeActions button,.forgeActions select,.forgeSearch input{flex:1}
+.forgeActions select,.forgeSearch input,.forgeSearch select,#extraInput{border:1px solid var(--line);background:var(--bg2)}
+#extraInput{width:107px}
+.forgeSearch select,.forgeSearch button{flex:none}
+#forgeBody .forgeSearch,#dialogBody:has(#equipList) .forgeSearch{position:sticky;top:0;background:var(--bg);padding:9px 0;margin:0;z-index:1}
+#equipList{min-height:50vh}
+.forgeEdit,.forgePiece,.fieldStop,.hotspot,.extraGoal,.bagItem{width:100%;justify-content:flex-start;text-align:left}
+.forgeEdit{font-size:13px;padding:9px;border-radius:9px;background:var(--bg2);border:1px solid var(--line);margin:9px 0}
+.forgeEdit span,.extraGoal b{margin-right:auto}
+.extraGoal b{margin-left:auto;margin-right:0}
+.forgePiece,.fieldStop,.hotspot,.bagItem,.extraGoal{border-bottom:1px solid var(--line);padding:9px 1px;min-height:42px}
+.forgeLine{border-bottom:1px solid var(--line)}
+.forgeLine button{border-bottom:none;min-width:0}
+.forgeLine button.ic{flex:none;width:25px;height:30px}
+.forgeLine button.ic .ico{width:16px;height:16px}
+.forgePiece img{width:36px;height:41px;object-fit:contain}
+.forgePiece span,.fieldStop span:not(.worldIcon),.hotspot span,.bagItem span{flex:1;min-width:0;overflow-wrap:anywhere}
+.forgePiece b,.bagItem b,.hotspot b,.fieldStop i{font-size:12px}
+.forgePiece small,.fieldStop small,.hotspot small{display:block}
+.forgePiece:hover,.forgeLine:hover,.stockRow:not(.stockHead):hover,.extraGoal:hover,.hotspot:hover,.fieldStop:hover{background:var(--hover,#223d39)}
+.forgePiece[aria-pressed=false]{opacity:.65}
+.forgePiece[aria-pressed=false]>.ico{color:var(--mut)}
+#equipPicker .forgeTitle:first-child{margin-top:0}
+.forgeStars,.siteLayers{flex:none;margin-bottom:7px}
+.forgeStars button[aria-pressed=true],.siteLayers button[aria-pressed=true],.siteSources [aria-pressed=true]{background:var(--selected,#27524a);color:var(--jade)}
+.stockRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(42px,17%));text-align:right;align-items:center;min-height:37px;font-size:13px;gap:2px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.stockRow>span:first-child{text-align:left;padding:6px 0}
+.stockHead{color:var(--mut);font-size:12px;min-height:26px}
+.stockName{justify-content:flex-start;width:100%;text-align:left;gap:2px}
+.stockName .ico{height:13px;width:13px;color:var(--mut)}
+.forgeEmpty{padding:38px 10px 0;text-align:center;color:var(--mut)}
+.forgeEmpty>.ico{width:43px;height:43px;color:var(--jade);margin:10px auto}
+.forgeEmpty h3{color:var(--text);margin:8px auto;font-size:16px}
+.forgeEmpty p{line-height:1.8;font-size:13px;margin-bottom:16px}
+.siteSources{display:flex;flex-wrap:wrap;gap:5px}
+.siteSources button{border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:12px}
+.fieldStop i{flex:none;font-style:normal;width:25px;height:25px;line-height:25px;border-radius:50%;color:var(--accentInk,#152d28);background:var(--gold);font-weight:700;text-align:center}
+@media(max-width:1250px){#views button{font-size:13px;gap:4px}#views button .ico{width:15px}}
+@media(max-width:780px){
+ #side.forging:not(.full) header,#side.forging:not(.full) #syncBar{display:none}
+ #forgeState{padding:6px 0}
+ #forgePanel{font-size:13px}
+ #forgeBody{padding-bottom:40px}
+}
+@media(max-width:390px){#views button .ico{display:none}}

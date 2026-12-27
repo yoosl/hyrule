@@ -1,0 +1,57 @@
+#settingsNav button[data-settings]{min-height:40px}
+#settingsButton.hasRelease{box-shadow:inset 0 0 0 2px var(--gold)}
+#releaseStatus{border:1px solid var(--line);background:linear-gradient(115deg,color-mix(in srgb,var(--jade) 9%,var(--bg2)),var(--bg2))}
+.updateTop{display:flex;align-items:center;gap:13px}
+.uCompass{display:grid;place-items:center;color:var(--jade);background:var(--bg);width:48px;height:48px;border-radius:50%;flex:none}
+.uCompass .ico{height:34px;width:34px}
+#releaseStatus .updateTop small{display:block;margin:0;color:var(--mut);font-size:12px}
+.updateTop strong{display:block;font-size:22px;line-height:1.3;color:var(--text);letter-spacing:.2px}
+.updateTop>span{margin-left:auto;white-space:nowrap;font-size:12px;color:var(--jade);border:1px solid var(--line);padding:3px 9px;border-radius:12px}
+#settingsFields #updateMessage{margin:11px 0;color:var(--text);overflow-wrap:anywhere}
+#settingsFields [data-phase=error] #updateMessage{color:var(--gold)}
+#updateActions{justify-content:space-between;flex-wrap:wrap}
+#updateActions .navPrimary{display:flex;align-items:center;gap:8px;height:37px;padding:0 18px;width:auto}
+#updateActions .ico{width:16px;height:16px}
+#updateActions [hidden],#feedForm[hidden]{display:none!important}
+#updateStats{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#updateStats:not(:empty){margin:0 0 13px}
+#updateStats progress{display:block;width:100%;accent-color:var(--jade);height:10px;margin:6px 0}
+#updateNotes .spread span{display:inline-flex;align-items:center;gap:5px;color:var(--jade);font-size:12px}
+#updateNotes .ico{width:15px;height:15px}
+#updateNotes ul{font-size:13px;line-height:1.65;padding-left:18px;margin:6px 0;overflow-wrap:anywhere}
+#updateNotes li::marker{color:var(--jade)}
+#settingsFields #updateResult{color:var(--gold);margin-bottom:12px}
+#settingsFields #releaseStatus~.trackOptions{margin:9px 0 13px;padding:2px 0 5px;border-bottom:1px solid var(--line)}
+#settingsFields #feedInput{box-sizing:border-box;width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:9px;font-size:13px}
+#feedForm .deskActions{margin-top:9px}
+#releaseStatus~section [hidden],#settingsFields .updateSourceLine [hidden]{display:none!important}
+#settingsFields #releaseStatus{margin-bottom:14px}
+#updateNotes:not([hidden]){border-bottom:1px solid var(--line);padding:0 0 9px;margin-bottom:13px}
+#updateStats .spread{gap:12px;overflow-wrap:anywhere}
+#updateStats .spread>:last-child{flex:none}
+#maintain .maintainActions,.sourceRow,.updateSourceLine>div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#maintain .maintainActions{margin-top:8px}
+#maintain .border,.sourceRow .border{height:35px;font-size:13px;padding:0 11px;gap:6px}
+#maintain small{color:var(--mut);font-variant-numeric:tabular-nums}
+#settingsFields .sourceRow select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;font-size:13px;height:36px;padding:0 8px;min-width:0;margin:0}
+.sourceRow #savedFeed,.sourceRow #feedInput{flex:1;min-width:0}
+#settingsFields .sourceRow #feedKind{width:100px}
+#feedForm{margin-top:10px}
+#settingsFields #feedForm .navPrimary{width:auto;height:34px;padding:0 14px}
+#settingsFields .updateSourceLine #forgetFeed{color:var(--mut)}
+#updateNotes h4{flex-shrink:0}
+#settingsFields #updateNotes #repairZip:not([hidden]){display:flex;align-items:center}
+#settingsFields #updateNotes #repairZip .ico{width:16px;height:16px}
+#settingsFields #confirmClean p{color:var(--gold)}
+
+#updateTime{color:var(--mut);font-size:12px}
+.updateSourceLine{margin-bottom:6px}
+#settingsPage[data-page=updates] .link{font-size:13px;gap:4px}
+#settingsPage[data-page=updates] :disabled{opacity:.65}
+#updateActions .border{height:37px;padding:0 12px;gap:6px}
+@media(max-width:640px){
+ #settingsNav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #settingsNav button[data-settings]{min-height:27px}
+ #settingsPage[data-page=updates] .settingsFoot{align-items:flex-start;flex-wrap:wrap}
+ .updateTop strong{font-size:17px}
+}

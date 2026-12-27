@@ -1,0 +1,141 @@
+// The host does all I/O and signature checks. Render only signed notes as text.
+const updateView={state:null,timer:0,seq:0,notified:''}
+const updateBytes=n=>n>=1048576?(n/1048576).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B'
+function updateSettings(el){
+ el.innerHTML='<section id="releaseStatus" class="saveFacts"><div class="updateTop"><div class="uCompass">'+ico('compass')+'</div><div><small data-app-name translate="no">'+languageUI.brand+'</small><strong id="updateVersion">'+esc(changelog[0].version)+'</strong></div><span>正式版</span></div>'+
+ '<p id="updateMessage" role="status">正在读取更新状态…</p><div id="updateStats"></div>'+
+ '<div id="updateActions" class="deskActions"><button id="updateCheck" class="navPrimary">'+ico('reset')+'检查更新</button><button id="updateGo" class="navPrimary" hidden></button><button class="link" id="updateNotesButton">历史日志'+ico('right')+'</button></div></section>'+
+ '<p id="updateResult" hidden></p><section id="updateNotes" hidden></section>'+
+ '<section id="maintain"><h4>离线更新与维护</h4><div class="maintainActions">'+
+ '<button id="importZip" class="border">'+ico('download')+'导入增量包</button><button id="scanAssets" class="border">'+ico('check')+'校验资源</button>'+
+ '<button id="cleanCache" class="border">清理缓存 <small id="updateCache"></small></button></div>'+
+ '<div id="confirmClean" hidden><p>将清除未完成的下载和待安装文件，保留地图资源和回退文件。</p><div class="maintainActions"><button class="border" id="doClean">确认清理</button><button class="link" id="noClean">取消</button></div></div></section>'+
+ '<div class="trackOptions"><button type="button" id="updateAuto" aria-pressed="false"><span>启动时自动检查<small>仅检查版本，下载和安装都由你决定。</small></span><i></i></button></div>'+
+ '<div class="spread updateSourceLine"><h4>更新源</h4><div><button id="forgetFeed" class="link" hidden>移除当前源</button><button id="editFeed" class="link">添加地址'+ico('right')+'</button></div></div>'+
+ '<div class="sourceRow"><select aria-label="切换更新源" id="savedFeed"></select><button id="pickFolder" class="border">选择目录</button></div>'+
+ '<form id="feedForm" hidden><div class="sourceRow"><select id="feedKind" aria-label="更新源类型"><option value="">发布目录</option><option value="github:">GitHub</option></select><input aria-label="更新源地址" placeholder="https://example.com/atlas" id="feedInput" maxlength="1024" autocomplete="off" required spellcheck="false"></div><p id="feedHelp"></p>'+
+ '<div class="deskActions"><button class="navPrimary">保存并检查</button><button type="button" class="border" id="feedCancel">取消</button></div></form>'+
+ '<div class="settingsFoot"><span>'+ico('lock')+'发行签名与文件校验</span><small id="updateTime"></small></div>'
+ const start=action=>{
+  $('confirmClean').hidden=true
+  $('feedForm').hidden=true
+  $('settingsPage').scrollTop=0
+  updateTask(action)
+ }
+ $('updateCheck').onclick=()=>start('check')
+ $('importZip').onclick=()=>start('zip')
+ $('scanAssets').onclick=()=>start('scan')
+ $('pickFolder').onclick=()=>start('folder')
+ $('forgetFeed').onclick=()=>start('forget')
+ $('cleanCache').onclick=()=>$('confirmClean').hidden=false
+ $('noClean').onclick=()=>$('confirmClean').hidden=true
+ $('doClean').onclick=()=>start('clean')
+ $('updateNotesButton').onclick=()=>$('release').click()
+ $('updateAuto').onclick=()=>updateTask('configure',{source:updateView.state.source,automatic:!updateView.state.automatic})
+ const selectSource=async source=>{
+  if(await updateTask('configure',{source,automatic:updateView.state.automatic})&&$('releaseStatus'))start('check')
+ }
+ $('savedFeed').onchange=e=>selectSource(e.target.value)
+ $('feedKind').onchange=()=>{
+  const gh=$('feedKind').value==='github:'
+  $('feedInput').placeholder=gh?'所有者/仓库名':'https://example.com/atlas'
+  $('feedHelp').textContent=gh?'填写公开仓库的所有者和仓库名，读取最新正式版的发布附件。':'填写 HTTPS 目录地址。本机测试可使用 http://127.0.0.1 加端口。'
+ }
+ $('editFeed').onclick=()=>{
+  $('feedForm').hidden=false
+  $('feedInput').value=''
+  $('feedKind').onchange()
+  $('feedInput').focus()
+  $('feedForm').scrollIntoView({block:'nearest'})
+ }
+ $('feedCancel').onclick=()=>$('feedForm').hidden=true
+ $('feedForm').onsubmit=e=>{
+  e.preventDefault()
+  selectSource($('feedKind').value+$('feedInput').value.trim())
+ }
+ if(updateView.state)paintUpdate(updateView.state)
+ else updateTask('status')
+}
+function paintUpdate(s){
+ const phase=s.phase,checking=phase==='checking',down=phase==='downloading',installing=phase==='installing'
+ const ready=phase==='ready',offer=phase==='available',paused=phase==='paused',busy=checking||down||installing||phase==='cleaning'
+ const news=down||offer||ready||installing||paused
+ const repair=news&&s.repair
+ $('settingsButton')?.classList.toggle('hasRelease',news&&!repair)
+ if(!$('releaseStatus'))return
+ $('releaseStatus').dataset.phase=phase
+ $('updateMessage').textContent=s.message
+ $('updateVersion').textContent=s.current+(news&&!repair?' → '+s.latest:'')
+ $('updateAuto').setAttribute('aria-pressed',String(s.automatic))
+ const feed=$('savedFeed')
+ if(feed.dataset.list!==JSON.stringify(s.sources)){
+  feed.dataset.list=JSON.stringify(s.sources)
+  feed.replaceChildren(new Option('本地清单 · 不访问外网',''))
+  for(const source of s.sources){
+   feed.add(new Option(source.replace(/^folder:/,'目录 · ').replace(/^github:/,'GitHub · '),source))
+  }
+ }
+ feed.value=s.source
+ feed.title=feed.selectedOptions[0]?.textContent||''
+ $('forgetFeed').hidden=!s.source
+ $('updateTime').textContent=s.last?'上次检查 '+new Date(s.last*1000).toLocaleTimeString('zh-CN'):'尚未检查'
+ $('updateResult').hidden=!s.result
+ $('updateResult').textContent=s.result||''
+ $('updateCache').textContent=updateBytes(s.cache)
+ for(const b of all('#maintain button,.updateSourceLine button,.sourceRow button,.sourceRow select,#updateAuto,#feedForm input,#feedForm button,#updateCheck'))b.disabled=busy
+ $('cleanCache').disabled=busy||!s.cache
+ $('updateCheck').hidden=down||installing||ready
+ $('updateCheck').className=offer||paused?'border':'navPrimary'
+ $('updateCheck').innerHTML=ico('reset')+(checking?'正在检查…':'检查更新')
+ const go=$('updateGo')
+ go.hidden=!news
+ go.disabled=installing
+ const verb=repair?'修复':s.offline?'导入':'下载'
+ go.textContent=down?'暂停'+verb:ready?'安装并重启地图':installing?'正在安装…':
+   (paused||s.done?'继续'+verb:repair?'开始修复':s.offline?'导入更新':'下载更新')+' · '+updateBytes(s.total||0)
+ if(offer&&s.done===s.total)go.textContent=repair?'校验并修复':'校验已有文件'
+ if(offer&&s.needsSource)go.textContent='选择完整 ZIP'
+ go.onclick=()=>updateTask(down?'pause':ready?'install':s.needsSource?'repairZip':'download')
+ $('updateNotes').hidden=!news
+ if(news&&repair){
+  $('updateNotes').dataset.ver=''
+  $('updateNotes').innerHTML='<div class="spread"><h4>需要修复的文件</h4><button class="link" id="repairZip">选择完整 ZIP'+ico('right')+'</button></div><ul>'+s.damaged.map(key=>'<li>'+esc(key)+'</li>').join('')+'</ul>'
+  $('repairZip').hidden=s.needsSource
+  $('repairZip').disabled=busy
+  $('repairZip').onclick=()=>updateTask('repairZip')
+ }else if(news&&$('updateNotes').dataset.ver!==s.latest){
+  $('updateNotes').dataset.ver=s.latest
+  $('updateNotes').innerHTML='<div class="spread"><h4>'+esc(s.latest)+' 更新内容</h4><span>'+ico('check')+'签名已验证</span></div><ul>'+s.notes.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'
+ }
+ let html=''
+ if(down||ready||paused||(offer&&s.done)){
+  const pc=s.total?Math.round(100*s.done/s.total):100
+  const eta=s.rate?Math.ceil((s.total-s.done)/s.rate):0
+  html='<div class="spread"><span>'+(ready?'校验完成':paused?'已暂停':offer&&s.done===s.total?'已缓存':offer?'可继续'+verb:esc(s.file||'准备下载')+' · '+s.index+' / '+s.count)+'</span><b>'+pc+'%</b></div>'+
+    '<progress max="100" value="'+pc+'"></progress><div class="spread"><span>'+updateBytes(s.done)+' / '+updateBytes(s.total)+'</span>'+
+    '<span>'+(down&&s.rate?updateBytes(s.rate)+'/s · 约 '+eta+' 秒':'')+'</span></div>'
+ }else if(offer)html='<span>需'+verb+' '+s.count+' 个文件 · 复用 '+s.reuse+' 个本地文件</span>'
+ $('updateStats').innerHTML=html
+}
+async function updateTask(action,options={}){
+ const seq=++updateView.seq
+ clearTimeout(updateView.timer)
+ try{
+  const state=await request('/updates',{action,...options})
+  if(seq!==updateView.seq)return false
+  updateView.state=state
+  paintUpdate(state)
+  if(['checking','downloading','installing','cleaning'].includes(state.phase)){
+   updateView.timer=setTimeout(()=>updateTask('status'),state.phase==='downloading'?240:480)
+  }else if(!state.repair&&['available','ready'].includes(state.phase)&&updateView.notified!==state.phase+state.latest){
+   updateView.notified=state.phase+state.latest
+   if(!$('releaseStatus'))notify(state.phase==='ready'?'更新已下载，可在「关于与更新」安装':'发现 '+state.latest+'，请在「设置 → 关于与更新」查看')
+  }
+  return true
+ }catch{
+  if(action==='configure')notify('保存失败，请检查更新源地址和目录权限。')
+  else if($('updateMessage'))$('updateMessage').textContent='暂时无法读取更新状态，请重试。'
+  return false
+ }
+}
+updateTask('startup')

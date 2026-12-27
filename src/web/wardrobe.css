@@ -1,0 +1,119 @@
+/* The wide catalog leaves a usable map on the right at desktop widths. */
+@media(min-width:1040px){
+ .ts-directory.visualGear:not(:has(#worldPanel:not([hidden]))){grid-template-columns:clamp(408px,36vw,560px) minmax(0,1fr)}
+}
+.tally{gap:10px;padding-top:11px;padding-bottom:10px}
+#summary{font-variant-numeric:tabular-nums;min-width:0}
+#summary b{font-size:15px}
+#catalogModes{display:flex;flex:none;gap:2px;padding:3px;background:var(--low,#0b1d1c);border-radius:8px}
+#catalogModes button{height:27px;min-width:30px;border-radius:6px;padding:0 5px;gap:4px;font-size:12px}
+#catalogModes svg.ico{width:16px;height:16px}
+#catalogModes .active{color:var(--jade);background:var(--selected,#2b5249)}
+#here,#reset{white-space:nowrap;flex:none}
+#zgwFilters{display:flex;gap:5px;margin:0 0 10px}
+#zgwFilters button{flex:1;padding:6px 1px;font-size:12.5px;white-space:nowrap;color:var(--mut);border:1px solid var(--line);border-radius:7px}
+#zgwFilters button.active,#zgwFilters button:hover{color:var(--jade);border-color:var(--selectedLine,#447360);background:var(--selected,#20423a)}
+#list:not([data-mode=list]){padding:13px var(--pad) 18px;scrollbar-gutter:stable}
+#list:not([data-mode=list])>.callout{margin:0 0 12px;font-size:13px}
+.gearGrid,.pieces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.gearCard{min-width:0;position:relative}
+.gearCard>button:first-child{width:100%;height:100%;border-radius:11px;gap:0;align-items:stretch;flex-direction:column;justify-content:flex-start;text-align:left;overflow:hidden;background:var(--bg2);border:1px solid var(--line);padding-bottom:9px}
+.gearCard>button:first-child:hover{border-color:var(--jade);color:var(--jade)}
+.gearCard .thumb,#settingsCenter .gearCard .thumb{border:0;border-radius:0;width:100%;height:auto;aspect-ratio:1.15;min-height:62px}
+.gearCard .thumb img{position:absolute;inset:0;padding:5% 10%;transition:transform .15s}
+.gearCard button:hover .thumb img{transform:scale(1.07)}
+.gearCard strong,.gearCard small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 9px}
+.gearCard strong{margin-top:8px;font-size:14px;font-weight:600}
+.gearCard small{font-size:12px;margin-top:4px;color:var(--mut)}
+.gearCard .thumb i{top:6px;left:6px;right:auto;bottom:auto}
+.gearCard .fav{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;background:var(--panel)}
+.gearCard .fav svg.ico{width:15px;height:15px}
+.gearFlags{float:right;display:flex;align-items:center;height:18px;gap:2px;color:var(--jade)}
+.gearFlags svg.ico{width:14px;height:14px}
+.gearFlags svg:last-child{stroke-width:2}
+.outfit{padding-bottom:18px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.outfit h3,.soloHeading{font-size:16px;line-height:1.5}
+.outfit .spread b{color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
+.missing{display:flex;align-items:center;color:var(--gold);margin:4px 0 10px;gap:5px;font-size:13px}
+.missing svg.ico{width:15px;height:15px}
+.outfit.complete .spread b,.complete .missing,.outfit .acquired small{color:var(--jade)}
+.outfit>small,.setNote{display:block;color:var(--mut);font-size:12px;margin-top:7px}
+.setNote,.soloHeading{margin:0 0 12px}
+.outfit .pieces{gap:8px}
+.pieces .gearCard strong,.pieces .gearCard small{padding-inline:6px}
+.pieces .gearCard strong{font-size:13px}
+.pieces .gearCard:not(.acquired) small{color:var(--gold)}
+.pieces .gearCard:not(.acquired) img{opacity:.74}
+.pieces .gearCard.acquired>button{border-color:var(--selectedLine,#447360)}
+.pieces:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.setDetail .outfit{border:none;margin:0;padding:0}
+.setDetail .pieces .gearCard small{font-size:11px}
+.setDetail .pieces:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+#profileSwitch{margin:13px 0 7px}
+.compareGear{display:flex;align-items:center;gap:9px;color:var(--mut);font-size:13px}
+.compareGear img{width:35px;height:35px;border-radius:7px;background:var(--bg2)}
+.abilityRow,.gateActions{display:flex;gap:8px;margin-top:12px}
+.abilityRow>*,.gateActions button{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 5px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--mut);flex:1}
+.abilityRow .yes,.gateActions button{color:var(--jade)}
+.abilityRow button{flex:1.65}
+.abilityRow button.yes{background:var(--selected,#20423a);border-color:var(--selectedLine,#447360)}
+.abilityRow button:disabled{opacity:1}
+.abilityRow svg.ico,.access svg.ico{width:16px;height:16px}
+.abilityRow button:hover:not(:disabled),.gateActions button:hover{border-color:var(--jade);color:var(--text)}
+.upgradeTitle{display:flex;align-items:center;gap:14px;margin-bottom:6px;font-size:17px}
+.upgradeTitle small{display:block;color:var(--mut);font-size:13px;margin-top:3px}
+.level{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-variant-numeric:tabular-nums}
+.level .spread b{color:var(--gold);letter-spacing:1px;min-width:65px}
+.level .spread strong{min-width:68px;text-align:right;color:var(--jade)}
+.materials{display:flex;flex-wrap:wrap;gap:5px 13px;margin-top:6px;color:var(--mut);font-size:13px}
+.materials b{font-weight:600;color:var(--text)}
+.levelTotal{border:0;border-radius:9px;padding:12px 14px;background:var(--bg2)}
+.levelTotal .spread b{letter-spacing:0}
+.access{background:var(--bg2);padding:12px;border-radius:10px;margin-top:10px;font-size:13px}
+.access .spread b,.access .link{display:flex;align-items:center;gap:5px}
+.access .spread b{color:var(--jade);font-size:14px}
+.access strong{display:block;font-weight:550;margin-top:8px}
+#gateChoice{display:block;max-width:100%;width:100%;padding:7px 4px;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin-top:9px}
+.gateCoords{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:5px}
+.access small{display:block;margin-top:9px;font-size:12px;line-height:1.6}
+.gateActions{gap:6px;margin-top:9px}
+.gateActions button{background:var(--bg);padding:6px 3px}
+#guidePins{position:absolute;inset:0;pointer-events:none}
+#guidePins button{position:absolute;transform:translate(-50%,-50%);background:#103738;border:2px solid;color:#96ffed;width:35px;height:35px;border-radius:50%;pointer-events:auto;box-shadow:0 0 0 3px #102221aa,0 2px 7px #0006}
+#guidePins button.projected{border-style:dashed}
+#guidePins #projectionPin{color:#ffe39b}
+#guidePins button:hover{outline:2px solid white;outline-offset:3px}
+@media(max-width:1150px){.tally{gap:7px}#catalogModes button{min-width:26px}#summary{font-size:12px}.gearGrid{gap:7px}}
+@media(min-width:781px) and (max-width:1039px){.gearGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.pieces:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:760px){.tally{padding-block:6px}#zgwFilters{margin-bottom:6px}}
+@media(max-width:780px){
+ .gearGrid{grid-template-columns:repeat(auto-fit,minmax(127px,1fr))}
+ .pieces .gearCard .thumb{max-height:122px}
+ .gearGrid .gearCard .thumb{max-height:142px}
+ #side:not(.full) #zgwFilters{display:none}
+ #side:not(.full):has(#browser:not([hidden])) .tally{display:flex}
+ #side:not(.full):has(#browser:not([hidden])) #views{margin-bottom:5px}
+ #side:not(.full):has(#browser:not([hidden])) #list{padding-block:4px}
+}
+@media(max-width:780px) and (max-height:650px){
+ #side:not(.full):has(#browser:not([hidden])) header{display:none}
+ #side:not(.full):has(#browser:not([hidden])){padding-top:18px}
+ #side:not(.full):has(#browser:not([hidden])) #syncBar{display:none}
+}
+@media(max-width:420px){#catalogModes button[data-mode=sets] svg{display:none}.pieces:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:625px) and (max-width:780px) and (max-height:710px){
+ #side.full:has(#browser:not([hidden])) #syncBar,.visualGear #side.full footer{display:none}
+ #side.full .filters{display:grid;grid-template-columns:1fr 1.15fr;gap:6px 12px}
+ #side.full .filters .search{grid-column:1/-1}
+ #side.full #shelf,#side.full #routes,#side.full #zgwFilters{margin:0}
+ #side.full #routes{grid-area:2/2}
+ #side.full #zgwFilters{grid-area:3/1}
+ #side.full .filterbar{grid-column:1/-1}
+ #side.full #zgwFilters:not([hidden])~.filterbar{grid-column:2}
+ #side.full .catalogHint,#side.full .setNote{display:none}
+ #side.full .pieces .gearCard .thumb{max-height:100px}
+ #side.full .outfit .spread{float:left;gap:12px}
+ #side.full .missing{justify-content:end;margin-top:0}
+ #side.full .outfit .pieces{clear:both}
+ #side.full:not(:has(#record:not([hidden]))) #list{padding-top:6px}
+}

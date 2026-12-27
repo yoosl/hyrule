@@ -1,0 +1,418 @@
+// Guidance consumes the existing read-only position and progress snapshots.
+// North is +Y. All map, route and radar distances are horizontal metres.
+const radarTypes={
+ outfit:['服装','base zgw'],box:['宝箱','chest zgwbox inside'],shrine:['神庙','shrine'],
+ korok:['克洛格','korok carry friend'],cave:['洞窟与水井','cave well frog'],tower:['鸟望台与根','tower root']
+}
+const guideOptions={arrival:25,deviation:150,radius:500,auto:true,radar:false,filters:Object.keys(radarTypes)}
+try{Object.assign(guideOptions,prefs(null,'/guidance'))}catch{notify('寻宝偏好读取失败，暂用默认值')}
+const guideRun={target:null,player:null,from:null,last:null,arrived:false,off:false,since:null,
+ rows:[],near:new Set(),scanned:0,alerted:0,buckets:null,notice:'',until:0,barTime:0,sending:false,barKey:'',tabPage:0}
+function saveGuide(){
+ try{prefs(guideOptions,'/guidance')}catch{notify('本次寻宝偏好未能保存')}
+ resetRadar();guidanceTick()
+}
+function gearAt(p){
+ if(!p)return null
+ return p.armor||(['chest','zgwbox'].includes(p.t?.id)?byId.get(p.info.split(' · ').at(-1)):null)
+}
+function accessFor(a,p){
+ const first=a?.points[0]
+ return first&&first.l===p.l&&lengthOf(first,p)<.1?gearBook[a.id]?.guide:null
+}
+function stationGoal(a,p,detail=true){
+ const gate=accessFor(a,p)
+ if(!gate||gate.reference)return p
+ return gate.entries[detail&&a===chosen&&p===selected?entryIndex:0]||p
+}
+// Uphill travel incurs a larger penalty than descent. Cost is only for ranking.
+function rankStation(p,exclude=null,stations=navState.stations,open=navState.unlocked){
+ let best=null
+ for(const q of stations){
+  if(q===exclude||q.l!==p.l||!open.has(q.rule))continue
+  const d=lengthOf(p,q),rise=Number.isFinite(q.h)&&Number.isFinite(p.h)?p.h-q.h:0
+  const cost=d+Math.max(0,rise)*1.5+Math.max(0,-rise)*.32
+  if(!best||cost<best.cost)best={p:q,d,cost,unlocked:true}
+ }
+ if(best)return best
+ const ref=nearestStation(p,exclude)
+ return ref?{...ref,cost:ref.d}:null
+}
+function guideReading(p,q){
+ if(!p||!q)return {d:null,delta:null,angle:-1,heading:'等待定位',height:'',close:false}
+ const d=lengthOf(p,q),delta=Number.isFinite(p.h)&&Number.isFinite(q.h)?Math.round(q.h-p.h):null
+ const az=(Math.atan2(q.x-p.x,q.y-p.y)*180/Math.PI+360)%360
+ const relative=Number.isFinite(p.yaw),angle=d<.5?-1:Math.round(az-(relative?p.yaw:0)+360)%360
+ const name=['北','东北','东','东南','南','西南','西','西北'][Math.round(az/45)%8]
+ const turn=['前方','右前','右侧','右后','后方','左后','左侧','左前'][Math.round(angle/45)%8]
+ const heading=angle<0?'水平重合':relative?turn+' · '+name:'北向图 · '+name
+ const height=delta==null?'高度未知':delta===0?'同高度':(delta>0?'↑ ':'↓ ')+meters(Math.abs(delta))
+ const close=p.l===q.l&&Math.hypot(d,delta??0)<=guideOptions.arrival
+ return {d,delta,angle,heading,height,close}
+}
+function segmentOffset(a,b,p){
+ const dx=b.x-a.x,dy=b.y-a.y
+ const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1)
+ return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)
+}
+function guideAlert(text,duration=3800){
+ guideRun.notice=text;guideRun.until=performance.now()+duration
+ notify(text)
+}
+function currentGoal(){const t=guideRun.target;return t?.via?t.entry:t?.p}
+function resetSegment(){
+ const g=guideRun
+ g.from=g.last=g.since=null;g.arrived=g.off=false
+}
+function guidePlayer(){
+ if(!isLinked()||!sync.last||sync.selecting||sync.error==='checking')return null
+ return motion.point&&performance.now()-motion.lastAt<2200?motion.point:sync.position
+}
+function guideStartButton(kind){
+ return '<button class="beginGuide navPrimary" data-aim="'+kind+'">'+ico('compass')+(kind==='route'?'开始路线导航':'导航到这里')+'</button>'
+}
+function startGuide(p,a=null,route=false,index=0,context=null,quiet=false){
+ if(!p)return
+ const g=guideRun,gate=accessFor(a,p),entry=gate?.entries[index]||gate?.entries[0]
+ const pos=guidePlayer(),near=pos&&pos===motion.point&&guideReading(pos,p).close
+ const name=a?displayGear(a,a===chosen?detailStyle:shelfStyle()).name:p.title||p.name||'自定坐标'
+ g.target={p,a,name,route,gate,entry,via:!!(entry&&!gate.reference&&!near),context,
+  collected:a?hasMark(a):false,profile:sync.last?.group||null,version:sync.version}
+ resetSegment()
+ g.notice='';g.until=0
+ if(!quiet){
+  if(!desk.mini){setNav('guide');$('navPanel').scrollTop=0}
+  closePop()
+  if(mobile())panel('fold')
+ }
+ if(!quiet)guidanceTick()
+ if(desk.mini)fitCompactTarget()
+ paint()
+}
+function stopGuide(message=''){
+ guideRun.target=null;resetSegment()
+ guideRun.notice='';guideRun.until=0
+ if(message)guideAlert(message)
+ updateGuideCard(null);paint()
+}
+function legAt(i,quiet=false){
+ const leg=navState.legs[i]
+ if(leg)startGuide(leg.p,leg.a,true,0,null,quiet)
+}
+function routeIndex(){return navState.legs.findIndex(r=>r.a===guideRun.target?.a)}
+function reconcileRoute(){
+ const t=guideRun.target
+ if(!t?.route)return
+ const r=navState.legs[routeIndex()]
+ if(!r){stopGuide('当前目标已移出路线');return}
+ if(r.p!==t.p)startGuide(r.p,r.a,true,0,null,true)
+}
+function nextMissing(dir=1){
+ const legs=navState.legs,i=routeIndex()
+ for(let n=1;n<=legs.length;n++){
+  const j=((i<0?(dir>0?-1:0):i)+n*dir+legs.length)%legs.length
+  if(!hasMark(legs[j].a))return j
+ }
+ return -1
+}
+function stepGuide(dir){
+ const g=guideRun,t=g.target
+ if(t?.context){
+  const list=t.context.rows
+  const i=(t.context.at+dir+list.length)%list.length
+  startWorldGuide(list[i],{...t.context,rows:list,at:i},true)
+ }else if(navState.legs.length){
+  const i=routeIndex(),n=navState.legs.length
+  legAt(i<0?(dir>0?0:n-1):(i+dir+n)%n,true)
+ }else if(g.rows.length){
+  startRadarGuide(dir>0?0:g.rows.length-1,true)
+ }else {guideAlert('请先添加收集路线或选择雷达目标');return}
+ guideAlert('导航至 '+g.target.name,1900);guidanceTick()
+}
+function startWorldGuide(p,context=null,quiet=false){
+ const a=gearAt(p)
+ const exact=a?.points.find(q=>q.l===p.l&&lengthOf(p,q)<.1)
+ startGuide(exact||p,exact?a:null,false,0,context,quiet)
+}
+function startRadarGuide(i,quiet=false){
+ const rows=guideRun.rows.slice(0,100).map(r=>r.p)
+ if(rows[i])startWorldGuide(rows[i],{rows,at:i},quiet)
+}
+function checkCollection(){
+ const t=guideRun.target
+ if(!t?.route||sync.error||sync.selecting)return
+ const collected=hasMark(t.a),profile=sync.last?.group||null
+ const switched=t.profile!==profile||t.version!==sync.version
+ const acquired=!switched&&collected&&!t.collected
+ t.collected=collected;t.profile=profile;t.version=sync.version
+ if(switched)resetSegment()
+ if(!acquired||!guideOptions.auto)return
+ const j=nextMissing()
+ if(j<0){stopGuide('路线完成 · 所有服装均已收集');return}
+ legAt(j,true);guideAlert('已收集 · 下一站 '+guideRun.target.name)
+}
+function checkTravel(p,now){
+ const g=guideRun,t=g.target
+ let q=currentGoal(),r=guideReading(p,q)
+ // Saved positions can be old or stand in for shrine interiors. Never trigger proximity from them.
+ if(!p||p!==motion.point||now-motion.lastAt>2200){
+  if(g.from||g.arrived){resetSegment();paint()}
+  return r
+ }
+ if(t.via&&(r.close||(p.l===t.p.l&&t.entry.l!==t.p.l))){
+  t.via=false;resetSegment();q=t.p;r=guideReading(p,q)
+  guideAlert('已切换至目标 · '+t.name);paint()
+ }
+ if(r.close&&!g.arrived){
+  g.arrived=true;g.off=false;g.since=null;paint()
+  guideAlert((q.rough||r.delta==null?'已到目标附近 · ':'已抵达 · ')+t.name)
+ }else if(!r.close&&(p.l!==q.l||Math.hypot(r.d,r.delta??0)>guideOptions.arrival*1.45)){
+  if(g.arrived){g.arrived=false;paint()}
+ }
+ const limit=guideOptions.deviation
+ if(p.l!==q.l||!g.from||!g.last||g.last.l!==p.l||lengthOf(g.last,p)>120){
+  g.from=p.l===q.l?p:null;g.off=false;g.since=null
+  if(g.from||g.last?.l===q.l)paint()
+ }
+ g.last=p
+ const away=g.from?segmentOffset(g.from,q,p):0
+ if(!limit||away<limit*.72||r.close){if(g.off)paint();g.off=false;g.since=null}
+ else if(away>limit&&!g.off){
+  g.since??=now
+  if(now-g.since>=1600){
+   g.off=true;paint();guideAlert('偏离参考线 '+meters(away)+' · 可从当前位置重算')
+  }
+ }else if(away<=limit)g.since=null
+ return r
+}
+
+function resetRadar(){
+ const g=guideRun
+ g.scanned=0;g.near.clear();g.rows=[];g.tabPage=0;g.alerted=0
+}
+function indexRadar(){
+ const buckets=new Map()
+ for(const [group,[,names]] of Object.entries(radarTypes)){
+  for(const id of names.split(' '))for(const p of kinds[id].rows){
+   const key=[p.l,Math.floor(p.x/500),Math.floor(p.y/500)].join('/')
+   if(!buckets.has(key))buckets.set(key,[])
+   buckets.get(key).push({group,p})
+  }
+ }
+ return buckets
+}
+function radarName(p){
+ return p.armor?displayGear(p.armor).name:p.name
+}
+function scanRadar(p,now){
+ const g=guideRun,opt=guideOptions
+ if(g.scanned&&now-g.scanned<850)return
+ g.scanned=now
+ if(!p||!atlasWorld.loaded||sync.error){
+  g.rows=[];g.near.clear();g.alerted=0;renderRadar();return
+ }
+ g.buckets??=indexRadar()
+ const size=opt.radius,best=new Map(),near=new Set(),old=g.near
+ for(let x=Math.floor((p.x-size-30)/500);x<=Math.floor((p.x+size+30)/500);x++)
+ for(let y=Math.floor((p.y-size-30)/500);y<=Math.floor((p.y+size+30)/500);y++){
+  for(const {group,p:q} of g.buckets.get([p.l,x,y].join('/'))||[]){
+   if(!opt.filters.includes(group)||pointStatus(q)!==false)continue
+   const d=lengthOf(p,q)
+   if(d>size+30)continue
+   const gear=gearAt(q)
+   const key=gear&&!hasMark(gear)&&gear.points.some(o=>o.l===q.l&&lengthOf(o,q)<.1)?gear.id:'r'+q.rule
+   if(d>size){if(old.has(key))near.add(key);continue}
+   near.add(key)
+   if(!best.has(key)||d<best.get(key).d)best.set(key,{p:q,d,key})
+  }
+ }
+ g.near=near;g.rows=[...best.values()].sort((a,b)=>a.d-b.d||a.p.id-b.p.id)
+ if(opt.radar&&!$('modal').open&&motion.point&&now-motion.lastAt<2200&&now>=g.until&&now>=g.alerted){
+  const fresh=g.rows.find(r=>!old.has(r.key)&&r.p!==g.target?.p&&(!g.target?.a||gearAt(r.p)!==g.target.a))
+  if(fresh){
+   guideAlert('附近 · '+radarName(fresh.p)+'　'+meters(fresh.d))
+   g.alerted=now+10000
+  }
+ }
+ renderRadar()
+}
+function radarFilterMarkup(){
+ return Object.entries(radarTypes).map(([k,[name]])=>'<button data-scan="'+k+'" aria-pressed="'+guideOptions.filters.includes(k)+'">'+name+'</button>').join('')
+}
+function renderRadar(){
+ const el=$('radarRows')
+ if(!el)return
+ const g=guideRun,rows=g.rows
+ const info=!guidePlayer()?'连接存档并取得玩家位置后开始扫描':sync.error?'等待存档恢复':!atlasWorld.loaded?'正在载入地图点位':!rows.length?'范围内没有已确认的未完成目标':''
+ $('radarCount').textContent=info?'':(motion.point?'实时':'存档')+' · '+rows.length+' 处'
+ let html=info?'<p class="guideEmpty">'+info+'</p>':''
+ const end=Math.min(rows.length,100)
+ g.tabPage=Math.min(g.tabPage,Math.max(0,Math.ceil(end/6)-1))
+ const first=6*g.tabPage
+ for(let i=first;i<Math.min(first+6,end);i++){
+  const {p,d}=rows[i]
+  html+='<div class="radarRow"><button data-radar="'+p.id+'" title="导航至'+esc(radarName(p))+'">'+worldIcon(p.t)+'<span><b>'+esc(radarName(p))+'</b><small>'+esc(p.t.label)+' · '+guideReading(guidePlayer(),p).height+'</small></span><strong>'+meters(d)+'</strong></button><button data-scout="'+p.id+'" class="ic" title="在地图上查看">'+ico('player')+'</button></div>'
+ }
+ if(end>6)html+='<div class="radarPages"><button class="ic" id="radarPrev" '+(!first?'disabled':'')+'>'+ico('left')+'</button><span>'+(g.tabPage+1)+' / '+Math.ceil(end/6)+(rows.length>end?' · 最近 100 处':'')+'</span><button class="ic" id="radarNext" '+(first+6>=end?'disabled':'')+'>'+ico('right')+'</button></div>'
+ if(el._key!==html&&!el.matches(':active')){el._key=html;el.innerHTML=html}
+}
+function renderGuidancePanel(target){
+ target.innerHTML='<div class="navHeading"><h3>寻宝导航</h3><button id="guidePrefs" class="ic" title="导航设置">'+ico('settings')+'</button><button class="ic" id="navClose" aria-label="收起导航">'+ico('x')+'</button></div>'+
+  '<div id="guideCard"></div><div class="navActions guideTools"><button class="navSecondary" data-strip>'+ico('mini')+'独立悬浮条</button><button class="navSecondary" data-nav="route">'+ico('itinerary')+'路线 · '+navState.legs.length+'</button></div>'+
+  '<div class="spread radarHeader"><h4>'+ico('radar')+'附近未完成</h4><small id="radarCount"></small></div>'+
+  '<div class="spread radarBar"><select id="quickRadius" aria-label="扫描半径">'+[...new Set([100,250,500,1000,guideOptions.radius])].sort((a,b)=>a-b).map(v=>'<option '+(v===guideOptions.radius?'selected':'')+' value="'+v+'">'+meters(v)+'</option>').join('')+'<option value="edit">自定义…</option></select>'+
+  '<button data-tune="radar" aria-pressed="'+guideOptions.radar+'">'+ico('bell')+'靠近提醒</button></div>'+
+  '<div class="scanSet">'+radarFilterMarkup()+'</div><div id="radarRows"></div>'
+ $('quickRadius').onchange=e=>{
+  if(e.target.value==='edit'){e.target.value=guideOptions.radius;showSettings('guidance');$('guide-radius').focus();return}
+  guideOptions.radius=+e.target.value;saveGuide()
+ }
+ $('guidePrefs').onclick=()=>showSettings('guidance')
+ guideRun.scanned=0
+ guidanceTick();renderRadar();syncGuideControls()
+}
+function guideTuning(key,title,tip){
+ return '<button data-tune="'+key+'" aria-pressed="'+guideOptions[key]+'"><span>'+title+'<small>'+tip+'</small></span><i></i></button>'
+}
+function guidanceSettings(el){
+ el.innerHTML='<div class="miniPromo">'+ico('compass')+'<div><strong>独立导航悬浮条</strong><small>隐藏主地图后继续显示。拖动可移动，双击返回地图。</small></div><button class="navPrimary" data-strip>悬浮条</button></div>'+
+ '<h4>导航距离</h4><div class="tuneRows">'+
+ [['arrival','到达提醒',5,100],['deviation','偏离提醒',0,1000],['radius','雷达半径',50,3000]].map(([key,title,min,max])=>'<label>'+title+'<small>'+min+' – '+max+' 米</small><input id="guide-'+key+'" aria-label="'+title+'（米）" type="number" min="'+min+'" max="'+max+'" value="'+guideOptions[key]+'"> 米</label>').join('')+'</div>'+
+ '<p>偏离距离设为 0 可关闭提醒。重算以当前位置为新起点。距离按水平直线计算，到达判断会计入已知高度差。</p>'+
+ '<div class="trackOptions">'+guideTuning('auto','自动切换路线目标','当前服装确认收集后，跳过已收集的站点')+
+ guideTuning('radar','雷达靠近提醒','仅在实时定位时提示新进入范围的目标')+'</div>'+
+ '<h4>扫描类别</h4><div class="scanSet">'+radarFilterMarkup()+'</div>'+
+ '<p>只显示同层、进度明确的未完成目标。同一洞窟或护送任务取最近的点。列表最多展示最近 100 处。</p>'+
+ '<div class="settingsFoot"><button class="link" id="guideKeys">'+ico('keyboard')+'目标切换快捷键</button><button class="link" id="guideDefaults">恢复默认</button></div>'
+ for(const key of ['radius','arrival','deviation']){
+  const el=$('guide-'+key)
+  el.onchange=()=>{
+   if(!el.value||!el.checkValidity()){el.value=guideOptions[key];notify('请输入范围内的整数米数');return}
+   guideOptions[key]=+el.value;saveGuide();syncGuideControls()
+  }
+ }
+ $('guideKeys').onclick=()=>showSettings('keys')
+ $('guideDefaults').onclick=()=>{
+  Object.assign(guideOptions,{arrival:25,deviation:150,radius:500,auto:true,radar:false,filters:Object.keys(radarTypes)})
+  saveGuide();showSettings('guidance')
+  if(navState.tab==='guide')renderNav()
+ }
+ syncGuideControls()
+}
+function syncGuideControls(){
+ for(const b of all('[data-strip]')){
+  flip(b,desk.beacon);b.disabled=!desk.ready
+  b.innerHTML=ico('mini')+(desk.beacon?'关闭悬浮条':'独立悬浮条')
+ }
+ for(const b of all('[data-scan]'))flip(b,guideOptions.filters.includes(b.dataset.scan))
+ for(const b of all('[data-tune]'))flip(b,guideOptions[b.dataset.tune])
+ if($('quickRadius')&&+$('quickRadius').value!==guideOptions.radius&&navState.tab==='guide')renderNav()
+}
+
+function updateGuideCard(r){
+ const g=guideRun,t=g.target,p=guidePlayer()
+ const large=$('guideCard'),compact=$('compassCard'),mini=$('compactCompass')
+ const now=performance.now()
+ compact.hidden=!t||!!navState.tab
+ mini.hidden=!t
+ const msg=now<g.until?g.notice:''
+ const step=t?.route?(routeIndex()+1)+'/'+navState.legs.length:t?.context?(t.context.at+1)+'/'+t.context.rows.length:''
+ const title=t?t.name:'寻宝导航'
+ const phase=t?.via?(t.gate.reference?'参考':'')+t.gate.kind+' · '+title:title
+ const q=currentGoal(),sub=t?.via?t.entry.name:t?.p.rough?'参考区域':q?layers[q.l]:''
+ const d=r?.d==null?'—':meters(r.d),angle=r?.angle??-1
+ const live=!!p&&p===motion.point
+ const state=!t?'':!p?'等待定位':!live?'存档位置':p.l!==q.l?'换层至'+layers[q.l]:g.off?'偏离路线':g.arrived?'目标附近':'实时'
+ const hint=t?[state,r?.heading,r?.height].filter(Boolean).join(' · '):'从地图、图鉴或下方清单选择目标'
+ const dial='<span class="bearing">'+(angle<0?ico('player'):'<svg viewBox="0 0 36 36" style="transform:rotate('+angle+'deg)"><path d="M18 3 29 31 18 25 7 31Z" fill="currentColor"/><path d="M18 4V24L8 29Z" fill="#145449" opacity=".45"/></svg>')+'</span>'
+ const head=dial+'<span class="aimText"><b>'+esc(phase)+'</b><small>'+esc(hint)+'</small></span><strong>'+d+'</strong>'
+ const linked=t?.route||t?.context
+ const item=linked?'<button data-step="-1" title="上一个目标">'+ico('left')+'</button><small>'+step+'</small><button data-step="1" title="下一个目标">'+ico('right')+'</button>':''
+ const gate=t?.gate?'<button id="gateStep">'+(t.via?'跳过入口':'先去'+(t.gate.reference?'参考':'')+t.gate.kind)+'</button>':''
+ const full=t?'<div class="aimActive"><button class="aimHead" data-aim="look" title="在地图上查看目标">'+head+'</button>'+
+  '<div class="aimSub">'+esc(sub)+(t.via?' → '+esc(t.name):'')+'</div>'+
+  '<div class="aimActions">'+item+gate+'<button data-aim="rebase" title="从当前位置重新计算参考线">重算</button><button data-aim="stop">结束</button></div></div>':
+  '<p class="guideEmpty">'+(msg?esc(msg):hint)+'</p>'
+ const replace=(el,key)=>{if(el&&el._key!==key&&!el.matches(':active')){el._key=key;el.innerHTML=key}}
+ if(large)replace(large,full)
+ if(!compact.hidden)replace(compact,'<button class="aimHead" data-nav="guide">'+head+'</button>')
+ if(desk.mini&&t)replace(mini,head)
+ const barHint=msg||[step,hint].filter(Boolean).join(' · ')
+ sendStrip([phase,d,barHint,angle])
+}
+function sendStrip(data){
+ const g=guideRun,now=performance.now()
+ if(!desk.beacon||g.sending)return
+ data=data.map((v,i)=>i===3?v:languageUI.text(v).replace(/[\u0000-\u001f]/g,' ').slice(0,100))
+ const key=JSON.stringify(data)
+ if(key===g.barKey&&now-g.barTime<1200)return
+ g.sending=true;g.barTime=now
+ request('/desktop',{key:'beaconData',value:data}).then(()=>g.barKey=key).catch(()=>g.barKey='').finally(()=>g.sending=false)
+}
+function projectGuidance(){
+ const q=currentGoal(),el=$('guideHalo')
+ el.hidden=!q||q.l!==layer||trail.open
+ if(el.hidden)return
+ const [x,y]=screen(q)
+ el.style.transform='translate('+x+'px,'+y+'px)'
+ el.classList.toggle('atGoal',guideRun.arrived)
+}
+function guidanceTick(){
+ const g=guideRun,now=performance.now()
+ if(!g.target&&navState.tab!=='guide'&&!guideOptions.radar&&!desk.beacon)return
+ const p=guidePlayer(),profile=sync.last?.group
+ if(profile&&profile!==g.player){
+  g.player=profile;resetRadar();resetSegment()
+ }
+ checkCollection()
+ const r=g.target?checkTravel(p,now):null
+ if(navState.tab==='guide'||guideOptions.radar)scanRadar(p,now)
+ updateGuideCard(r)
+}
+function guidanceDesktop(){
+ guideRun.barKey='';syncGuideControls();guidanceTick()
+}
+let pulseRead=0,pulseSave=0
+function backgroundGuide(){
+ if(!document.hidden||!desk.beacon)return
+ const now=performance.now()
+ if(now>=pulseRead){pulseRead=now+(motion.point?95:950);readPlayer(true)}
+ if(now>=pulseSave){pulseSave=now+2000;poll()}
+ guidanceTick()
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ const d=b.dataset,g=guideRun,t=g.target
+ if(d.aim==='gear'&&selected)startGuide(selected,chosen,false,entryIndex)
+ if(d.aim==='world'&&popAnchor)startWorldGuide(popAnchor)
+ if(d.aim==='custom'&&custom)startGuide({...custom})
+ if(d.aim==='route')legAt(Math.max(0,nextMissing()))
+ if(d.aim==='stop')stopGuide('已结束导航')
+ if(d.aim==='rebase'){
+  if(!motion.point||guidePlayer()!==motion.point){notify('实时定位连接后可重算参考线');return}
+  resetSegment();guidanceTick();paint();guideAlert('已从当前位置重算参考线')
+ }
+ if(d.aim==='look'&&t){setNav('');goPoint(currentGoal())}
+ if(d.guidepin!=null)startGuide({...navState.pins[+d.guidepin]})
+ if(d.guideleg!=null)legAt(+d.guideleg)
+ if(d.radar!=null){const i=g.rows.findIndex(r=>r.p.id===+d.radar);if(i>=0)startRadarGuide(i)}
+ if(d.scout!=null){const p=atlasWorld.all[+d.scout];setNav('');goPoint(p)}
+ if(d.step)stepGuide(+d.step)
+ if(b.id==='gateStep'&&t?.entry){
+  t.via=!t.via;resetSegment();guidanceTick();paint()
+ }
+ if(b.id==='radarPrev'||b.id==='radarNext'){g.tabPage+=b.id==='radarPrev'?-1:1;renderRadar()}
+ if(b.id==='compactCompass')desktopChange('mini',false).then(()=>setNav('guide'))
+ if(d.strip!=null)desktopChange('beacon',!desk.beacon)
+ if(d.scan){
+  const filters=new Set(guideOptions.filters)
+  if(filters.has(d.scan))filters.delete(d.scan);else filters.add(d.scan)
+  if(!filters.size){notify('至少保留一种扫描类别');return}
+  guideOptions.filters=[...filters];saveGuide();syncGuideControls()
+ }
+ if(d.tune){
+  guideOptions[d.tune]=!guideOptions[d.tune];saveGuide();syncGuideControls()
+ }
+})
+setInterval(guidanceTick,450)

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title data-version="@@version@@">@@brand@@ @@version@@</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23132929'/%3E%3Cpath d='M16 2L24 24L16 19L8 24Z' fill='%23ffe09b'/%3E%3C/svg%3E">
+<style>@@font@@
+@@css@@
+@@livecss@@
+@@trailcss@@
+@@catalogcss@@
+@@worldcss@@
+@@themescss@@
+@@settingscss@@
+@@wardrobecss@@
+@@navcss@@
+@@desktopcss@@
+@@guidancecss@@
+@@forgecss@@
+@@updatecss@@
+@font-face{font-family:"Hyrule Heading";src:url(data:font/woff;base64,@@titlefont@@) format("woff");font-display:swap}
+@@localecss@@</style>
+<!-- Figtree · @@license@@ -->
+</head>
+<body>
+<main class="ts-directory">
+<aside aria-label="服装图鉴" id="side">
+<button id="grip" aria-label="收起或展开服装图鉴"><i></i></button>
+<header>
+<div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+<g stroke="currentColor"><path d="M20 1v5M20 34v5M1 20h5m28 0h5M8 8l3 3m18 18 3 3M8 32l3-3m18-18 3-3"/><circle cx="20" cy="20" r="15.7"/><path d="M20 7l3.7 10.2L34 20l-10.3 3L20 33l-3.5-10L6 20l10.5-2.8Z"/></g><path fill="currentColor" d="m20 7 3.7 10.2L34 20H20v13l-3.5-10L6 20h14Z"/></svg>
+<h1 class="ts-title" data-app-name translate="no">@@brand@@</h1><button id="release" aria-haspopup="dialog" title="查看历次更新">@@version@@<span>更新日志</span></button></div>
+<button id="help" class="ic" data-icon="help" aria-label="使用说明" title="使用说明"></button>
+</header>
+<button id="syncBar" type="button" title="存档联动设置" aria-haspopup="dialog"><i></i><strong id="syncTitle">读取存档</strong><span id="syncInfo">手动模式</span><span data-icon="right"></span></button>
+<nav id="views" aria-label="地图模式">
+ <button id="wardrobeView" aria-pressed="true" data-icon="book">服装图鉴</button>
+ <button id="worldView" aria-pressed="false" data-icon="stack">地图分类</button>
+ <button id="forgeView" aria-pressed="false" data-icon="enhance">强化助手</button>
+</nav>
+<section id="worldPanel" aria-label="地图分类" hidden>
+ <div class="search"><span data-icon="search"></span><input type="search" id="worldSearch" aria-label="搜索全部分类" placeholder="搜索地点、材料、宝箱内容或装置" autocomplete="off"><button id="worldErase" data-icon="x" aria-label="清除搜索" hidden></button></div>
+ <div id="worldHead" class="spread"></div>
+ <div id="worldList" tabindex="-1"></div>
+ <div id="worldBar"><button id="hideDone" aria-pressed="false"><i></i>隐藏已完成</button><button id="worldHere" aria-pressed="false"><i></i>仅本层</button></div>
+</section>
+<section id="forgePanel" hidden aria-label="强化助手">
+ <div class="tabs" id="forgeTabs"><button data-work="plan">强化清单</button><button data-work="bag">材料背包</button><button data-work="sites">采集地图</button></div>
+ <div id="forgeState"></div><div id="forgeBody"></div>
+</section>
+<section id="browser">
+<div class="filters">
+<div class="search"><span data-icon="search"></span><input spellcheck="false" type="search" id="search" autocomplete="off" placeholder="搜索服装、套装、材料、地点或 ID" aria-label="搜索服装、套装、强化材料、地点或物品 ID"><kbd id="slash">/</kbd><button id="erase" hidden data-icon="x" aria-label="清空搜索"></button></div>
+<div class="tabs" id="shelf" role="group" aria-label="服装版本">
+<button data-lib="all">全部 <small>312</small></button><button data-lib="base">原版 <small>135</small></button><button data-lib="zgw">ZGW <small>177</small></button>
+</div>
+<div id="zgwFilters" hidden role="group" aria-label="ZGW 专属分类">
+ <button data-special="modbox">特制宝箱</button><button data-special="draw">抽卡专属</button>
+ <button data-special="swap">原版替换</button><button data-special="addon">额外服装</button>
+</div>
+<div id="routes" role="group" aria-label="首次获取方式">
+<button data-route="all">不限</button>
+<button data-route="box"><span data-icon="chest"></span>宝箱 <b id="boxCount"></b></button>
+<button data-route="other"><span data-icon="quest"></span>非宝箱 <b id="otherCount"></b></button>
+</div>
+<div class="filterbar">
+<label class="select"><select aria-label="服装部位" id="slots"></select><span data-icon="down"></span></label>
+<label class="select"><select aria-label="获取方式细分" id="source"></select><span data-icon="down"></span></label>
+<label class="select"><select id="state" aria-label="收集状态"><option value="all">全部状态</option><option value="missing">未收集</option><option value="done">已收集</option></select><span data-icon="down"></span></label>
+<button class="ic" data-icon="star" id="stars" aria-pressed="false" aria-label="只看收藏" title="只看收藏"></button>
+</div>
+</div>
+<div class="tally"><span id="summary" aria-live="polite"></span>
+ <button id="stopPicking" class="link">结束多选</button>
+ <div id="catalogModes" role="group" aria-label="图鉴视图">
+  <button data-mode="list" data-icon="list" aria-label="列表" title="列表"></button>
+  <button data-mode="grid" data-icon="grid" aria-label="大图网格" title="大图网格"></button>
+  <button data-mode="sets" data-icon="outfit" aria-label="套装" title="套装与缺件">套装</button>
+ </div>
+ <button id="here" aria-pressed="false" title="只显示当前图层可定位的服装">仅本层</button><button id="reset" title="重置筛选" aria-label="重置筛选" data-icon="reset"></button></div>
+<div id="list" tabindex="-1"></div>
+</section>
+<section id="record" hidden></section>
+<footer><button id="backup" title="查看收集记录与备份"><span data-icon="collect"></span><span id="scopeLabel">收集进度</span><b id="total"></b><span data-icon="right"></span></button><div id="progress"><i></i></div></footer>
+</aside>
+<section id="map" aria-label="海拉鲁地图">
+<canvas tabindex="0" id="terrain" aria-label="海拉鲁可拖动地图，方向键移动，加减键缩放，也可从服装图鉴定位"></canvas>
+<div id="shade"></div>
+<div id="markers"></div>
+<div id="navMarks"></div>
+<div id="guideHalo" hidden></div>
+<button id="compactCompass" hidden></button>
+<div id="guidePins" hidden><button id="entrancePin" data-icon="cave" data-guide="entry"></button><button id="projectionPin" data-icon="chest" data-guide="target"></button></div>
+<div id="playerDot" hidden aria-hidden="true"><i></i><svg viewBox="0 0 36 36"><path d="M18 2L31 31 18 25 5 31Z" fill="#2499ff" stroke="#f6fdff" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 6V23L8 28Z" fill="#81ddff"/></svg></div>
+<div id="playerDock" hidden role="group" aria-label="存档位置与跟随">
+<button id="playerLocate" data-icon="player" title="定位到玩家位置"><span>玩家位置</span><small id="playerPlane"></small></button>
+<button id="followPlayer" aria-pressed="false" title="保存后自动跟随玩家"><i></i>跟随</button>
+</div>
+<button id="locationStrip" hidden aria-label="查看定位来源和坐标" aria-haspopup="dialog"></button>
+<div id="layers" role="group" aria-label="地图图层">
+<button data-layer="sky"><span data-icon="sky"></span>天空</button>
+<button data-layer="ground"><span data-icon="ground"></span>地表</button>
+<button data-layer="depths"><span data-icon="depths"></span>地底</button>
+</div>
+<div id="mapActions">
+<button id="settingsButton" data-icon="settings" aria-label="设置中心" aria-keyshortcuts="Control+," aria-haspopup="dialog" aria-controls="modal" title="设置中心 (Ctrl+,)"><span>设置</span></button>
+<button id="trailToggle" aria-pressed="false" aria-controls="trailPanel" title="探索足迹与路线回放" data-icon="route"><span>足迹</span></button>
+</div>
+<div id="north" aria-hidden="true">
+<svg width="64" height="76" viewBox="0 0 64 76"><text x="32" y="12" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">N</text>
+<g transform="translate(32 45)" fill="none" stroke="currentColor"><circle r="21" stroke-width=".8"/><circle r="24" stroke-dasharray="1 3.19" opacity=".8"/>
+<path d="M-29 0H29M0-27V27M-17-17L17 17M-17 17L17-17" opacity=".6"/><path d="M0-26L8 13L0 8L-8 13Z" fill="#193333"/><path d="M0-26L0 8L-8 13Z" fill="currentColor"/></g></svg>
+</div>
+<div id="tools">
+<div class="block" id="overlayTools">
+ <button id="pinWindow" data-icon="topmost" aria-label="窗口置顶" title="窗口置顶" aria-pressed="false"></button>
+ <button id="enterMini" data-icon="mini" aria-label="迷你地图模式" title="迷你地图模式"></button>
+</div>
+<div class="block" id="activityTool" hidden><button id="activity" data-icon="bell" title="收集动态" aria-label="收集动态" aria-haspopup="dialog"><i hidden></i></button></div>
+<div class="block"><button id="locate" data-icon="pin" aria-label="输入游戏坐标" title="输入游戏坐标"></button><button id="names" data-icon="labels" aria-pressed="true" aria-label="显示地名" title="显示或隐藏地名"></button></div>
+<div class="block"><button id="fit" data-icon="fit" aria-label="查看全图" title="查看全图 (0)"></button><button id="plus" data-icon="plus" title="放大 (+)" aria-label="放大"></button><button id="minus" data-icon="minus" title="缩小 (-)" aria-label="缩小"></button></div>
+</div>
+<div id="legend"></div>
+<div id="warpInfo" hidden><span id="warpLabel"></span><button id="dismissWarp" aria-label="关闭传送点对照" data-icon="x"></button></div>
+<div id="miniWrap" hidden>
+ <canvas id="overviewMap" width="336" height="280" tabindex="0" role="button" aria-label="全局小地图，点击或拖动移动视野，按方向键平移"></canvas>
+ <button id="miniFold" title="收起小地图" aria-label="收起小地图" data-icon="minus"></button>
+</div>
+<section id="navStack" aria-label="地图导航">
+ <div id="navBar">
+  <div class="navCluster">
+   <button id="navPrev" data-icon="left" title="后退 (Alt+←)" aria-label="后退" disabled></button>
+   <button id="navNext" data-icon="right" title="前进 (Alt+→)" aria-label="前进" disabled></button>
+  </div>
+  <div class="navCluster">
+   <button data-nav="pins" data-icon="pin" title="我的图钉，右键地图可直接添加">图钉</button>
+   <button data-nav="measure" data-icon="ruler" title="测量两点或多段距离">测距</button>
+   <button data-nav="route" data-icon="itinerary" title="规划多目标收集路线">路线<small id="planCount"></small></button>
+   <button data-nav="guide" data-icon="compass" title="目标导航和寻宝雷达">导航</button>
+  </div>
+ </div>
+ <div id="navPanel" hidden></div>
+ <div id="compassCard" hidden></div>
+</section>
+<section hidden id="trailPanel" aria-label="探索足迹">
+ <div class="trailRow">
+  <div class="trailTabs" role="group" aria-label="轨迹来源">
+   <button id="gameTrail" aria-pressed="true">存档足迹</button>
+   <button id="liveTrail" aria-pressed="false">实时轨迹</button>
+  </div>
+  <button id="trailPins" class="ic" data-icon="chest" aria-pressed="false" aria-label="显示服装标记" title="显示服装标记"></button>
+  <button id="trailFit" class="ic" data-icon="fit" aria-label="查看本层路线全貌" title="查看本层路线全貌"></button>
+  <button id="trailClose" class="ic" data-icon="x" aria-label="退出足迹" title="退出足迹 (Esc)"></button>
+ </div>
+ <div class="trailRow trailFacts"><span id="trailStats"></span><span id="trailStep"></span></div>
+ <div class="trailRow">
+  <button id="trailPlay" aria-label="播放足迹" title="播放足迹"></button>
+  <input id="trailSeek" type="range" min="0" max="0" value="0" aria-label="回放进度" />
+  <button id="trailSpeed" title="调整回放速度，按采样点顺序播放">1×</button>
+  <button id="trailEnd" data-icon="end" class="ic" aria-label="回到最新点" title="回到最新点"></button>
+ </div>
+ <div class="trailRow trailInfo"><span id="trailMessage"></span>
+  <button id="trailRecord" hidden aria-pressed="true">暂停记录</button>
+  <button id="trailClear" hidden>清空</button>
+ </div>
+ <div hidden id="trailConfirm" class="trailRow"><span>清空当前玩家的本地轨迹？存档不受影响。</span><button id="trailCancel">取消</button><button id="trailDelete">确认清空</button></div>
+</section>
+<div id="readout"><span id="hdBadge" hidden title="地图中心已加载高清底图">HD</span><button id="coords" title="输入游戏坐标" aria-label="坐标定位"></button><div id="scale"></div></div>
+<div id="tooltip" hidden></div>
+<div id="pop" hidden></div>
+<button id="showList"><span data-icon="list"></span> 服装图鉴</button>
+<div id="miniBar">
+ <span id="miniHandle" data-icon="move" title="按住拖动迷你窗口"></span>
+ <button id="miniPlayer" data-icon="player" title="定位到玩家" aria-label="定位到玩家"></button>
+ <button id="miniSettings" data-icon="settings" title="窗口与悬浮" aria-label="窗口与悬浮"></button>
+ <button id="exitMini" data-icon="expand" title="返回完整地图" aria-label="返回完整地图">完整地图</button>
+</div>
+<div id="miniGrip" title="拖动调整大小" data-icon="grip"></div>
+<div id="throughHint" hidden></div>
+</section>
+</main>
+<div id="toast" role="status" hidden></div>
+<div id="gainCard" hidden role="status" aria-live="polite"><button id="gainOpen"></button><button id="dismissGain" class="ic" data-icon="x" title="关闭提醒" aria-label="关闭提醒"></button></div>
+<dialog id="modal" aria-labelledby="dialogTitle"><div id="dialogHead"><h2 id="dialogTitle"></h2><button id="cancel" class="ic" data-icon="x" aria-label="关闭" title="关闭 (Esc)"></button></div><div id="dialogBody"></div>
+<input id="loadFile" type="file" accept=".json,application/json" hidden>
+</dialog>
+<section id="themePanel" hidden aria-label="配色主题">
+ <div class="spread"><h4>配色主题</h4><button class="link" id="themeReset" data-icon="reset">恢复默认</button></div>
+ <div id="themeOptions" role="group" aria-label="选择配色主题"></div>
+ <span id="themeHint" role="status">选择后自动保存</span>
+</section>
+<script type="application/json" id="forgeData">@@forge@@</script>
+<script type="application/json" id="themeData">@@themes@@</script>
+<script type="application/json" id="wardrobeData">@@wardrobe@@</script>
+<script type="application/json" id="lookup">@@lookup@@</script>
+<script type="application/json" id="changelog">@@changes@@</script>
+<script type="application/json" id="dataset">@@items@@</script>
+<script type="application/json" id="land">@@land@@</script>
+<script type="application/json" id="sharedInfo">@@shared@@</script>
+<script type="application/json" id="tiles">@@tiles@@</script>
+<template id="englishHelp">@@helpenglish@@</template>
+@@languages@@
+<script>@@code@@
+@@wardrobejs@@
+@@themesjs@@
+@@movement@@
+@@trailjs@@
+@@worldjs@@
+@@settingsjs@@
+@@live@@
+@@camerajs@@
+@@desktopjs@@
+@@navjs@@
+@@guidancejs@@
+@@forgejs@@
+@@updatejs@@
+startNavigation()</script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+"""Read-only TotK Recomp player telemetry for the local map.
+
+Player actor layout and game version guard adapted from Purah Pad for TotK
+Recomp (MIT, see LICENSE_PURAH_PAD.txt). No target writes or process control.
+"""
+import ctypes as ct
+from ctypes import wintypes as wt
+import hashlib
+import math
+import os
+from pathlib import Path
+import re
+import struct
+import threading
+import time
+
+MAIN=0x7000000000
+SCENE_SLOT=0x3ADD238
+GDM_SLOT=0x3AD66B0
+GUARD=(0x787554,0x7875A4,0x61FDE4,0x61FE90,0x282964,0x282970,0x2097688,0x209768C)
+V143='0a2d05de9f11934c5e775c1d61b344fe609fdb9336a8e64ebd38fd706ec6b8cb'
+
+class Unavailable(Exception):
+    pass
+
+class ProcessEntry(ct.Structure):
+    _fields_=[('size',wt.DWORD),('use',wt.DWORD),('pid',wt.DWORD),
+              ('heap',ct.c_size_t),('module',wt.DWORD),('threads',wt.DWORD),
+              ('parent',wt.DWORD),('priority',wt.LONG),('flags',wt.DWORD),
+              ('name',wt.WCHAR*260)]
+
+if os.name=='nt':
+    win=ct.WinDLL('kernel32',use_last_error=True)
+    def bind(name,result,*args):
+        fn=getattr(win,name)
+        fn.argtypes=args
+        fn.restype=result
+        return fn
+    handle=wt.HANDLE
+    snap=bind('CreateToolhelp32Snapshot',handle,wt.DWORD,wt.DWORD)
+    first=bind('Process32FirstW',wt.BOOL,handle,ct.POINTER(ProcessEntry))
+    next_proc=bind('Process32NextW',wt.BOOL,handle,ct.POINTER(ProcessEntry))
+    close_handle=bind('CloseHandle',wt.BOOL,handle)
+    open_proc=bind('OpenProcess',handle,wt.DWORD,wt.BOOL,wt.DWORD)
+    image_path=bind('QueryFullProcessImageNameW',wt.BOOL,handle,wt.DWORD,wt.LPWSTR,ct.POINTER(wt.DWORD))
+    exit_code=bind('GetExitCodeProcess',wt.BOOL,handle,ct.POINTER(wt.DWORD))
+    read_memory=bind('ReadProcessMemory',wt.BOOL,handle,ct.c_void_p,ct.c_void_p,ct.c_size_t,ct.POINTER(ct.c_size_t))
+
+def game_processes():
+    if os.name!='nt' or ct.sizeof(ct.c_void_p)!=8:
+        return []
+    snapshot=snap(2,0)
+    if not snapshot or snapshot==ct.c_void_p(-1).value:
+        raise Unavailable('offline')
+    result=[]
+    try:
+        pe=ProcessEntry()
+        pe.size=ct.sizeof(pe)
+        ok=first(snapshot,ct.byref(pe))
+        while ok:
+            if pe.name.casefold()=='totk.exe':
+                result.append(pe.pid)
+            ok=next_proc(snapshot,ct.byref(pe))
+    finally:
+        close_handle(snapshot)
+    return result
+
+class Game:
+    """One named game process. Handles never request write, operation or debug rights."""
+    def __init__(self,pid):
+        self.h=open_proc(0x1000|0x0010,False,pid)
+        if not self.h:
+            raise Unavailable('denied' if ct.get_last_error()==5 else 'offline')
+        try:
+            path=ct.create_unicode_buffer(32768)
+            n=wt.DWORD(len(path))
+            if not image_path(self.h,0,path,ct.byref(n)) or Path(path.value).name.casefold()!='totk.exe':
+                raise Unavailable('offline')
+            self.folder=Path(path.value).parent
+            self.base=MAIN
+        except Exception:
+            self.close()
+            raise
+
+    def close(self):
+        if self.h:
+            close_handle(self.h)
+            self.h=None
+
+    def alive(self):
+        code=wt.DWORD()
+        return self.h and exit_code(self.h,ct.byref(code)) and code.value==259
+
+    def read(self,addr,n):
+        if not (0x10000<=addr<2**47-n and 0<n<=1024):
+            raise Unavailable('loading')
+        data=ct.create_string_buffer(n)
+        got=ct.c_size_t()
+        if not read_memory(self.h,addr,data,n,ct.byref(got)) or got.value!=n:
+            raise Unavailable('loading')
+        return data.raw
+
+    def ptr(self,addr):
+        return struct.unpack('<Q',self.read(addr,8))[0]
+
+    def guard(self):
+        code=b''.join(self.read(self.base+off,4) for off in GUARD)
+        return hashlib.sha256(code).hexdigest()==V143
+
+    def scene(self):
+        return self.ptr(self.ptr(self.base+SCENE_SLOT)+0x1E8)
+
+    def actor(self,scene):
+        size,components=struct.unpack('<i4xQ',self.read(scene+0x50,16))
+        if not 14<=size<=256:
+            raise Unavailable('loading')
+        resident=self.ptr(components+13*8)
+        count,links=struct.unpack('<i4xQ',self.read(resident+0x20,16))
+        if not 1<=count<=64:
+            raise Unavailable('loading')
+        for i in range(count):
+            try:
+                desc=self.ptr(links+i*0x70+8)
+                actor=self.ptr(desc+0x40)
+                if self.read(self.ptr(actor+0x218),7)==b'Player\0':
+                    return actor
+            except Unavailable:
+                continue
+        raise Unavailable('loading')
+
+    def transform(self):
+        scene=self.scene()
+        actor=self.actor(scene)
+        data=self.read(actor+0x2B4,48)
+        if self.scene()!=scene:
+            raise Unavailable('loading')
+        return struct.unpack('<12f',data)
+
+    def identify(self,player,account):
+        # Recomp logs the actual mount and layout on startup. Do not infer the profile from file dates.
+        with (self.folder/'logs/totk.log').open('rb') as stream:
+            log=stream.read(512*1024).decode('utf8','replace')
+        ver=re.search(r'version: TotK Recomp ([^,]+), game ([\d.]+)',log)
+        base=re.search(r'loaded main\s+at (0x[0-9a-fA-F]+) size',log)
+        mount=re.search(r'host save storage:\s*([^\r\n]+)',log)
+        if not (ver and base and mount):
+            raise Unavailable('loading')
+        if ver[1].split('+')[0]!='0.5.4' or ver[2]!='1.4.3':
+            raise Unavailable('version')
+        folder=Path(mount[1].strip())
+        if folder.parent!=player/'save' or (account and folder!=account):
+            raise Unavailable('profile')
+        self.base=int(base[1],16)
+        if self.base!=MAIN or not self.guard():
+            raise Unavailable('version')
+
+    def field(self):
+        # Typed GameData String64 table, same scene key as progress.sav. The game keeps
+        # both active and committed copies. An unresolved transition must never show room coordinates.
+        gdm=self.ptr(self.base+GDM_SLOT)
+        header=self.read(gdm+0x610,32)
+        count,entries,index,_,capacity=struct.unpack('<i4xQQII',header)
+        if not (0<count<=4096 and 0<capacity<=16384):
+            raise Unavailable('loading')
+        key=0x1D6189DA
+        for i in range(min(capacity,64)):
+            h,n=struct.unpack('<II',self.read(index+8*((key+i)%capacity),8))
+            if not h:break
+            if h==key and n<count:
+                data=self.read(entries+n*0x108+0x74,0x50+64)
+                names=[data[p:p+64].split(b'\0',1)[0] for p in (0,0x50)]
+                if names[0]!=names[1]:
+                    raise Unavailable('loading')
+                if names[0]==b'MainField':
+                    return
+                if re.fullmatch(rb'Dungeon\d{3}',names[0]):
+                    raise Unavailable('shrine')
+                raise Unavailable('interior' if names[0] else 'loading')
+        raise Unavailable('loading')
+
+def project(values,saved=None,previous=None):
+    """Convert the actor's local +Z facing into degrees clockwise from map north."""
+    x,alt,z,*rotation=values
+    if (not all(map(math.isfinite,values)) or abs(x)>6000 or abs(z)>5000 or
+            not -4000<alt<8000 or (x==0 and alt==0 and z==0)):
+        raise Unavailable('loading')
+    for i in (0,3,6):
+        if abs(sum(v*v for v in rotation[i:i+3])-1)>.08:
+            raise Unavailable('loading')
+    dx,dz=rotation[2],rotation[8]
+    yaw=round(math.degrees(math.atan2(dx,-dz))%360,1)%360 if math.hypot(dx,dz)>.05 else None
+    # The preview disambiguates high mountains and low sky islands near the last save.
+    # Otherwise use world height with a dead band at both boundaries.
+    layer='depths' if alt<-100 else 'sky' if alt>=950 else 'ground'
+    if previous=='depths' and alt<-70:
+        layer='depths'
+    elif previous=='sky' and alt>915:
+        layer='sky'
+    elif previous=='ground' and -130<=alt<=985:
+        layer='ground'
+    anchor=(saved and not saved.get('estimated') and
+            abs(saved['h']+106-alt)<90 and math.hypot(saved['x']-x,saved['y']+z)<200)
+    if anchor:
+        layer=saved['l']
+    return dict(x=round(x,2),y=round(-z,2),h=round(alt-106),yaw=yaw,l=layer,estimated=not bool(anchor))
+
+def player_scope(last,origin):
+    if not last:
+        raise Unavailable('waiting')
+    choice,path,meta=last
+    folder=path.parent.parent
+    if 's' in choice or origin=='手动文件' or meta['source']=='文件':
+        raise Unavailable('pinned')
+    if folder.parent.name=='save':
+        return folder.parent.parent,folder
+    if folder.parent.name=='save-tx' and not meta['group'].endswith('u0'):
+        return folder.parent.parent,None
+    raise Unavailable('profile')
+
+class LiveTracker:
+    """Read one bounded snapshot for the map. Trails handles local recording separately."""
+    def __init__(self):
+        self.lock=threading.RLock()
+        self.game=None
+        self.scope=None
+        self.retry=0
+        self.reason='offline'
+        self.previous=None
+        self.since=None
+
+    def close(self):
+        with self.lock:
+            if self.game:
+                self.game.close()
+            self.game=None
+            self.previous=None
+            self.since=None
+            self.retry=0
+            self.scope=None
+
+    def connect(self,scope,now):
+        if self.scope!=scope:
+            self.close()
+            self.scope=scope
+        if self.game:
+            if self.game.alive():
+                return
+            self.close()
+            self.scope=scope
+        if now<self.retry:
+            raise Unavailable(self.reason)
+        self.retry=now+2
+        self.reason='offline'
+        for pid in game_processes():
+            candidate=None
+            try:
+                candidate=Game(pid)
+                candidate.identify(*scope)
+                self.game=candidate
+                return
+            except (OSError,Unavailable) as exc:
+                if candidate:
+                    candidate.close()
+                self.reason=str(exc) if isinstance(exc,Unavailable) else 'loading'
+        raise Unavailable(self.reason)
+
+    def sample(self,last,origin,saved):
+        with self.lock:
+            now=time.monotonic()
+            try:
+                scope=player_scope(last,origin)
+                self.connect(scope,now)
+                self.game.field()
+                point=project(self.game.transform(),saved,self.previous)
+                self.previous=point['l']
+                self.since=None
+                return dict(status='live',point=point,group=last[2]['group'])
+            except Unavailable as exc:
+                reason=str(exc)
+                self.previous=None
+                if reason in ('pinned','waiting','profile') and self.game:
+                    self.close()
+                if self.game and reason=='loading':
+                    if self.since is None:self.since=now
+                    if now-self.since>4:self.close()
+                return dict(status=reason)
+            except (OSError,struct.error,ValueError,OverflowError):
+                self.close()
+                return dict(status='loading')

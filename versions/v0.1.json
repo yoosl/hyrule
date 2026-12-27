@@ -1,0 +1,9 @@
+{
+  "version": "v0.1",
+  "platform": "Windows x64",
+  "entry": "王国之泪实时地图-v0.1.exe",
+  "sha256": "b8cac2cf4c41fa3d5b34855b5066744a038d3ff5dfbebb7661ad020c61c65342",
+  "archive": "发行包/王国之泪实时地图-v0.1.zip",
+  "archive_sha256": "8566e75ba68291d3ffed8cbf27654197b4bb37eff31403924bb2ba7d59284d1a",
+  "assets_sha256": "8d5d34f89da20f320ed441a9e97b0629de4595e29a6495fd31e8c168fc83db5a"
+}

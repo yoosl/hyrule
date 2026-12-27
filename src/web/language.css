@@ -1,0 +1,58 @@
+#languageChoice{margin-left:auto;display:flex;align-items:center;gap:9px;color:var(--mut);font-size:12px}
+#languageChoice select{margin:0;width:auto;min-width:105px;padding:4px 9px;height:32px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--bg2);font:inherit;font-size:13px}
+#languageChoice select:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+#languageChoice+#cancel{margin-left:12px}
+h1.ts-title{font:700 28px/1.15 Figtree,var(--font);letter-spacing:-.025em}
+.brand h1.ts-title:lang(zh-CN){
+ font:400 clamp(24px,1.82vw,28px)/1.2 "Hyrule Heading","Microsoft YaHei UI",sans-serif;
+ font-synthesis:none;letter-spacing:.045em;white-space:nowrap;
+ color:var(--primary,#fbf8e9);text-shadow:0 1px 3px color-mix(in srgb,var(--jade) 20%,transparent)
+}
+@media(min-width:781px) and (max-width:1400px){:lang(zh-CN) #release{padding-inline:4px}}
+@media(max-width:1120px){.brand h1.ts-title:lang(zh-CN){font-size:23px}}
+@media(max-width:390px){.brand h1.ts-title:lang(zh-CN){font-size:21px}}
+:lang(en) #settingsNav button[data-settings]{font-size:13px;gap:7px;padding:0 9px;white-space:normal;text-align:left}
+:lang(en) #settingsNav button svg{flex:none}
+:lang(en) #settingsFields button{line-height:1.25}
+:lang(en) #settingsFields .slotActions{flex-wrap:wrap}
+:lang(en) #settingsFields .maintainActions,:lang(en) #settingsFields .deskActions{flex-wrap:wrap}
+:lang(en) #maintain .border{font-size:12px;padding:0 8px}
+:lang(en) #settingsFields .trackOptions span{min-width:0}
+:lang(en) #settingsFields .trackOptions i{flex:none}
+:lang(en) #settingsFields .settingsFoot{flex-wrap:wrap}
+:lang(en) #settingsPage h4{line-height:1.35}
+:lang(en) #layers button{padding-inline:13px}
+:lang(en) .tally{gap:8px;font-size:12px}
+:lang(en) .tabs button,:lang(en) #routes button,:lang(en) #views button{font-size:13px;gap:4px}
+:lang(en) #zgwFilters button{font-size:11px;white-space:normal;line-height:1.1}
+:lang(en) .rowTitle em{font-size:11px;padding:1px 4px}
+:lang(en) .ctrls{flex-wrap:wrap}
+:lang(en) #navBar button{font-size:12px;padding-inline:7px;gap:4px}
+:lang(en) #worldBar button{font-size:12px}
+:lang(en) #playerDock button,:lang(en) #mapActions button{font-size:13px}
+:lang(en) #trailPanel .trailRow{font-size:12px}
+@media(max-width:1120px){
+ :lang(en) #layers button{padding-inline:9px}
+ :lang(en) #views button{font-size:12px}
+ :lang(en) #navBar button{padding-inline:5px}
+}
+@media(max-width:760px){#languageChoice span{display:none}}
+@media(max-width:640px){:lang(en) #settingsNav button[data-settings]{font-size:11px;justify-content:center;padding:0 3px}}
+
+@container (max-width:970px){
+ :lang(en) #playerLocate span{display:none}
+ :lang(en) #mapActions button{padding-inline:8px}
+}
+@container (max-width:850px){
+ :lang(en) #mapActions button span{display:none}
+ :lang(en) #layers button{padding-inline:8px;font-size:13px}
+}
+@container (max-width:715px){
+ :lang(en) #playerLocate small{display:none}
+ :lang(en) #followPlayer{font-size:12px}
+ :lang(en) #layers button{padding-inline:7px;gap:4px}
+}
+@container (max-width:540px){
+ :lang(en) #navBar button[data-nav] svg{display:none}
+ :lang(en) #navBar button[data-nav]{padding-inline:5px}
+}

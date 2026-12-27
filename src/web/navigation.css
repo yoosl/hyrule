@@ -1,0 +1,124 @@
+/* Navigation sits below the player dock, leaving the main layer switch clear. */
+#navStack{--navtop:78px;position:absolute;left:22px;top:var(--navtop);display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-height:calc(100% - var(--navtop) - 78px);pointer-events:none;z-index:4}
+#locationStrip:not([hidden])~#navStack{--navtop:110px}
+#navBar,.navCluster,.navActions,.navHeading,.planOptions,.pinChoices,.pinLocation,.pinFormActions,.planControl,#warpInfo{display:flex;align-items:center;gap:7px}
+#navBar,#navPanel{pointer-events:auto}
+#navBar{flex:none}
+.navCluster,#navPanel,#miniWrap,#warpInfo{background:var(--panel);border:1px solid var(--border,#57757294);border-radius:11px;box-shadow:0 3px 15px #081e2340}
+.navCluster{padding:3px;gap:1px}
+.navCluster button{gap:5px;height:32px;padding:0 9px;font-size:13px;font-weight:550;border-radius:7px;white-space:nowrap}
+.navCluster:first-child button{padding:0;width:30px}
+.navCluster .ico,.navActions .ico,.planControl .ico{width:16px;height:16px}
+.navCluster [data-nav] .ico,#planCount{color:var(--jade)}
+.navCluster button:hover:not(:disabled),.navEntry button:hover,.navSecondary:hover{background:var(--hover,#223d39)}
+.navCluster .active{color:var(--accentText,#a3f1d5);background:var(--selected,#2b5249)}
+#planCount:empty{display:none}
+#navPanel{display:flex;flex-direction:column;gap:10px;width:min(316px,100cqw - 90px);padding:12px 14px 14px;min-height:0;overflow:auto;font-size:13px}
+.navHeading{font-variant-numeric:tabular-nums}
+.navHeading h3{font-size:16px}
+.navHeading b{color:var(--gold);font-size:15px}
+.navHeading .ic{margin-left:auto;height:24px;width:24px}
+.navHint{font-size:12px;color:var(--mut);line-height:1.65}
+.navHint .navActions{margin:10px 0}
+.navHint>small{font-size:12px}
+.navActions{font-size:13px;flex:none}
+.navActions button,.planControl button,.pinFormActions button{height:34px;flex:auto;gap:4px;white-space:nowrap;border-radius:8px;padding:0 8px}
+.navSecondary,.planControl button,.pinFormActions button{background:var(--bg2);border:1px solid var(--line);color:var(--text)}
+button.navPrimary,.pinFormActions .navPrimary{color:var(--accentInk,#12352c);background:var(--jade);font-weight:650}
+button.navPrimary:hover:not(:disabled){color:var(--accentInk,#12352c);filter:brightness(1.08)}
+.planOptions{justify-content:space-between}
+.planOptions button{gap:4px;color:var(--mut)}
+.planOptions [aria-pressed=true],.planControl [aria-pressed=true],.navEntry .editPin,.travelCard>.ico:first-child,.gearPeek .mint{color:var(--jade)}
+.planOptions .ico{width:15px;height:15px}
+.legStats{font-variant-numeric:tabular-nums;margin-top:10px;color:var(--text)}
+.legStats b{color:var(--gold);font-size:16px}
+#navList{overflow:auto;overscroll-behavior:contain;max-height:330px;min-height:62px;margin:0 -5px}
+.navEntry{border-top:1px solid var(--line);display:flex;align-items:center;gap:4px}
+.navEntry>button:first-child{flex:1;min-width:0;text-align:left;padding:9px 4px;justify-content:flex-start;border-radius:6px}
+.navEntry .ic,.navEntry .editPin{width:34px;height:34px;flex:none}
+.navEntry i,.pinDot,.measureNode,.travelStart,.planNumber{display:flex;align-items:center;justify-content:center;width:23px;height:23px;flex:none;border-radius:50%;background:var(--gold);color:var(--accentInk,#142d29);font:700 12px var(--font)}
+.navEntry i.pinDot{background:var(--pin);color:#172727;width:28px;height:28px}
+.navEntry .ico{width:16px;height:16px}
+.navEntry span{min-width:0;flex:1;overflow-wrap:anywhere}
+.navEntry b,.navEntry small,.navEntry em{display:block;line-height:1.5}
+.navEntry small,.navEntry em{font-size:12px;color:var(--mut);font-style:normal;font-variant-numeric:tabular-nums}
+.navEntry em{white-space:pre-wrap}
+.navEntry img{width:35px;height:39px;object-fit:contain}
+.selectRoute [data-row].onRoute{outline:2px solid var(--jade);outline-offset:-2px;background:var(--selected,#24493f)}
+.selectRoute #list [data-go]{cursor:copy}
+#stopPicking{display:none}
+#map.measuring #terrain,#map.measuring .mk{cursor:crosshair}
+#map.tracing :is(#navStack,#warpInfo),#map.navOpen #miniWrap{display:none}
+#markers{z-index:0}
+#navMarks{position:absolute;inset:0;pointer-events:none;z-index:0}
+#navMarks>*{position:absolute;transform:translate(-50%,-50%);box-shadow:0 2px 8px #05191a99}
+#navMarks button{pointer-events:auto}
+#navMarks button:hover{z-index:2;outline:2px solid white;outline-offset:2px}
+#navMarks button.userPin,#navMarks .warpPin{width:34px;height:34px;border:2px solid #0b2424;border-radius:50% 50% 50% 7px;background:var(--pin,#87e4fa);color:#092e29;transform:translate(-50%,calc(-100% - 5px)) rotate(-45deg)}
+.userPin .ico,.warpPin .ico{transform:rotate(45deg)}
+.userPin span,.warpPin span{position:absolute;left:50%;top:50%;transform-origin:0 0;transform:rotate(45deg) translate(-50%,-49px);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fffef3;background:#10241feb;border-radius:6px;padding:3px 8px;font-weight:600;font-size:12px;pointer-events:none}
+#navMarks .measureNode,#navMarks .travelStart,#navMarks .planNumber{color:#0b2928;background:#ffdd8f;border:2px solid #132825;width:28px;height:28px}
+#navMarks .measureNode{color:#a8ffea;background:#12352e;border:2px solid #97fce6;width:23px;height:23px}
+#navMarks .travelStart{background:#91eaff;width:26px;height:26px;font-weight:650}
+#navMarks .travelStart .ico{width:15px;height:15px}
+#navMarks .goalPin{--pin:#ffdd8f}
+#warpInfo{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);padding:5px 6px 5px 12px;z-index:4;font-size:13px;color:var(--jade);white-space:nowrap}
+#warpInfo button{width:27px;height:27px}
+#miniWrap{position:absolute;bottom:76px;left:22px;overflow:hidden;z-index:3;line-height:0;border:2px solid var(--border,#5f8379);padding:2px}
+#overviewMap{display:block;cursor:crosshair;touch-action:none;width:clamp(114px,15cqw,168px);height:auto;border-radius:7px}
+#miniFold{position:absolute;top:4px;right:4px;background:#0c231fed;color:#ecfff9;width:23px;height:23px;border-radius:6px}
+#miniWrap.folded canvas{display:none}
+#miniWrap.folded #miniFold{position:static;width:29px;height:29px}
+#miniFold .ico{width:15px;height:15px}
+.gearPeek{display:flex;align-items:center;gap:12px;font-size:12px}
+.gearPeek+.gearPeek{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.gearPeek b{font-size:14px;color:var(--text)}
+.gearPeek img{width:53px;height:60px;object-fit:contain;background:var(--bg2);border-radius:8px}
+#tooltip:has(.gearPeek){max-width:320px;padding:11px 13px}
+.gearPeek .gold{color:var(--gold)}
+.planControl{margin-top:9px;font-size:13px}
+.planControl button{flex:1;color:var(--jade)}
+.travelCard{border-top:1px solid var(--line);margin-top:10px;padding:10px 2px 3px;width:100%;font-size:13px;text-align:left;gap:9px}
+.travelCard span{flex:1}
+.travelCard small{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+#pinForm{display:flex;flex-direction:column;gap:14px}
+.pinLocation{color:var(--mut);font-size:14px}
+#pinForm input,#pinForm textarea{font:inherit;color:inherit;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:5px;display:block;width:100%;resize:vertical}
+#pinForm fieldset{margin:0;padding:0;border:0;min-width:0}
+#pinForm legend{padding:0;margin-bottom:6px}
+.pinChoices{gap:6px}
+.pinChoices button{width:40px;max-width:11%;aspect-ratio:1;border-radius:9px;border:1px solid transparent}
+.pinChoices button[data-pinicon]{background:var(--bg2)}
+.pinChoices button.active{border-color:var(--jade);color:var(--jade)}
+.pinChoices button[data-pinicon].active{background:#16332e;color:var(--ink);border-color:var(--ink)}
+.pinChoices i{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--pin);color:#0b2323;width:25px;height:25px}
+.pinChoices button:not(.active) i .ico{display:none}
+.pinFormActions{justify-content:flex-end;margin-top:4px}
+.pinFormActions button{flex:none;padding:0 17px}
+#removePin{margin-right:auto;color:var(--red,#f19c89)}
+@container (max-width:820px){
+ #navStack{--navtop:70px;left:14px}
+ #locationStrip:not([hidden])~#navStack{--navtop:103px}
+ #miniWrap{left:14px;bottom:67px}
+}
+@container (max-width:625px){
+ #navStack{--navtop:120px;left:12px}
+ #locationStrip:not([hidden])~#navStack{--navtop:154px}
+ .navCluster button{padding:0 6px;gap:4px}
+}
+@media(max-width:780px){
+ .selectRoute #side.full .tally #summary{display:none}
+ .selectRoute #side.full .tally #stopPicking{display:flex}
+ #navStack{--navtop:61px;left:10px;max-height:calc(100% - var(--navtop) - 130px)}
+ #locationStrip:not([hidden])~#navStack{--navtop:96px}
+ #side.full+#map :is(#navStack,#miniWrap,#warpInfo),#side:not(.fold)+#map #miniWrap{display:none}
+ #miniWrap{bottom:126px;left:10px}
+ #navPanel{width:min(315px,100cqw - 24px)}
+ #warpInfo{bottom:125px}
+ .navCluster button{height:29px;padding:0 7px}
+}
+@media(max-width:570px){
+ #navStack{--navtop:103px}
+ #locationStrip:not([hidden])~#navStack{--navtop:137px}
+}
+@media(max-height:530px) and (min-width:781px){#miniWrap{bottom:60px}#navPanel{gap:6px;padding:9px 12px}}

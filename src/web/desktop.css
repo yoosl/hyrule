@@ -1,0 +1,110 @@
+/* Window controls share the user's map palette. The compact surface is the same live map. */
+#miniBar,#miniGrip{display:none}
+#throughHint{position:absolute;pointer-events:none;bottom:10px;left:50%;transform:translateX(-50%);color:#edfff6;background:#0d2422ef;box-shadow:0 2px 9px #00161966;border-radius:20px;padding:5px 13px;font-size:12px;white-space:nowrap;z-index:8}
+#pinWindow.active{color:var(--jade);background:var(--selected,#2b5249)}
+body.miniMode .ts-directory{display:block;height:100dvh}
+body.miniMode #side,body.miniMode #map :is(#legend,#layers,#tools,#readout,#mapActions,#north,#navStack,#miniWrap,#playerDock,#locationStrip,#showList,#warpInfo,#trailPanel),body.miniMode #gainCard{display:none!important}
+body.miniMode #map{width:100%;height:100%;border:1px solid #9ad3c27d;border-radius:9px}
+body.miniMode #miniBar{display:flex;position:absolute;z-index:9;left:7px;right:7px;top:6px;align-items:center;border:1px solid var(--line);background:var(--panel);padding:3px;border-radius:9px;color:var(--text);gap:2px;opacity:0;transition:opacity .18s}
+body.miniMode #miniBar:hover,body.miniMode #miniBar:focus-within,body.miniMode.miniIntro #miniBar{opacity:1}
+#miniBar button,#miniHandle{min-width:33px;height:30px;font-size:12px;border-radius:6px;gap:5px}
+#miniBar button:hover{background:var(--bg2);color:var(--jade)}
+#miniHandle{cursor:move;flex:1;justify-content:center;touch-action:none;color:var(--mut)}
+#miniHandle svg{pointer-events:none}
+#miniBar .ico{width:16px;height:16px}
+#exitMini{padding:0 10px;color:var(--jade)}
+body.miniMode #miniGrip{position:absolute;display:flex;align-items:flex-end;justify-content:flex-end;z-index:9;right:0;bottom:0;color:white;cursor:nwse-resize;width:32px;height:32px;touch-action:none;filter:drop-shadow(0 1px 2px #000)}
+body.miniMode #miniGrip .ico{width:22px;height:22px}
+body.miniMode.passing #miniGrip,body.miniMode.passing #miniBar{display:none}
+body.miniMode #map #pop{overflow:auto;max-height:calc(100% - 14px)}
+body.miniMode #tooltip{max-width:calc(100% - 12px);max-height:calc(100% - 14px);overflow:hidden}
+body.miniMode #toast{top:auto;bottom:15px;font-size:12px}
+#modal:has(#settingsCenter){width:min(842px,100vw - 32px);height:min(650px,100dvh - 32px)}
+#settingsCenter{grid-template-columns:202px minmax(0,1fr)}
+#settingsNav{padding:14px 12px}
+#settingsNav .settingsSearch{display:flex;flex:none;align-items:center;gap:7px;padding:0 9px;height:36px;background:var(--bg);border:1px solid var(--line);border-radius:9px;margin:2px 1px 10px;color:var(--mut)}
+#settingsNav .settingsSearch:focus-within{border-color:var(--jade)}
+#settingsQuery{flex:1;min-width:0;font-size:13px;color:var(--text);outline:0}
+#settingsQuery::placeholder{color:var(--mut)}
+#settingsNav .settingsSearch svg{display:block;width:16px;height:16px}
+#settingsNav #clearSettingsSearch{padding:0;min-height:25px}
+#emptySettings{color:var(--mut);text-align:center}
+#settingsPage .settingsHeading{gap:10px}
+#settingsFields select:not(#saveChoice){background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:13px;padding:8px;min-width:0;max-width:100%}
+#settingsFields select:disabled{opacity:.7;cursor:default}
+#settingsFields .deskActions,#settingsFields .displayRow,.miniPromo{display:flex;gap:10px;align-items:center}
+#settingsFields .miniPromo{padding:13px 14px;background:var(--bg2);border-radius:11px;margin-bottom:16px}
+.miniPromo>.ico{width:31px;height:31px;color:var(--jade);margin:0 4px}
+.miniPromo>div{flex:1}
+.miniPromo small{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+#settingsFields :is(.navPrimary,.border){font-size:13px}
+#settingsFields .navPrimary,.displayRow button,.deskActions button{white-space:nowrap;height:34px;padding:0 12px;border-radius:8px}
+.deskRange{margin:0 2px 10px;line-height:1.4}
+.deskRange label{font-size:14px;font-weight:600}
+.deskRange small{font-size:12px;color:var(--mut)}
+.deskRange output{color:var(--jade);font-weight:650;font-variant-numeric:tabular-nums}
+#settingsFields .deskRange input{accent-color:var(--jade);width:100%;margin:6px 0 1px;cursor:pointer;height:16px}
+#settingsFields .trackOptions{margin:9px 0 0}
+#confirmPass{padding:12px 14px;border:1px solid var(--gold);border-radius:10px}
+#confirmPass strong,#confirmPass b{color:var(--gold)}
+#confirmPass .deskActions{margin-top:8px;justify-content:flex-end}
+#settingsFields #confirmPass button{width:auto}
+#settingsFields .displayRow{margin-top:14px;font-size:13px}
+.displayRow select{flex:1}
+.settingsFoot .link{font-size:13px;gap:6px}
+.settingsFoot .link .ico{width:16px}
+#keyRows{margin:10px 0 14px}
+.keyRow{padding:10px 0 13px;border-bottom:1px solid var(--line)}
+.keyRow>.spread{margin-bottom:8px}
+.keyRow .spread span{color:var(--jade);font-size:12px}
+.keyRow .spread .keyWarn,#keyNote{color:var(--gold);font-size:13px}
+.keyRow .deskActions>span{color:var(--mut)}
+.keyRow select:first-child{flex:1.6}
+.keyRow select:last-of-type{flex:1}
+#keyNote:not(:empty){padding:0 0 10px}
+.localKeys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 25px;margin-top:10px;font-size:13px;color:var(--mut)}
+.localKeys kbd{display:inline-flex;align-items:center;color:var(--text);font:600 12px var(--font);padding:3px 8px;background:var(--bg2);border:1px solid var(--line);border-radius:6px}
+@media(min-width:781px) and (max-height:700px){
+ #map #tools{gap:6px;bottom:43%}
+ #tools .block button{width:36px;height:36px}
+ #map.tracing #overlayTools{display:none}
+}
+@media(min-width:781px) and (max-height:535px){
+ #map #tools{bottom:42%;gap:5px}
+ #tools .block button{width:33px;height:33px}
+}
+@media(max-width:780px){
+ #map #overlayTools{flex-direction:column}
+ #map:not(.tracing) #tools{gap:5px}
+ #settingsCenter{grid-template-columns:156px minmax(0,1fr)}
+ #settingsNav{padding:11px 8px}
+ #settingsNav button{min-height:39px}
+ #settingsPage{padding:16px}
+}
+@media(max-width:640px){
+ #modal:has(#settingsCenter){width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}
+ #settingsCenter{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+ #settingsNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:5px}
+ #settingsNav .settingsSearch,.settingsVersion,#emptySettings{display:none}
+ #settingsNav button{min-height:30px;font-size:12px;padding:0 2px;justify-content:center}
+ #settingsPage{padding:12px}
+ .localKeys{grid-template-columns:1fr}
+ #settingsFields .miniPromo{padding:9px}
+ .miniPromo>.ico{display:none}
+ #settingsFields .displayRow,.settingsFoot{flex-wrap:wrap;gap:6px}
+ #settingsFields .displayRow label{flex-basis:100%}
+ #settingsFields .settingsFoot .link{font-size:12px}
+ #settingsFields .deskActions{gap:5px}
+ #settingsFields .deskActions button{padding-inline:8px}
+ #settingsFields .deskActions select{padding-inline:5px}
+ #settingsFields .trackOptions button{padding-block:7px}
+ #settingsFields #themeOptions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #settingsNav [data-settings=tracking],#settingsNav [data-settings=appearance],#settingsNav [data-settings=window],#settingsNav [data-settings=backup]{letter-spacing:-.3px}
+}
+@media(max-height:380px){
+ #modal:has(#settingsCenter) #dialogHead{padding:5px 12px}
+ #settingsCenter #pageTitle{font-size:15px}
+ #settingsPage .settingsHeading{margin-bottom:7px}
+ #settingsNav button{min-height:26px}
+ #settingsFields .miniPromo small{display:none}
+}

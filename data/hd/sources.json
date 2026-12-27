@@ -1,0 +1,1447 @@
+{
+  "sourceEdge": 3000,
+  "tileEdge": 600,
+  "metersPerTile": 200,
+  "files": [
+    {
+      "name": "G_00-00_00_T.bntx.zs",
+      "deviation": 2.232
+    },
+    {
+      "name": "G_00-01_00_T.bntx.zs",
+      "deviation": 1.828
+    },
+    {
+      "name": "G_01-00_00_T.bntx.zs",
+      "deviation": 1.898
+    },
+    {
+      "name": "G_01-01_00_T.bntx.zs",
+      "deviation": 2.37
+    },
+    {
+      "name": "G_02-00_00_TT.bntx.zs",
+      "deviation": 2.445
+    },
+    {
+      "name": "G_02-01_00_T.bntx.zs",
+      "deviation": 3.612
+    },
+    {
+      "name": "G_03-00_00_TT.bntx.zs",
+      "deviation": 2.701
+    },
+    {
+      "name": "G_03-01_00_TT.bntx.zs",
+      "deviation": 3.122
+    },
+    {
+      "name": "G_04-00_00_T.bntx.zs",
+      "deviation": 2.062
+    },
+    {
+      "name": "G_04-01_00_T.bntx.zs",
+      "deviation": 2.227
+    },
+    {
+      "name": "G_05-00_00_TT.bntx.zs",
+      "deviation": 2.311
+    },
+    {
+      "name": "G_05-01_00_TT.bntx.zs",
+      "deviation": 1.489
+    },
+    {
+      "name": "G_06-00_00_TT.bntx.zs",
+      "deviation": 1.729
+    },
+    {
+      "name": "G_06-01_00_TT.bntx.zs",
+      "deviation": 2.501
+    },
+    {
+      "name": "G_07-00_00_TT.bntx.zs",
+      "deviation": 2.198
+    },
+    {
+      "name": "G_07-01_00_TT.bntx.zs",
+      "deviation": 3.057
+    },
+    {
+      "name": "G_08-00_00_T.bntx.zs",
+      "deviation": 2.689
+    },
+    {
+      "name": "G_08-01_00_TT.bntx.zs",
+      "deviation": 3.354
+    },
+    {
+      "name": "G_09-00_00_TT.bntx.zs",
+      "deviation": 2.535
+    },
+    {
+      "name": "G_09-01_00_TT.bntx.zs",
+      "deviation": 2.29
+    },
+    {
+      "name": "G_10-00_00_TT.bntx.zs",
+      "deviation": 1.903
+    },
+    {
+      "name": "G_10-01_00_T.bntx.zs",
+      "deviation": 1.935
+    },
+    {
+      "name": "G_11-00_00_T.bntx.zs",
+      "deviation": 0.595
+    },
+    {
+      "name": "G_11-01_00_T.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_00-02_00_T.bntx.zs",
+      "deviation": 2.615
+    },
+    {
+      "name": "G_00-03_00_T.bntx.zs",
+      "deviation": 2.425
+    },
+    {
+      "name": "G_01-02_00_T.bntx.zs",
+      "deviation": 2.13
+    },
+    {
+      "name": "G_01-03_00_TT.bntx.zs",
+      "deviation": 2.154
+    },
+    {
+      "name": "G_02-02_00_TTT.bntx.zs",
+      "deviation": 3.805
+    },
+    {
+      "name": "G_02-03_00_TT_A.bntx.zs",
+      "deviation": 3.081
+    },
+    {
+      "name": "G_03-02_00_TTT.bntx.zs",
+      "deviation": 4.017
+    },
+    {
+      "name": "G_03-03_00_TTT.bntx.zs",
+      "deviation": 2.874
+    },
+    {
+      "name": "G_04-02_00_TTT.bntx.zs",
+      "deviation": 2.22
+    },
+    {
+      "name": "G_04-03_00_TTT.bntx.zs",
+      "deviation": 2.288
+    },
+    {
+      "name": "G_05-02_00_TTT.bntx.zs",
+      "deviation": 3.08
+    },
+    {
+      "name": "G_05-03_00_TTT.bntx.zs",
+      "deviation": 2.293
+    },
+    {
+      "name": "G_06-02_00_T.bntx.zs",
+      "deviation": 3.117
+    },
+    {
+      "name": "G_06-03_00_TTTT.bntx.zs",
+      "deviation": 2.698
+    },
+    {
+      "name": "G_07-02_00_TT.bntx.zs",
+      "deviation": 4.011
+    },
+    {
+      "name": "G_07-03_00_TTT.bntx.zs",
+      "deviation": 3.799
+    },
+    {
+      "name": "G_08-02_00_TT.bntx.zs",
+      "deviation": 5.622
+    },
+    {
+      "name": "G_08-03_00_TTT.bntx.zs",
+      "deviation": 3.613
+    },
+    {
+      "name": "G_09-02_00_TT.bntx.zs",
+      "deviation": 3.529
+    },
+    {
+      "name": "G_09-03_00_TTT.bntx.zs",
+      "deviation": 3.143
+    },
+    {
+      "name": "G_10-02_00_T.bntx.zs",
+      "deviation": 1.817
+    },
+    {
+      "name": "G_10-03_00_TT.bntx.zs",
+      "deviation": 2.143
+    },
+    {
+      "name": "G_11-02_00_TT.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_11-03_00_TT.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_00-04_00_TT.bntx.zs",
+      "deviation": 2.763
+    },
+    {
+      "name": "G_00-05_00_T.bntx.zs",
+      "deviation": 2.603
+    },
+    {
+      "name": "G_01-04_00_TTT.bntx.zs",
+      "deviation": 1.497
+    },
+    {
+      "name": "G_01-05_00_T.bntx.zs",
+      "deviation": 3.794
+    },
+    {
+      "name": "G_02-04_00_TT.bntx.zs",
+      "deviation": 2.883
+    },
+    {
+      "name": "G_02-05_00_TT.bntx.zs",
+      "deviation": 3.637
+    },
+    {
+      "name": "G_03-04_00_T.bntx.zs",
+      "deviation": 2.646
+    },
+    {
+      "name": "G_03-05_00_TTT.bntx.zs",
+      "deviation": 3.518
+    },
+    {
+      "name": "G_04-04_00_TT.bntx.zs",
+      "deviation": 2.165
+    },
+    {
+      "name": "G_04-05_00_TTT.bntx.zs",
+      "deviation": 2.475
+    },
+    {
+      "name": "G_05-04_00_T.bntx.zs",
+      "deviation": 2.564
+    },
+    {
+      "name": "G_05-05_00_TT.bntx.zs",
+      "deviation": 1.627
+    },
+    {
+      "name": "G_06-04_00_TT.bntx.zs",
+      "deviation": 2.244
+    },
+    {
+      "name": "G_06-05_00_TTTT.bntx.zs",
+      "deviation": 2.181
+    },
+    {
+      "name": "G_07-04_00_TTT.bntx.zs",
+      "deviation": 2.433
+    },
+    {
+      "name": "G_07-05_00_TT.bntx.zs",
+      "deviation": 2.595
+    },
+    {
+      "name": "G_08-04_00_TTT_A.bntx.zs",
+      "deviation": 3.444
+    },
+    {
+      "name": "G_08-05_00_TT_A.bntx.zs",
+      "deviation": 2.885
+    },
+    {
+      "name": "G_09-04_00_T_A.bntx.zs",
+      "deviation": 3.25
+    },
+    {
+      "name": "G_09-05_00_TTT_A.bntx.zs",
+      "deviation": 3.063
+    },
+    {
+      "name": "G_10-04_00_T_A.bntx.zs",
+      "deviation": 2.007
+    },
+    {
+      "name": "G_10-05_00_TT.bntx.zs",
+      "deviation": 1.797
+    },
+    {
+      "name": "G_11-04_00_T.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_11-05_00_T.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_00-06_00_T.bntx.zs",
+      "deviation": 2.842
+    },
+    {
+      "name": "G_00-07_00_TT.bntx.zs",
+      "deviation": 1.434
+    },
+    {
+      "name": "G_01-06_00_TT.bntx.zs",
+      "deviation": 3.231
+    },
+    {
+      "name": "G_01-07_00_TT.bntx.zs",
+      "deviation": 1.268
+    },
+    {
+      "name": "G_02-06_00_T.bntx.zs",
+      "deviation": 3.61
+    },
+    {
+      "name": "G_02-07_00_TT.bntx.zs",
+      "deviation": 1.783
+    },
+    {
+      "name": "G_03-06_00_TTT.bntx.zs",
+      "deviation": 3.64
+    },
+    {
+      "name": "G_03-07_00_TT.bntx.zs",
+      "deviation": 2.761
+    },
+    {
+      "name": "G_04-06_00_TTT.bntx.zs",
+      "deviation": 2.704
+    },
+    {
+      "name": "G_04-07_00_TTT.bntx.zs",
+      "deviation": 2.648
+    },
+    {
+      "name": "G_05-06_00_T_A.bntx.zs",
+      "deviation": 2.427
+    },
+    {
+      "name": "G_05-07_00_TT.bntx.zs",
+      "deviation": 2.243
+    },
+    {
+      "name": "G_06-06_00_TT.bntx.zs",
+      "deviation": 2.312
+    },
+    {
+      "name": "G_06-07_00_TT.bntx.zs",
+      "deviation": 2.748
+    },
+    {
+      "name": "G_07-06_00_TTT.bntx.zs",
+      "deviation": 3.092
+    },
+    {
+      "name": "G_07-07_00_TTT.bntx.zs",
+      "deviation": 3.412
+    },
+    {
+      "name": "G_08-06_00_TTT.bntx.zs",
+      "deviation": 3.065
+    },
+    {
+      "name": "G_08-07_00_TTT.bntx.zs",
+      "deviation": 3.411
+    },
+    {
+      "name": "G_09-06_00_TT.bntx.zs",
+      "deviation": 3.727
+    },
+    {
+      "name": "G_09-07_00_TT.bntx.zs",
+      "deviation": 2.586
+    },
+    {
+      "name": "G_10-06_00_T.bntx.zs",
+      "deviation": 2.182
+    },
+    {
+      "name": "G_10-07_00_T.bntx.zs",
+      "deviation": 1.347
+    },
+    {
+      "name": "G_11-06_00_T.bntx.zs",
+      "deviation": 0.337
+    },
+    {
+      "name": "G_11-07_00_TT.bntx.zs",
+      "deviation": 0.51
+    },
+    {
+      "name": "G_00-08_00_T.bntx.zs",
+      "deviation": 0.981
+    },
+    {
+      "name": "G_00-09_00_T.bntx.zs",
+      "deviation": 1.177
+    },
+    {
+      "name": "G_01-08_00_T_A.bntx.zs",
+      "deviation": 1.101
+    },
+    {
+      "name": "G_01-09_00_T.bntx.zs",
+      "deviation": 0.81
+    },
+    {
+      "name": "G_02-08_00_T.bntx.zs",
+      "deviation": 1.036
+    },
+    {
+      "name": "G_02-09_00_T.bntx.zs",
+      "deviation": 0.691
+    },
+    {
+      "name": "G_03-08_00_T.bntx.zs",
+      "deviation": 1.461
+    },
+    {
+      "name": "G_03-09_00_T.bntx.zs",
+      "deviation": 1.211
+    },
+    {
+      "name": "G_04-08_00_TT.bntx.zs",
+      "deviation": 3.091
+    },
+    {
+      "name": "G_04-09_00_T.bntx.zs",
+      "deviation": 1.864
+    },
+    {
+      "name": "G_05-08_00_TT.bntx.zs",
+      "deviation": 2.385
+    },
+    {
+      "name": "G_05-09_00_TT.bntx.zs",
+      "deviation": 0.694
+    },
+    {
+      "name": "G_06-08_00_T.bntx.zs",
+      "deviation": 2.657
+    },
+    {
+      "name": "G_06-09_00_T.bntx.zs",
+      "deviation": 0.337
+    },
+    {
+      "name": "G_07-08_00_TT.bntx.zs",
+      "deviation": 2.576
+    },
+    {
+      "name": "G_07-09_00_TT.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_08-08_00_TT.bntx.zs",
+      "deviation": 2.694
+    },
+    {
+      "name": "G_08-09_00_TT.bntx.zs",
+      "deviation": 0.337
+    },
+    {
+      "name": "G_09-08_00_TT.bntx.zs",
+      "deviation": 1.401
+    },
+    {
+      "name": "G_09-09_00_T.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_10-08_00_TT.bntx.zs",
+      "deviation": 0.817
+    },
+    {
+      "name": "G_10-09_00_T.bntx.zs",
+      "deviation": 0.336
+    },
+    {
+      "name": "G_11-08_00_TT.bntx.zs",
+      "deviation": 0.338
+    },
+    {
+      "name": "G_11-09_00_T.bntx.zs",
+      "deviation": 0.339
+    },
+    {
+      "name": "S_00-00_00_T.bntx.zs",
+      "deviation": 1.25
+    },
+    {
+      "name": "S_00-01_00_T.bntx.zs",
+      "deviation": 1.153
+    },
+    {
+      "name": "S_01-00_00_T.bntx.zs",
+      "deviation": 1.073
+    },
+    {
+      "name": "S_01-01_00_T.bntx.zs",
+      "deviation": 1.329
+    },
+    {
+      "name": "S_02-00_00_TT.bntx.zs",
+      "deviation": 1.248
+    },
+    {
+      "name": "S_02-01_00_T_A.bntx.zs",
+      "deviation": 2.238
+    },
+    {
+      "name": "S_03-00_00_TT.bntx.zs",
+      "deviation": 1.49
+    },
+    {
+      "name": "S_03-01_00_TT_A.bntx.zs",
+      "deviation": 2.167
+    },
+    {
+      "name": "S_04-00_00_T.bntx.zs",
+      "deviation": 1.16
+    },
+    {
+      "name": "S_04-01_00_T.bntx.zs",
+      "deviation": 1.475
+    },
+    {
+      "name": "S_05-00_00_TT.bntx.zs",
+      "deviation": 1.144
+    },
+    {
+      "name": "S_05-01_00_TT.bntx.zs",
+      "deviation": 1.418
+    },
+    {
+      "name": "S_06-00_00_TT.bntx.zs",
+      "deviation": 1.004
+    },
+    {
+      "name": "S_06-01_00_TT.bntx.zs",
+      "deviation": 1.201
+    },
+    {
+      "name": "S_07-00_00_TT.bntx.zs",
+      "deviation": 1.127
+    },
+    {
+      "name": "S_07-01_00_TT.bntx.zs",
+      "deviation": 1.382
+    },
+    {
+      "name": "S_08-00_00_T.bntx.zs",
+      "deviation": 1.356
+    },
+    {
+      "name": "S_08-01_00_TT.bntx.zs",
+      "deviation": 1.928
+    },
+    {
+      "name": "S_09-00_00_TT.bntx.zs",
+      "deviation": 1.118
+    },
+    {
+      "name": "S_09-01_00_TT.bntx.zs",
+      "deviation": 1.173
+    },
+    {
+      "name": "S_10-00_00_TT.bntx.zs",
+      "deviation": 0.958
+    },
+    {
+      "name": "S_10-01_00_T.bntx.zs",
+      "deviation": 1.846
+    },
+    {
+      "name": "S_11-00_00_T.bntx.zs",
+      "deviation": 0.688
+    },
+    {
+      "name": "S_11-01_00_T.bntx.zs",
+      "deviation": 0.643
+    },
+    {
+      "name": "S_00-02_00_T.bntx.zs",
+      "deviation": 1.352
+    },
+    {
+      "name": "S_00-03_00_T.bntx.zs",
+      "deviation": 1.3
+    },
+    {
+      "name": "S_01-02_00_T.bntx.zs",
+      "deviation": 1.302
+    },
+    {
+      "name": "S_01-03_00_TT.bntx.zs",
+      "deviation": 1.062
+    },
+    {
+      "name": "S_02-02_00_TTT_A.bntx.zs",
+      "deviation": 2.276
+    },
+    {
+      "name": "S_02-03_00_TT_A.bntx.zs",
+      "deviation": 1.955
+    },
+    {
+      "name": "S_03-02_00_TTT_A.bntx.zs",
+      "deviation": 2.47
+    },
+    {
+      "name": "S_03-03_00_TTT.bntx.zs",
+      "deviation": 1.35
+    },
+    {
+      "name": "S_04-02_00_TTT.bntx.zs",
+      "deviation": 1.054
+    },
+    {
+      "name": "S_04-03_00_TTT.bntx.zs",
+      "deviation": 1.045
+    },
+    {
+      "name": "S_05-02_00_TTT.bntx.zs",
+      "deviation": 1.438
+    },
+    {
+      "name": "S_05-03_00_TTT.bntx.zs",
+      "deviation": 1.127
+    },
+    {
+      "name": "S_06-02_00_T.bntx.zs",
+      "deviation": 1.771
+    },
+    {
+      "name": "S_06-03_00_TTTT.bntx.zs",
+      "deviation": 1.413
+    },
+    {
+      "name": "S_07-02_00_TT.bntx.zs",
+      "deviation": 2.005
+    },
+    {
+      "name": "S_07-03_00_TTT.bntx.zs",
+      "deviation": 2.204
+    },
+    {
+      "name": "S_08-02_00_TT.bntx.zs",
+      "deviation": 3.178
+    },
+    {
+      "name": "S_08-03_00_TTT.bntx.zs",
+      "deviation": 1.75
+    },
+    {
+      "name": "S_09-02_00_TT.bntx.zs",
+      "deviation": 1.423
+    },
+    {
+      "name": "S_09-03_00_TTT.bntx.zs",
+      "deviation": 2.012
+    },
+    {
+      "name": "S_10-02_00_T.bntx.zs",
+      "deviation": 1.467
+    },
+    {
+      "name": "S_10-03_00_TT.bntx.zs",
+      "deviation": 1.14
+    },
+    {
+      "name": "S_11-02_00_TT.bntx.zs",
+      "deviation": 0.648
+    },
+    {
+      "name": "S_11-03_00_TT.bntx.zs",
+      "deviation": 0.736
+    },
+    {
+      "name": "S_00-04_00_TT.bntx.zs",
+      "deviation": 1.564
+    },
+    {
+      "name": "S_00-05_00_T.bntx.zs",
+      "deviation": 1.289
+    },
+    {
+      "name": "S_01-04_00_TTT.bntx.zs",
+      "deviation": 0.873
+    },
+    {
+      "name": "S_01-05_00_T.bntx.zs",
+      "deviation": 1.887
+    },
+    {
+      "name": "S_02-04_00_TT.bntx.zs",
+      "deviation": 2.058
+    },
+    {
+      "name": "S_02-05_00_TT.bntx.zs",
+      "deviation": 2.853
+    },
+    {
+      "name": "S_03-04_00_T.bntx.zs",
+      "deviation": 1.584
+    },
+    {
+      "name": "S_03-05_00_TTT.bntx.zs",
+      "deviation": 1.647
+    },
+    {
+      "name": "S_04-04_00_TT.bntx.zs",
+      "deviation": 1.182
+    },
+    {
+      "name": "S_04-05_00_TTT.bntx.zs",
+      "deviation": 1.216
+    },
+    {
+      "name": "S_05-04_00_T.bntx.zs",
+      "deviation": 1.375
+    },
+    {
+      "name": "S_05-05_00_TT.bntx.zs",
+      "deviation": 1.021
+    },
+    {
+      "name": "S_06-04_00_TT.bntx.zs",
+      "deviation": 1.198
+    },
+    {
+      "name": "S_06-05_00_TTTT_A.bntx.zs",
+      "deviation": 1.802
+    },
+    {
+      "name": "S_07-04_00_TTT.bntx.zs",
+      "deviation": 1.251
+    },
+    {
+      "name": "S_07-05_00_TT.bntx.zs",
+      "deviation": 1.52
+    },
+    {
+      "name": "S_08-04_00_TTT_A.bntx.zs",
+      "deviation": 1.566
+    },
+    {
+      "name": "S_08-05_00_TT_A.bntx.zs",
+      "deviation": 1.277
+    },
+    {
+      "name": "S_09-04_00_T_A_A.bntx.zs",
+      "deviation": 3.076
+    },
+    {
+      "name": "S_09-05_00_TTT_A.bntx.zs",
+      "deviation": 1.415
+    },
+    {
+      "name": "S_10-04_00_T_A.bntx.zs",
+      "deviation": 1.457
+    },
+    {
+      "name": "S_10-05_00_TT.bntx.zs",
+      "deviation": 1.642
+    },
+    {
+      "name": "S_11-04_00_T.bntx.zs",
+      "deviation": 0.61
+    },
+    {
+      "name": "S_11-05_00_TT.bntx.zs",
+      "deviation": 0.652
+    },
+    {
+      "name": "S_00-06_00_T.bntx.zs",
+      "deviation": 1.33
+    },
+    {
+      "name": "S_00-07_00_TT.bntx.zs",
+      "deviation": 0.823
+    },
+    {
+      "name": "S_01-06_00_TT.bntx.zs",
+      "deviation": 1.63
+    },
+    {
+      "name": "S_01-07_00_TT.bntx.zs",
+      "deviation": 0.932
+    },
+    {
+      "name": "S_02-06_00_T.bntx.zs",
+      "deviation": 1.925
+    },
+    {
+      "name": "S_02-07_00_TT.bntx.zs",
+      "deviation": 0.923
+    },
+    {
+      "name": "S_03-06_00_TTT.bntx.zs",
+      "deviation": 1.674
+    },
+    {
+      "name": "S_03-07_00_TT.bntx.zs",
+      "deviation": 1.287
+    },
+    {
+      "name": "S_04-06_00_TTT.bntx.zs",
+      "deviation": 1.629
+    },
+    {
+      "name": "S_04-07_00_TTT.bntx.zs",
+      "deviation": 1.614
+    },
+    {
+      "name": "S_05-06_00_T_A_A.bntx.zs",
+      "deviation": 1.637
+    },
+    {
+      "name": "S_05-07_00_TT.bntx.zs",
+      "deviation": 1.165
+    },
+    {
+      "name": "S_06-06_00_TT_A.bntx.zs",
+      "deviation": 5.188
+    },
+    {
+      "name": "S_06-07_00_TT_A.bntx.zs",
+      "deviation": 1.581
+    },
+    {
+      "name": "S_07-06_00_TTT.bntx.zs",
+      "deviation": 1.804
+    },
+    {
+      "name": "S_07-07_00_TTT_A.bntx.zs",
+      "deviation": 1.698
+    },
+    {
+      "name": "S_08-06_00_TTT.bntx.zs",
+      "deviation": 1.817
+    },
+    {
+      "name": "S_08-07_00_TTT.bntx.zs",
+      "deviation": 1.742
+    },
+    {
+      "name": "S_09-06_00_TT.bntx.zs",
+      "deviation": 1.775
+    },
+    {
+      "name": "S_09-07_00_TT.bntx.zs",
+      "deviation": 1.453
+    },
+    {
+      "name": "S_10-06_00_T.bntx.zs",
+      "deviation": 1.4
+    },
+    {
+      "name": "S_10-07_00_T.bntx.zs",
+      "deviation": 1.005
+    },
+    {
+      "name": "S_11-06_00_T.bntx.zs",
+      "deviation": 0.667
+    },
+    {
+      "name": "S_11-07_00_T.bntx.zs",
+      "deviation": 0.647
+    },
+    {
+      "name": "S_00-08_00_T.bntx.zs",
+      "deviation": 0.781
+    },
+    {
+      "name": "S_00-09_00_T.bntx.zs",
+      "deviation": 0.829
+    },
+    {
+      "name": "S_01-08_00_T_A.bntx.zs",
+      "deviation": 0.811
+    },
+    {
+      "name": "S_01-09_00_T.bntx.zs",
+      "deviation": 0.793
+    },
+    {
+      "name": "S_02-08_00_T.bntx.zs",
+      "deviation": 0.785
+    },
+    {
+      "name": "S_02-09_00_T.bntx.zs",
+      "deviation": 0.787
+    },
+    {
+      "name": "S_03-08_00_T.bntx.zs",
+      "deviation": 0.858
+    },
+    {
+      "name": "S_03-09_00_T.bntx.zs",
+      "deviation": 0.865
+    },
+    {
+      "name": "S_04-08_00_TT.bntx.zs",
+      "deviation": 1.906
+    },
+    {
+      "name": "S_04-09_00_T.bntx.zs",
+      "deviation": 0.993
+    },
+    {
+      "name": "S_05-08_00_TT.bntx.zs",
+      "deviation": 1.018
+    },
+    {
+      "name": "S_05-09_00_TT.bntx.zs",
+      "deviation": 0.736
+    },
+    {
+      "name": "S_06-08_00_T_A.bntx.zs",
+      "deviation": 1.466
+    },
+    {
+      "name": "S_06-09_00_T.bntx.zs",
+      "deviation": 0.66
+    },
+    {
+      "name": "S_07-08_00_TT_A.bntx.zs",
+      "deviation": 2.121
+    },
+    {
+      "name": "S_07-09_00_TT.bntx.zs",
+      "deviation": 0.655
+    },
+    {
+      "name": "S_08-08_00_TT.bntx.zs",
+      "deviation": 1.308
+    },
+    {
+      "name": "S_08-09_00_TT.bntx.zs",
+      "deviation": 0.614
+    },
+    {
+      "name": "S_09-08_00_TT.bntx.zs",
+      "deviation": 0.981
+    },
+    {
+      "name": "S_09-09_00_T.bntx.zs",
+      "deviation": 0.626
+    },
+    {
+      "name": "S_10-08_00_TT.bntx.zs",
+      "deviation": 0.918
+    },
+    {
+      "name": "S_10-09_00_T.bntx.zs",
+      "deviation": 0.61
+    },
+    {
+      "name": "S_11-08_00_TT.bntx.zs",
+      "deviation": 0.657
+    },
+    {
+      "name": "S_11-09_00_T.bntx.zs",
+      "deviation": 0.651
+    },
+    {
+      "name": "U_00-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-01_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_01-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_01-01_00.bntx.zs",
+      "deviation": 1.964
+    },
+    {
+      "name": "U_02-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_02-01_00.bntx.zs",
+      "deviation": 3.896
+    },
+    {
+      "name": "U_03-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_03-01_00.bntx.zs",
+      "deviation": 2.491
+    },
+    {
+      "name": "U_04-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_04-01_00.bntx.zs",
+      "deviation": 3.139
+    },
+    {
+      "name": "U_05-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_05-01_00.bntx.zs",
+      "deviation": 1.102
+    },
+    {
+      "name": "U_06-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_06-01_00.bntx.zs",
+      "deviation": 2.865
+    },
+    {
+      "name": "U_07-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_07-01_00.bntx.zs",
+      "deviation": 3.303
+    },
+    {
+      "name": "U_08-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_08-01_00.bntx.zs",
+      "deviation": 3.226
+    },
+    {
+      "name": "U_09-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_09-01_00.bntx.zs",
+      "deviation": 2.565
+    },
+    {
+      "name": "U_10-00_00.bntx.zs",
+      "deviation": 0.003
+    },
+    {
+      "name": "U_10-01_00.bntx.zs",
+      "deviation": 0.915
+    },
+    {
+      "name": "U_11-00_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_11-01_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-02_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-03_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_01-02_00.bntx.zs",
+      "deviation": 2.222
+    },
+    {
+      "name": "U_01-03_00.bntx.zs",
+      "deviation": 0.775
+    },
+    {
+      "name": "U_02-02_00.bntx.zs",
+      "deviation": 4.459
+    },
+    {
+      "name": "U_02-03_00.bntx.zs",
+      "deviation": 3.272
+    },
+    {
+      "name": "U_03-02_00.bntx.zs",
+      "deviation": 4.823
+    },
+    {
+      "name": "U_03-03_00.bntx.zs",
+      "deviation": 3.781
+    },
+    {
+      "name": "U_04-02_00.bntx.zs",
+      "deviation": 3.471
+    },
+    {
+      "name": "U_04-03_00.bntx.zs",
+      "deviation": 3.439
+    },
+    {
+      "name": "U_05-02_00.bntx.zs",
+      "deviation": 3.809
+    },
+    {
+      "name": "U_05-03_00.bntx.zs",
+      "deviation": 3.547
+    },
+    {
+      "name": "U_06-02_00.bntx.zs",
+      "deviation": 4.191
+    },
+    {
+      "name": "U_06-03_00.bntx.zs",
+      "deviation": 3.991
+    },
+    {
+      "name": "U_07-02_00.bntx.zs",
+      "deviation": 3.852
+    },
+    {
+      "name": "U_07-03_00.bntx.zs",
+      "deviation": 4.385
+    },
+    {
+      "name": "U_08-02_00.bntx.zs",
+      "deviation": 3.732
+    },
+    {
+      "name": "U_08-03_00.bntx.zs",
+      "deviation": 4.236
+    },
+    {
+      "name": "U_09-02_00.bntx.zs",
+      "deviation": 4.594
+    },
+    {
+      "name": "U_09-03_00.bntx.zs",
+      "deviation": 3.471
+    },
+    {
+      "name": "U_10-02_00.bntx.zs",
+      "deviation": 2.17
+    },
+    {
+      "name": "U_10-03_00.bntx.zs",
+      "deviation": 2.512
+    },
+    {
+      "name": "U_11-02_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_11-03_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-04_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-05_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_01-04_00.bntx.zs",
+      "deviation": 0.566
+    },
+    {
+      "name": "U_01-05_00.bntx.zs",
+      "deviation": 3.727
+    },
+    {
+      "name": "U_02-04_00.bntx.zs",
+      "deviation": 3.52
+    },
+    {
+      "name": "U_02-05_00.bntx.zs",
+      "deviation": 4.829
+    },
+    {
+      "name": "U_03-04_00.bntx.zs",
+      "deviation": 3.462
+    },
+    {
+      "name": "U_03-05_00.bntx.zs",
+      "deviation": 3.993
+    },
+    {
+      "name": "U_04-04_00.bntx.zs",
+      "deviation": 3.12
+    },
+    {
+      "name": "U_04-05_00.bntx.zs",
+      "deviation": 3.57
+    },
+    {
+      "name": "U_05-04_00.bntx.zs",
+      "deviation": 3.535
+    },
+    {
+      "name": "U_05-05_00.bntx.zs",
+      "deviation": 3.296
+    },
+    {
+      "name": "U_06-04_00.bntx.zs",
+      "deviation": 3.367
+    },
+    {
+      "name": "U_06-05_00.bntx.zs",
+      "deviation": 3.17
+    },
+    {
+      "name": "U_07-04_00.bntx.zs",
+      "deviation": 3.57
+    },
+    {
+      "name": "U_07-05_00.bntx.zs",
+      "deviation": 2.629
+    },
+    {
+      "name": "U_08-04_00.bntx.zs",
+      "deviation": 4.133
+    },
+    {
+      "name": "U_08-05_00.bntx.zs",
+      "deviation": 3.592
+    },
+    {
+      "name": "U_09-04_00.bntx.zs",
+      "deviation": 3.159
+    },
+    {
+      "name": "U_09-05_00.bntx.zs",
+      "deviation": 3.601
+    },
+    {
+      "name": "U_10-04_00.bntx.zs",
+      "deviation": 2.163
+    },
+    {
+      "name": "U_10-05_00.bntx.zs",
+      "deviation": 1.825
+    },
+    {
+      "name": "U_11-04_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_11-05_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-06_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-07_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_01-06_00.bntx.zs",
+      "deviation": 4.086
+    },
+    {
+      "name": "U_01-07_00.bntx.zs",
+      "deviation": 2.919
+    },
+    {
+      "name": "U_02-06_00.bntx.zs",
+      "deviation": 4.092
+    },
+    {
+      "name": "U_02-07_00.bntx.zs",
+      "deviation": 3.778
+    },
+    {
+      "name": "U_03-06_00.bntx.zs",
+      "deviation": 4.105
+    },
+    {
+      "name": "U_03-07_00.bntx.zs",
+      "deviation": 4.112
+    },
+    {
+      "name": "U_04-06_00.bntx.zs",
+      "deviation": 3.374
+    },
+    {
+      "name": "U_04-07_00.bntx.zs",
+      "deviation": 4.0
+    },
+    {
+      "name": "U_05-06_00.bntx.zs",
+      "deviation": 3.161
+    },
+    {
+      "name": "U_05-07_00.bntx.zs",
+      "deviation": 3.041
+    },
+    {
+      "name": "U_06-06_00.bntx.zs",
+      "deviation": 3.23
+    },
+    {
+      "name": "U_06-07_00.bntx.zs",
+      "deviation": 3.267
+    },
+    {
+      "name": "U_07-06_00.bntx.zs",
+      "deviation": 3.792
+    },
+    {
+      "name": "U_07-07_00.bntx.zs",
+      "deviation": 4.795
+    },
+    {
+      "name": "U_08-06_00.bntx.zs",
+      "deviation": 4.117
+    },
+    {
+      "name": "U_08-07_00.bntx.zs",
+      "deviation": 4.472
+    },
+    {
+      "name": "U_09-06_00.bntx.zs",
+      "deviation": 4.589
+    },
+    {
+      "name": "U_09-07_00.bntx.zs",
+      "deviation": 3.173
+    },
+    {
+      "name": "U_10-06_00.bntx.zs",
+      "deviation": 2.55
+    },
+    {
+      "name": "U_10-07_00.bntx.zs",
+      "deviation": 1.33
+    },
+    {
+      "name": "U_11-06_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_11-07_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-08_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_00-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_01-08_00.bntx.zs",
+      "deviation": 2.692
+    },
+    {
+      "name": "U_01-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_02-08_00.bntx.zs",
+      "deviation": 3.192
+    },
+    {
+      "name": "U_02-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_03-08_00.bntx.zs",
+      "deviation": 3.417
+    },
+    {
+      "name": "U_03-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_04-08_00.bntx.zs",
+      "deviation": 3.846
+    },
+    {
+      "name": "U_04-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_05-08_00.bntx.zs",
+      "deviation": 3.38
+    },
+    {
+      "name": "U_05-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_06-08_00.bntx.zs",
+      "deviation": 2.743
+    },
+    {
+      "name": "U_06-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_07-08_00.bntx.zs",
+      "deviation": 2.968
+    },
+    {
+      "name": "U_07-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_08-08_00.bntx.zs",
+      "deviation": 3.471
+    },
+    {
+      "name": "U_08-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_09-08_00.bntx.zs",
+      "deviation": 1.864
+    },
+    {
+      "name": "U_09-09_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_10-08_00.bntx.zs",
+      "deviation": 0.316
+    },
+    {
+      "name": "U_10-09_00.bntx.zs",
+      "deviation": 0.003
+    },
+    {
+      "name": "U_11-08_00.bntx.zs",
+      "deviation": 0.004
+    },
+    {
+      "name": "U_11-09_00.bntx.zs",
+      "deviation": 0.004
+    }
+  ]
+}

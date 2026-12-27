@@ -1,0 +1,76 @@
+/* Each miniature uses the same palette as the application. */
+[data-theme=ocean]{
+ --bg:#101e32;--bg2:#1b2f49;--line:#2c4462;--text:#eff6ff;--mut:#b3c6df;
+ --jade:#79d2ff;--gold:#ffce89;--skyColor:#9cc5ff;--depthColor:#d6bdff
+}
+[data-theme=dusk]{
+ --bg:#241c36;--bg2:#342949;--line:#493a60;--text:#faf3ff;--mut:#cebddc;
+ --jade:#d4b4ff;--gold:#ffcca2;--skyColor:#93d9ff;--depthColor:#ffa9e3
+}
+[data-theme=ember]{
+ --bg:#2b1d1d;--bg2:#3d2b2a;--line:#573c39;--text:#fff3e9;--mut:#d9bdb4;
+ --jade:#ffac8e;--gold:#f6d481;--skyColor:#a8ddf3;--depthColor:#ecb6ee
+}
+[data-theme=parchment]{
+ --bg:#fbf5e7;--bg2:#f2e9d5;--line:#e0d3b8;--text:#382e21;--mut:#685c49;
+ --jade:#116454;--gold:#8a4613;--skyColor:#17638c;--depthColor:#754784
+}
+[data-theme=snow]{
+ --bg:#f8fbff;--bg2:#eaf1fa;--line:#d4e0ef;--text:#172d47;--mut:#495e79;
+ --jade:#0a549c;--gold:#915016;--skyColor:#106784;--depthColor:#764490
+}
+
+:root{color-scheme:dark}
+:root:where([data-theme]:not([data-theme=forest])){
+ --control:var(--bg2);--primary:var(--text);--secondary:var(--mut);
+ --accentText:var(--jade);--goldText:var(--gold);--danger:#ffb4a9;
+ --border:color-mix(in srgb,var(--text) 19%,var(--bg));
+ --edge:color-mix(in srgb,var(--text) 42%,var(--bg));
+ --low:color-mix(in srgb,var(--bg) 80%,black);
+ --selected:color-mix(in srgb,var(--jade) 15%,var(--bg));
+ --selectedLine:color-mix(in srgb,var(--jade) 55%,var(--bg));
+ --hover:color-mix(in srgb,var(--jade) 11%,var(--bg));
+ --accentInk:var(--bg);--accentHover:color-mix(in srgb,var(--jade) 72%,white);
+ --panel:color-mix(in srgb,var(--bg) 97%,transparent);--overlay:var(--panel);
+ --thumb:color-mix(in srgb,var(--jade) 12%,var(--bg2));
+ --thumbGlow:color-mix(in srgb,var(--gold) 19%,var(--bg2));
+ --goldSurface:color-mix(in srgb,var(--gold) 14%,var(--bg));
+ --goldLine:color-mix(in srgb,var(--gold) 55%,var(--bg));
+ background:var(--bg)
+}
+:root:is([data-theme=parchment],[data-theme=snow]){
+ color-scheme:light;--accentInk:white;--low:var(--bg2);--danger:#a33129;
+ --accentHover:color-mix(in srgb,var(--jade) 80%,black);
+ --selected:color-mix(in srgb,var(--jade) 11%,var(--bg));
+ --hover:color-mix(in srgb,var(--jade) 7%,var(--bg));
+ --thumb:color-mix(in srgb,var(--mut) 35%,var(--bg2));
+ --thumbGlow:color-mix(in srgb,var(--gold) 18%,var(--bg2))
+}
+:root[data-theme]:not([data-theme=forest]) :is(.item,.block button+button){border-color:var(--line)}
+:root:is([data-theme=parchment],[data-theme=snow]) :is(.worldIcon,.familyTitle>span){filter:brightness(.51) saturate(1.55)}
+:root:is([data-theme=parchment],[data-theme=snow]) .ic:hover{background:var(--hover)}
+:root:is([data-theme=parchment],[data-theme=snow]) .trackOptions i:before{background:white}
+:root[data-theme]:not([data-theme=forest]) :is(#gainOpen img,.gainRow img){background:var(--thumb)}
+:root[data-theme]:not([data-theme=forest]) .thumb{background:radial-gradient(ellipse at 50% 55%,var(--thumbGlow),var(--thumb))}
+
+#themePanel{display:flex;flex-direction:column;gap:10px}
+#themeOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.themeChoice{
+ display:flex;flex-direction:column;align-items:stretch;gap:0;overflow:hidden;
+ border:1px solid var(--border,#36534e);border-radius:10px;background:var(--bg2)
+}
+.themeSwatch{width:100%;height:clamp(46px,8.5vh,67px)}
+.themeChoice span{display:flex;align-items:center;justify-content:space-between;height:35px;padding:0 11px;font-weight:550;font-size:14px}
+.themeChoice svg.ico{visibility:hidden;width:17px;height:17px;stroke-width:2.6}
+.themeChoice:hover:not(:disabled),.themeChoice.active{border-color:var(--jade);color:var(--jade)}
+.themeChoice.active{box-shadow:inset 0 0 0 1px var(--jade);background:var(--selected,#213d35)}
+.themeChoice.active svg.ico{visibility:visible}
+.themeChoice:focus-visible{outline-offset:2px}
+#themeReset{height:30px;gap:4px;font-size:13px;white-space:nowrap}
+#themeReset svg{width:15px;height:15px}
+#themeHint{color:var(--mut);font-size:12px}
+@media(max-height:510px){
+ #themePanel{gap:8px}
+ .themeSwatch{height:32px}
+ .themeChoice span{height:29px;font-size:13px}
+}

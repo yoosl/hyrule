@@ -1,0 +1,137 @@
+"""WebView language regression with disposable preferences and no game profile."""
+from pathlib import Path
+import json,re,sys,tempfile,time,traceback
+BASE=Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(BASE/'src'),str(BASE/'.build/deps')]
+from client import launch,wait_js
+from service import Atlas,Resources,VERSION,language_at
+from updates import Updates
+
+def check():
+ with tempfile.TemporaryDirectory(dir=BASE/'.build',prefix='languages-') as f:
+    home=Path(f)
+    app=Atlas(Resources(),home,lambda:(home/'empty',None,''))
+    app.updates=Updates(BASE/'.build/out',home,BASE/'.build/out',VERSION)
+    assert app.command('/language',None)=={'language':'zh-CN'}
+    for payload in ({'language':'unknown'},{'language':[]},{'language':'en','x':1}):
+        try:app.command('/language',payload)
+        except ValueError:continue
+        raise AssertionError(payload)
+    result=[]
+    def run(win):
+        js=win.run_js
+        def wait(expr):wait_js(win,expr,26)
+        def capture(name):
+            if '--screens' not in sys.argv:return
+            from System import Action
+            from System.IO import FileStream,FileMode
+            from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat as Format
+            time.sleep(.4)
+            folder=BASE/'.build/screens'
+            folder.mkdir(parents=True,exist_ok=True)
+            stream=FileStream(str(folder/('hyrule-'+name+'.png')),FileMode.Create)
+            jobs=[]
+            def take():jobs.append(win.native.browser.webview.CoreWebView2.CapturePreviewAsync(Format.Png,stream))
+            win.native.Invoke(Action(take))
+            assert jobs[0].Wait(7000)
+            stream.Dispose()
+        def report(target):
+            words=js("document.querySelector("+json.dumps(target)+").innerText")
+            remaining=set(re.findall('[一-鿿]+',words))
+            if remaining:print(target,'Chinese left:',list(remaining)[:24])
+            if '--detail' in sys.argv:print(target,words[:420])
+        try:
+            wait("desk.ready && viewReady && atlasWorld.loaded && $('settingsButton')")
+            def check_title(name):
+                from System import Action
+                titles=[]
+                win.native.Invoke(Action(lambda: titles.append(str(win.native.Text))))
+                assert titles==[name+' '+VERSION],titles
+                assert js("document.title")==titles[0]
+                assert js("document.querySelector('.ts-title').textContent")==name
+                assert js("Array.from(document.querySelectorAll('[data-app-name]')).every(el=>el.textContent===languageUI.brand)")
+            check_title('海拉鲁大陆')
+            js("""void document.fonts.load('24px "Hyrule Heading"','海拉鲁大陆')""")
+            wait("Array.from(document.fonts).some(f=>f.family.includes('Hyrule Heading') && f.status==='loaded')")
+            assert js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
+            # 鲁 needs a separate long horizontal between 田 and 日. The text
+            # and font family alone cannot detect a missing stroke in the WOFF.
+            assert js("""(()=>{
+                const ctx=document.createElement('canvas').getContext('2d')
+                ctx.font='100px "Hyrule Heading"'
+                ctx.fillText('鲁',0,85)
+                const pixels=ctx.getImageData(0,0,100,100).data
+                const ink=y=>Array.from({length:90},(_,x)=>pixels[(y*100+x+5)*4+3]>127)
+                return [55,56,57,58,59,60].some(y=>ink(y).every(Boolean)
+                    && !ink(y-7).some(Boolean) && !ink(y+7).some(Boolean))
+            })()"""),'Missing or merged horizontal stroke in 鲁'
+            capture('title-zh')
+            js("document.documentElement.dataset.theme='parchment'")
+            capture('title-light')
+            js("document.documentElement.dataset.theme='forest'")
+            js("showSettings('appearance')")
+            wait("$('language') && $('language').value==='zh-CN'")
+            capture('zh')
+            js("$('language').value='en';$('language').onchange()")
+            wait("document.documentElement.lang==='en' && $('dialogTitle').textContent==='Settings'")
+            assert language_at(home)=='en'
+            check_title('hyrule')
+            assert not js("getComputedStyle(document.querySelector('.ts-title')).fontFamily.includes('Hyrule Heading')")
+            assert js("Object.keys(settingsSections).length===9")
+            assert js("languageUI.english('监视堡垒')==='Lookout Landing'")
+            unlocalized=js("""(()=>{
+                const texts=[...land.map(v=>v[3]),...atlasWorld.all.map(p=>p.name),...forgeData.materials,
+                    ...items.flatMap(a=>[a.name,a.base?.name,a.set,a.bonus,a.note])]
+                return [...new Set(texts.filter(v=>v&&/[一-鿿]/.test(languageUI.english(v))))].slice(0,15)
+            })()""")
+            assert not unlocalized,unlocalized
+            report('#modal')
+            capture('language')
+            for key in js('Object.keys(settingsSections)'):
+                js("showSettings("+json.dumps(key)+")")
+                report('#settingsPage')
+                assert not re.search('[一-鿿]',js("$('settingsPage').innerText")),key
+                assert js("$('settingsPage').scrollWidth<=$('settingsPage').clientWidth+1"),key
+                if key=='updates':capture('updates')
+            js("$('cancel').click()")
+            wait("$('wardrobeView').textContent==='Wardrobe'")
+            report('#side')
+            report('#map')
+            capture('en')
+            js("$('search').value='Elegant Braid';updateList()")
+            assert js("visible.some(a=>a.id==='Armor_SexyGown_Head')")
+            js("openItem(byId.get('Armor_SexyGown_Head'))")
+            wait("$('record').innerText.includes('Elegant Braid')")
+            report('#record')
+            capture('gear')
+            js("back(true);$('reset').click();$('worldView').click();$('worldSearch').value='Lookout Landing';worldRefresh(true)")
+            wait("atlasWorld.matches.length>0")
+            report('#worldPanel')
+            js("openForge('bag')")
+            wait("$('matQuery')")
+            report('#forgePanel')
+            js("showHelp()")
+            wait("$('helpSettings')")
+            assert 'Start here' in js("$('dialogBody').innerText")
+            js("$('release').click()")
+            wait("$('dialogTitle').textContent==='Changelog'")
+            assert not re.search('[一-鿿]',js("$('dialogBody').innerText"))
+            js("$('cancel').click();location.reload()")
+            time.sleep(.9)
+            wait("typeof languageUI!=='undefined' && languageUI.locale==='en' && atlasWorld.loaded")
+            check_title('hyrule')
+            js("showSettings('save');$('language').value='zh-CN';$('language').onchange()")
+            wait("$('dialogTitle').textContent==='设置中心' && $('wardrobeView').textContent==='服装图鉴'")
+            js("showSettings('appearance')")
+            wait("$('themeOptions').innerText.includes('海拉鲁绿')")
+            assert language_at(home)=='zh-CN'
+            assert js("document.documentElement.lang==='zh-CN'")
+            check_title('海拉鲁大陆')
+            assert not re.search(r'(?<![A-Za-z])(?!(?:F6|F7)\b)[A-Z]\d+', (BASE/'更新日志.md').read_text('utf8'))
+            result.append('ok')
+        except Exception:result.append(traceback.format_exc())
+        finally:win.destroy()
+    launch(app,run,True)
+    assert result==['ok'],result
+    print('PASS Chinese, English, nine settings pages, gear, world, materials, help, changelog, reload and switch back')
+if __name__=='__main__':check()

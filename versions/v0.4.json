@@ -1,0 +1,28 @@
+{
+  "version": "v0.4",
+  "platform": "Windows x64",
+  "entry": "王国之泪实时地图-v0.4.exe",
+  "sha256": "0417fddf6d579f766e373cf361a6713c067ff0c6a6eefa5ccc6085c53b0d0256",
+  "archive": "发行包/王国之泪实时地图-v0.4.zip",
+  "archive_sha256": "d613f764d59d5db316a0712372813ada7e0e2721ac0a8cefd4edfc5c2e617a9e",
+  "assets_sha256": "8d5d34f89da20f320ed441a9e97b0629de4595e29a6495fd31e8c168fc83db5a",
+  "changelog_sha256": "bd618e3ab0bf7d81e17ddb1c713e2152ce242c2570d09255fbd8d5ca936318bc",
+  "hd_sha256": {
+    "depths-0.zip": "a4015ae4e2d2361508b8b8379bb7400da8c9d88e524aa6f5df8f36dd969581ca",
+    "depths-1.zip": "36e275cf72c8ef87a87b4a0930e776426fac2c19b9535f102afc315cebb76dde",
+    "depths-2.zip": "3765c11804b220f4849439271a2ea249dc45f9849bdf214b4edf193bd93af4c6",
+    "depths-3.zip": "3a25f7b016dc07a707026b930ab800e2ca3f2bd5f46b8dce32d08342f12192d2",
+    "depths-4.zip": "5e2b7ae87291b1bfb95296e07de11100afdb131a055fa735e0b1065ca1d899ba",
+    "ground-0.zip": "e4c95ec828ac1454eab52df91bdb1421270c82d6bf4ca74e421b9ebcd3591cc2",
+    "ground-1.zip": "1c31b92738364a59ca9228549155d2d8fa429226f35784a36472964bc66dc8c3",
+    "ground-2.zip": "4e8dc4cbd088a70f16ca9de40e07d9bfb9fed3058d057fed054ea9f7023fbb87",
+    "ground-3.zip": "234bde80af5790d0ce2e718315c7e268d4c7eb403b7af51dc60410950cf6f974",
+    "ground-4.zip": "cec9897c34d5b828e554ec783034fec4041f26696eda5b47212a1e4306ce6c4a",
+    "sky-0.zip": "4e64af5238be299ba70db2eb2d46047cbffadb331328c5adf272c3d5cf55472a",
+    "sky-1.zip": "8a92858c51a05326994e64633151ee91e9eae210694cd62f32fdeec55708e7ef",
+    "sky-2.zip": "246f009772f237496071e21e582d832553f21746bc10210918e6917864a338cb",
+    "sky-3.zip": "88727b7982f522c908cd3cb32f9f6056f07033d25550397b1bce48c0f58a8920",
+    "sky-4.zip": "d4389e0d3d12676ed952f410e5c00d4c3c21c9a5bb0e2a5e19ae747d23577cc6"
+  },
+  "revision": "A7"
+}

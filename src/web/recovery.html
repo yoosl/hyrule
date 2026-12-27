@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地图资源修复</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102322;color:#ebf4ec;font:14px/1.65 "Microsoft YaHei UI",sans-serif;padding:24px 28px}
+small{color:#9bd8c3;font-weight:600;letter-spacing:.08em}
+h1{font-size:22px;margin:5px 0 12px}
+section{padding:14px 16px;background:#18332f;border:1px solid #38574f;border-radius:10px;overflow-wrap:anywhere}
+#files{color:#e4c880;max-height:80px;overflow:auto;font:13px/1.5 Consolas,monospace;white-space:pre-line}
+#files:not(:empty){margin-top:6px}
+footer{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 12px}
+button{font:inherit;padding:6px 14px;color:inherit;background:transparent;border:1px solid #50796e;border-radius:7px;cursor:pointer}
+button:hover{background:#284c43}
+#go{background:#9bd8c3;color:#102322;font-weight:650}
+button:disabled{opacity:.55;cursor:default}
+p{color:#b3c9c2;font-size:13px;overflow-wrap:anywhere;margin:4px 0}
+progress{width:100%;accent-color:#9bd8c3}
+</style>
+<small data-app-name translate="no"></small>
+<h1>修复地图资源</h1>
+<section>
+<div role="status" id="status">正在检查资源…</div>
+<div id="files"></div>
+<progress hidden id="progress"></progress>
+</section>
+<footer>
+<button id="go" hidden></button>
+<button onclick="run('repairZip')">选择完整 ZIP</button>
+<button onclick="run('folder')">选择发布目录</button>
+<button onclick="run('scan')">重新校验</button>
+</footer>
+<p id="source"></p>
+<p>只恢复当前版本清单中的资源。可使用 v1.0 K12 完整包补齐相同文件。修复不会更改存档和收集进度。</p>
+<!--locale-->
+<script>
+const el=id=>document.getElementById(id)
+let timer,seq=0
+async function run(action){
+ const serial=++seq
+ clearTimeout(timer)
+ try{
+  const s=await window.pywebview.api.command(action)
+  if(serial!==seq)return
+  const phase=s.phase,busy=['downloading','checking','installing'].includes(phase)
+  const go=el('go'),bar=el('progress')
+  el('status').textContent=s.message
+  el('files').textContent=['available','paused','downloading'].includes(phase)?s.damaged.join('\n'):''
+  el('source').textContent='更新源　'+(s.source||'本地清单')
+  for(const button of document.querySelectorAll('button'))button.disabled=busy
+  go.hidden=!['available','downloading','paused','healthy','repaired'].includes(phase)
+  go.disabled=false
+  go.textContent=({available:'开始修复',downloading:'暂停',paused:'继续修复',healthy:'打开地图',repaired:'打开地图'})[phase]
+  if(phase==='available'&&s.needsSource)go.hidden=true
+  go.onclick=()=>run(phase==='downloading'?'pause':['healthy','repaired'].includes(phase)?'reopen':'download')
+  bar.hidden=!['downloading','paused'].includes(phase)
+  if(!bar.hidden){bar.max=s.total;bar.value=s.done}
+  if(busy)timer=setTimeout(()=>run('status'),300)
+ }catch{el('status').textContent='暂时无法操作，请重新校验。'}
+}
+window.addEventListener('pywebviewready',()=>run('startup'))
+</script></html>

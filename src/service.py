@@ -1,0 +1,551 @@
+"""本机地图服务。游戏存档由 saves.py 只读打开，进度文件独立保存。"""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs
+import base64, hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
+
+from saves import Monitor,automatic
+from realtime import LiveTracker
+from trails import Trails
+from navigation import Navigation
+from updates import Updates
+from atlas_data import data_folder, inventory, resolve_files
+
+ROOT=Path(sys._MEIPASS) if getattr(sys,'frozen',False) else Path(__file__).resolve().parent.parent
+HOME=Path(sys.executable).parent if getattr(sys,'frozen',False) else ROOT
+VERSION=(ROOT/'VERSION').read_text('utf8').strip()
+DISPLAY_NAMES={'zh-CN':'海拉鲁大陆','en':'hyrule'}
+
+def window_title(language):
+    return DISPLAY_NAMES[language]+' '+VERSION
+
+TITLE=window_title('zh-CN')
+DATA=data_folder(HOME)
+WEB=ROOT/'src/web'
+
+def compact(obj):
+    return json.dumps(obj,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+
+def language_assets(full=True):
+    tables={'englishUI':'en.json','englishNames':'names.en.json','englishHistory':'history.en.json'}
+    data=''.join('<script type="application/json" id="'+key+'">'+
+                 compact(json.loads((WEB/file).read_text('utf8')) if full or key=='englishUI' else {})+'</script>'
+                 for key,file in tables.items())
+    return data+'<script type="application/json" id="appNames">'+compact(DISPLAY_NAMES)+'</script><script>'+(WEB/'i18n.js').read_text('utf8')+'</script>'
+
+def language_at(home):
+    try:
+        if json.loads((home/'language.json').read_text('utf8'))=={'language':'en'}:return 'en'
+    except (OSError,ValueError):pass
+    return 'zh-CN'
+
+def release_notes():
+    history=[]
+    for line in (ROOT/'更新日志.md').read_text('utf8').splitlines():
+        line=line.strip()
+        if line.startswith('## '):
+            history.append(dict(version=line[3:].strip(),intro='',items=[]))
+        elif history and line.startswith('- '):
+            history[-1]['items'].append(line[2:])
+        elif history and line:
+            history[-1]['intro']+=line
+    if not history or history[0]['version']!=VERSION or any(not r['items'] for r in history):
+        raise ValueError('请核对更新日志中的版本和条目。')
+    return history
+
+THEMES={'forest':'海拉鲁绿','ocean':'深海蓝','dusk':'暮光紫','ember':'赤陶红','parchment':'古卷米白','snow':'雪原白'}
+
+class Resources:
+    def __init__(self):
+        if getattr(sys,'frozen',False):
+            expected=json.loads((ROOT/'resources.json').read_text('utf8'))
+            files=resolve_files(DATA,expected)
+        else:
+            expected=inventory(DATA)
+            files={k:DATA/k for k in expected}
+        self.shared=dict(files=len(files),bytes=sum(p.stat().st_size for p in files.values()),
+                         updated=sum(p!=DATA/k for k,p in files.items()))
+        self.manifest=expected
+        self.images={}
+        tiles={}
+        with zipfile.ZipFile(files['images.zip']) as archive:
+            for key in archive.namelist():
+                uri='/image/'+key
+                if key.startswith('tiles/'):
+                    tiles[key[6:].rsplit('.',1)[0]]=uri
+                self.images[uri]=(archive.read(key),'image/webp' if key.endswith('.webp') else 'image/png')
+        # Index only the expected map tiles. ZipFile.read locks shared file access.
+        self.hd={}
+        for layer in ('ground','sky','depths'):
+            for stripe in range(5):
+                pack=zipfile.ZipFile(files[f'hd/{layer}-{stripe}.zip'])
+                for y in range(stripe*10,stripe*10+10):
+                    for x in range(60):
+                        name=f'{x}_{y}.webp'
+                        self.hd[f'/hd/{layer}/{name}']=(pack,pack.getinfo(name))
+        self.lookup=json.loads(files['lookup.json'].read_text('utf8'))
+        shop=json.loads(files['workshop.json'].read_text('utf8'))
+        self.lookup.update(ranks=shop['ranks'],materials=shop['materials'])
+        self.materials=set(shop['materials'].values())
+        self.items=json.loads(files['items.json'].read_text('utf8'))
+        self.valid={a['id'] for a in self.items if a['status']!='addon'}
+        self.wardrobe=json.loads(files['wardrobe.json'].read_text('utf8'))
+        if self.wardrobe.keys()!={a['id'] for a in self.items if a['status'] in ('zgw','base')}:
+            raise RuntimeError('服装强化索引与图鉴不一致。')
+        for item in self.items:
+            if item['image'] not in self.images or ('base' in item and item['base']['image'] not in self.images):
+                raise RuntimeError('服装图标缺失。')
+        web_files={'font':'font.css','license':'OFL.txt','css':'ui.css','livecss':'live.css',
+               'themesjs':'themes.js','themescss':'themes.css',
+               'settingsjs':'settings.js','settingscss':'settings.css',
+               'guidancejs':'guidance.js','guidancecss':'guidance.css',
+               'desktopjs':'desktop.js','desktopcss':'desktop.css',
+               'wardrobejs':'wardrobe.js','wardrobecss':'wardrobe.css',
+               'navcss':'navigation.css','navjs':'navigation.js','camerajs':'camera.js',
+               'worldjs':'world.js','worldcss':'world.css',
+               'trailjs':'trails.js','trailcss':'trails.css',
+               'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
+        web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
+        parts={k:(WEB/v).read_text('utf8') for k,v in web_files.items()}
+        parts.update(shared=compact(self.shared),forge=compact(dict(materials=sorted(self.materials),sources=shop['sources'])),wardrobe=compact(self.wardrobe),themes=compact(THEMES),lookup=compact(self.lookup),items=compact(self.items),tiles=compact(tiles),changes=compact(release_notes()),
+                     land=compact(json.loads(files['land.json'].read_text('utf8'))),version=VERSION)
+        parts.update(brand=DISPLAY_NAMES['zh-CN'],languages=language_assets(),
+                     titlefont=base64.b64encode((WEB/'heading.woff').read_bytes()).decode('ascii'),
+                     localecss=(WEB/'language.css').read_text('utf8'),
+                     helpenglish=(WEB/'help.en.html').read_text('utf8'))
+        page=(WEB/'page.html').read_text('utf8')
+        self.page=re.sub(r'@@([a-z]+)@@',lambda m:parts[m[1]],page).encode('utf8')
+        self.world=files['world.json'].read_bytes()
+        rows=json.loads(self.world)['rows']
+        self.categories=set(rows)|{'base','zgw'}
+        checks={0:{},6:{},32:{}}
+        rules=json.loads(files['world_state.json'].read_text('utf8'))
+        for i,(kind,key,value) in enumerate(rules,1):
+            assert int(key) not in checks[kind]
+            checks[kind][int(key)]=(i,value)
+        self.lookup['world']=checks
+        travel={}
+        for category in ('shrine','root','tower'):
+            for *_,rule in rows[category]:
+                value=rules[rule-1][2]
+                # Enum values from the 1.4.3 GameDataList for Open, Enter, Clear.
+                travel[rule]=(404286466,2121473774,value) if category=='shrine' else (value,)
+        self.lookup['travel']=travel
+
+def atomic_json(target,data):
+    target.parent.mkdir(parents=True,exist_ok=True)
+    raw=json.dumps(data,ensure_ascii=False,indent=2).encode('utf8')
+    temp=None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent,delete=False,suffix='.tmp') as f:
+            temp=Path(f.name)
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp,target)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+class Tracking:
+    """Keep preferences and observed gains away from manual export and game files."""
+    defaults=dict(follow=False,autoLayer=True,popup=True,realtime=True,record=True)
+
+    def __init__(self,home,items):
+        self.path=home/'存档联动.json'
+        self.options=self.defaults.copy()
+        self.log=[]
+        self.baseline=None
+        self.warn=False
+        self.ids={a['id'] for a in items if a['status'] in ('base','zgw')}
+        try:
+            if self.path.is_file():
+                raw=json.loads(self.path.read_text('utf-8-sig'))
+                config=raw.get('options',{})
+                self.options.update({k:config[k] for k in self.defaults if type(config.get(k)) is bool})
+                self.log=[v for v in raw.get('entries',[]) if isinstance(v,dict) and v.get('id') in self.ids
+                          and type(v.get('ms')) is int and 0<v['ms']<8640000000000000
+                          and isinstance(v.get('scope'),str) and isinstance(v.get('slot'),str)][:500]
+        except (OSError,ValueError,TypeError,AttributeError):
+            self.warn=True
+
+    def persist(self):
+        try:
+            atomic_json(self.path,dict(options=self.options,entries=self.log))
+            self.warn=False
+        except OSError:
+            self.warn=True
+
+    def preferences(self,options=None):
+        if options is not None:
+            if not isinstance(options,dict) or set(options)!=set(self.defaults) or any(type(v) is not bool for v in options.values()):
+                raise ValueError('联动设置无效。')
+            self.options=options.copy()
+            self.persist()
+        return dict(options=self.options,warn=self.warn)
+
+    def observe(self,result,monitor,choice):
+        if 'error' in result:
+            return result
+        active=result['active']
+        source=monitor.custom if active['group'].startswith('p0u') and monitor.custom else monitor.root
+        scope=hashlib.sha256((os.path.normcase(str(source))+'|'+active['group']).encode('utf8')).hexdigest()[:24]
+        ms=active['ms']
+        found={name.removesuffix('_B') for name in result['owned']+result['opened']}
+        if 'Armor_1152_Head' in found:
+            found.add('Armor_001_Head')
+        found &= self.ids
+        previous=self.baseline
+        self.baseline=(scope,choice,ms,found)
+        additions=[]
+        if previous and previous[:2]==(scope,choice) and ms>previous[2]:
+            seen={(v['id'],v['ms']) for v in self.log if v['scope']==scope}
+            additions=[i for i in sorted(found-previous[3]) if (i,ms) not in seen]
+            if additions:
+                self.log=[dict(id=i,ms=ms,slot=active['slot'],scope=scope) for i in additions]+self.log
+                del self.log[500:]
+                self.persist()
+        result['recent']=[dict(id=v['id'],ms=v['ms'],slot=v['slot']) for v in self.log if v['scope']==scope]
+        result['gained']=additions
+        result['historyWarning']=self.warn
+        return result
+
+class Atlas:
+    def __init__(self,resources,home,discover=None):
+        self.assets=resources
+        self.home=home
+        self.marks=home/'手动进度.json'
+        self.layers=home/'地图分类.json'
+        self.theme=home/'界面主题.json'
+        self.window_file=home/'桌面窗口.json'
+        self.workplans=home/'强化清单'
+        self.desktop=None
+        self.desktop_error=None
+        self.navigation=Navigation(home,resources)
+        self.monitor=Monitor(resources.lookup,discover or (lambda:automatic(HOME)))
+        self.tracking=Tracking(home,resources.items)
+        self.live=LiveTracker()
+        self.trail=Trails(home)
+        self.next_sample=0
+        self.current=None
+        self.lock=threading.Lock()
+        self.choose=None
+        self.updates=Updates(HOME,home,ROOT,VERSION)
+
+    def checked(self,payload):
+        if type(payload) is not dict or payload.get('atlas')!='ZGW-1.1.0' or type(payload.get('labels')) is not bool:
+            raise ValueError('备份格式不受支持。')
+        out=dict(atlas=payload['atlas'],labels=payload['labels'])
+        for field in ('found','stars'):
+            ids=payload.get(field)
+            if not isinstance(ids,list) or len(ids)>5000 or not all(isinstance(i,str) and i in self.assets.valid for i in ids):
+                raise ValueError('备份中有无法识别的服装。')
+            out[field]=list(dict.fromkeys(ids))
+        return out
+
+    def preferences(self,update=None):
+        with self.lock:
+            if update is not None:
+                atomic_json(self.marks,self.checked(update))
+                return {'ok':True}
+            if not self.marks.is_file():
+                return {}
+            return self.checked(json.loads(self.marks.read_text('utf-8-sig')))
+
+    def state(self,choice):
+        with self.lock:
+            result=self.monitor.get(choice)
+            self.tracking.observe(result,self.monitor,choice)
+            if 'active' in result:
+                self.current=self.monitor.last,self.monitor.origin,result.get('position')
+                result['workScope']=self.tracking.baseline[0]
+                result['trail']=self.trail.bind(self.tracking.baseline[0],self.monitor.last)
+            elif self.current and self.current[0][0]!=choice:
+                self.current=None
+                self.trail.detach()
+            return result
+
+    def player(self,background=False):
+        with self.lock:
+            if not self.tracking.options['realtime']:
+                return {'status':'off'}
+            if not self.current:
+                return {'status':'waiting'}
+            now=time.monotonic()
+            recording=self.tracking.options['record']
+            if background and (not recording or now<self.next_sample):
+                return
+            sample=self.live.sample(*self.current)
+            self.next_sample=now+(.24 if sample['status']=='live' else 1.2)
+            if recording:
+                self.trail.observe(sample,now)
+            return dict(sample,trailCursor=self.trail.cursor)
+
+    def workplan(self,obj):
+        if type(obj) is not dict or set(obj) not in ({'scope'},{'scope','gear','extra'}):
+            raise ValueError('无效强化清单')
+        scope=obj['scope']
+        if not isinstance(scope,str) or scope!='manual' and (
+            not re.fullmatch(r'[0-9a-f]{24}',scope) or not self.tracking.baseline or self.tracking.baseline[0]!=scope):
+            raise ValueError('玩家已切换')
+        dest=self.workplans/(scope+'.json')
+        saving='gear' in obj
+        if not saving:
+            if not dest.exists():return dict(scope=scope,gear={},extra={})
+            obj=json.loads(dest.read_text('utf8'))
+        if not isinstance(obj,dict) or set(obj)!={'scope','gear','extra'} or obj['scope']!=scope:
+            raise ValueError('清单不匹配')
+        gear=obj['gear']
+        extra=obj['extra']
+        if not isinstance(gear,dict) or not isinstance(extra,dict):
+            raise ValueError('无效目标')
+        for ident,v in gear.items():
+            if (type(v) is not list or len(v)!=2 or v[0] not in ('base','zgw') or type(v[1]) is not int or
+                    not 1<=v[1]<=len(self.assets.wardrobe.get(ident,{}).get(v[0],{}).get('levels',[]))):
+                raise ValueError('无效强化等级')
+        if any(k not in self.assets.materials or type(n) is not int or not 1<=n<=99999 for k,n in extra.items()):
+            raise ValueError('无效数量')
+        if saving:
+            atomic_json(dest,obj)
+        return obj
+
+    def command(self,path,payload):
+        if path=='/updates':
+            return self.updates.command(payload)
+        if path=='/workplan':
+            with self.lock:
+                return self.workplan(payload)
+        if path=='/desktop':
+            if payload is None:
+                key,value='read',''
+            else:
+                if type(payload) is not dict or set(payload)!={'key','value'}:
+                    raise ValueError('窗口设置有误')
+                key,value=payload['key'],payload['value']
+                if type(key) is not str:
+                    raise ValueError('窗口设置有误')
+                if key in ('top','mini','pass','remember','tray','flight','wheel','inertia','smooth','beacon'):
+                    valid=type(value) is bool
+                elif key in ('speed','opacity'):
+                    valid=type(value) is int and (50<=value<=200 if key=='speed' else 20<=value<=100)
+                elif key in ('center','recover','resetMotion','drag','resize'):
+                    valid=value is True
+                elif key in ('key0','key1','key2','key3','key4','screen'):
+                    valid=type(value) is str and len(value)<=64
+                elif key=='beaconData':
+                    valid=(type(value) is list and len(value)==4 and
+                           all(type(s) is str and len(s)<=120 and not any(ord(c)<32 for c in s)
+                               for s in value[:3]) and type(value[3]) is int and -1<=value[3]<=359)
+                    if valid:
+                        value=compact(value)
+                else:
+                    valid=False
+                if not valid:
+                    raise ValueError('无效窗口设置')
+            if self.desktop is None:
+                return {'unavailable':True}
+            # Invoke on WinForms without holding the save monitor lock.
+            return json.loads(self.desktop.Command(key,str(value)))
+        if path in self.navigation.files:
+            with self.lock:
+                return self.navigation.handle(path,payload,atomic_json)
+        if path=='/language':
+            if payload is None:return dict(language=language_at(self.home))
+            if type(payload)!=dict or set(payload)!={'language'} or payload['language'] not in ('zh-CN','en'):
+                raise ValueError('Unsupported language')
+            with self.lock:atomic_json(self.home/'language.json',payload)
+            if self.desktop is not None:
+                lang=payload['language']
+                self.desktop.SetLanguage(lang,DISPLAY_NAMES[lang],VERSION)
+            return payload
+        if path=='/theme':
+            with self.lock:
+                if payload is None:
+                    try:
+                        value=json.loads(self.theme.read_text('utf-8-sig'))
+                        if isinstance(value,dict) and isinstance(value.get('theme'),str) and value['theme'] in THEMES:
+                            return {'theme':value['theme']}
+                    except (OSError,ValueError,TypeError):
+                        pass
+                    return {'theme':'forest'}
+                if (not isinstance(payload,dict) or set(payload)!={'theme'}
+                        or not isinstance(payload['theme'],str) or payload['theme'] not in THEMES):
+                    raise ValueError('配色主题无效')
+                atomic_json(self.theme,payload)
+                return {'ok':True}
+        if path=='/layers':
+            with self.lock:
+                if payload is None:
+                    return json.loads(self.layers.read_text('utf8')) if self.layers.is_file() else {}
+                if (not isinstance(payload,dict) or set(payload)!={'show','hide'} or type(payload['hide'])!=bool
+                        or not isinstance(payload['show'],list) or len(payload['show'])>len(self.assets.categories)
+                        or any(k not in self.assets.categories for k in payload['show'])):
+                    raise ValueError('地图分类无效')
+                atomic_json(self.layers,payload)
+                return {'ok':True}
+        if path=='/clear-trail':
+            with self.lock:
+                return self.trail.clear(payload)
+        if path=='/release-player':
+            with self.lock:
+                self.current=None
+                self.trail.detach()
+                self.live.close()
+                return {'ok':True}
+        if path=='/tracking':
+            with self.lock:
+                result=self.tracking.preferences(payload)
+                if not (result['options']['record'] and result['options']['realtime']):
+                    self.trail.interrupt()
+                if not result['options']['realtime']:
+                    self.live.close()
+                return result
+        if path=='/prefs':
+            return self.preferences(payload)
+        if path=='/select':
+            if not isinstance(payload,dict) or set(payload)!={'mode'} or payload['mode'] not in ('auto','folder','file'):
+                raise ValueError('请选择存档来源。')
+            mode=payload['mode']
+            selection=None if mode=='auto' else self.choose(mode,self.monitor.root)
+            with self.lock:
+                result=self.monitor.select(mode,selection)
+                if result.get('ok'):
+                    self.current=None
+                    self.trail.detach()
+                    self.live.close()
+                    self.tracking.baseline=None
+                return result
+        if path=='/export':
+            backup=self.checked(payload)
+            location=self.choose('export',Path.home()/'Documents')
+            if not location:
+                return {'cancelled':True}
+            protected=(self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.layers,self.theme,self.home/'language.json',self.window_file,*self.navigation.files.values())
+            if (location.suffix.casefold()!='.json' or location.is_symlink() or
+                    location.resolve().is_relative_to(DATA.resolve()) or
+                    any(location.resolve().is_relative_to((HOME/sub).resolve()) for sub in ('Update','Backup','UpdateFeed')) or
+                    location.resolve().is_relative_to(self.workplans.resolve()) or
+                    location.resolve() in {p.resolve() for p in protected}):
+                raise ValueError('请另选一个 .json 备份文件。')
+            atomic_json(location,backup)
+            return {'ok':True}
+        raise ValueError('操作不受支持。')
+
+class Server(ThreadingHTTPServer):
+    daemon_threads=True
+    allow_reuse_address=False
+    request_queue_size=64
+    def __init__(self,atlas):
+        self.atlas=atlas
+        self.secret=secrets.token_urlsafe(32)
+        super().__init__(('127.0.0.1',0),Handler)
+        self.host='127.0.0.1:'+str(self.server_port)
+        self.origin='http://'+self.host
+        self.url=self.origin+'/#'+self.secret
+
+    def service_actions(self):
+        # The browser suspends its location polling while the window is minimized.
+        if self.atlas.current and time.monotonic()>=self.atlas.next_sample:
+            self.atlas.player(background=True)
+
+    def server_close(self):
+        super().server_close()
+        with self.atlas.lock:
+            self.atlas.current=None
+            self.atlas.trail.close()
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def handle(self):
+        # WebView2 can cancel a keep-alive connection when hiding or resizing the form.
+        try:
+            super().handle()
+        except (ConnectionError,TimeoutError):
+            pass
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(12)
+
+    def log_message(self,*a):
+        pass
+
+    def send(self,body=b'',mime='application/json; charset=utf-8',status=200):
+        if not isinstance(body,bytes):
+            body=compact(body).encode('utf8')
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','private, max-age=3600' if mime.startswith('image/') else 'no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Cross-Origin-Resource-Policy','same-origin')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def route(self,post):
+        srv=self.server
+        url=urlsplit(self.path)
+        if self.headers.get('Host')!=srv.host or self.headers.get('Origin',srv.origin)!=srv.origin:
+            return self.send(status=403)
+        app=srv.atlas
+        if not post and url.path=='/':
+            return self.send(app.assets.page,'text/html; charset=utf-8')
+        if not post and url.path in app.assets.images:
+            return self.send(*app.assets.images[url.path])
+        if not post and url.path in app.assets.hd:
+            pack,entry=app.assets.hd[url.path]
+            return self.send(pack.read(entry),'image/webp')
+        if not secrets.compare_digest(self.headers.get('X-Atlas-Session','').encode(),srv.secret.encode()):
+            return self.send(status=403)
+        if not post and url.path=='/state':
+            choice=parse_qs(url.query).get('slot',['auto'])[0]
+            if not re.fullmatch(r'auto|p\d{1,2}u\d{1,3}(s\d{2})?',choice):
+                return self.send(status=400)
+            return self.send(app.state(choice))
+        if not post and url.path=='/tracking':
+            return self.send(app.command('/tracking',None))
+        if not post and url.path=='/world' and not url.query:
+            return self.send(app.assets.world)
+        if not post and url.path in ('/layers','/theme','/language','/navigation','/view','/guidance','/desktop') and not url.query:
+            return self.send(app.command(url.path,None))
+        if not post and url.path=='/prefs':
+            return self.send(app.preferences())
+        if not post and url.path=='/player' and not url.query:
+            return self.send(app.player())
+        if not post and url.path=='/trail':
+            query=parse_qs(url.query,keep_blank_values=True)
+            mode=query.get('mode',[''])[0]
+            since=query.get('since',['0'])[0]
+            if (set(query)-{'mode','since'} or mode not in ('game','live') or
+                    not re.fullmatch(r'[0-9]{1,18}',since)):
+                return self.send(status=400)
+            with app.lock:
+                result=app.trail.read(mode,int(since))
+            return self.send(result)
+        if post and url.path in ('/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/language','/navigation','/view','/guidance','/desktop') and not url.query:
+            size=int(self.headers.get('Content-Length','0'))
+            if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
+                    self.headers.get('Content-Type')=='application/json'):
+                return self.send(status=403)
+            return self.send(app.command(url.path,json.loads(self.rfile.read(size).decode('utf8'))))
+        return self.send(status=404)
+
+    def dispatch(self,post):
+        try:
+            self.route(post)
+        except (ConnectionError,TimeoutError):
+            pass
+        except (ValueError,UnicodeError,TypeError):
+            self.send({'error':'请检查 JSON 文件格式或存档来源。'},status=400)
+        except OSError:
+            self.send({'error':'文件暂不可用，请检查位置和目录权限。'},status=500)
+        except Exception:
+            self.send({'error':'操作失败，请稍后重试。'},status=500)
+
+    def do_GET(self):
+        self.dispatch(False)
+
+    def do_POST(self):
+        self.dispatch(True)
