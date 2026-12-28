@@ -1,7 +1,7 @@
-// One height texture, instanced grid strips, and bounded texture caches.
+// Coarse and regional height grids, instanced strips and bounded texture caches.
 // Level 3 stays resident under the detailed tiles, even while the camera moves.
 function makeReliefRenderer(canvas,field,quality){
- const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:true,stencil:false,premultipliedAlpha:false})
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:false})
  if(!gl||gl.isContextLost())throw Error('WebGL2')
  const preset={
   low:[1,1.2,64,10,4.5],medium:[1.35,2,92,20,3.2],
@@ -19,8 +19,14 @@ function makeReliefRenderer(canvas,field,quality){
  shader(gl.VERTEX_SHADER,`#version 300 es
  precision highp float;
  uniform highp sampler2D heights;
+ uniform highp sampler2D samples;
+ uniform bool fine;
+ uniform vec2 corner;
  layout(location=0) in vec4 slab;
- uniform bool floating;
+ uniform bool floating,voidWall,outcrop;
+ uniform vec2 rockOrigin;
+ uniform vec3 rockWindow;
+ uniform int subdivision;
  uniform ivec3 grid;
  uniform vec4 rotation;
  uniform vec3 center;
@@ -31,13 +37,26 @@ function makeReliefRenderer(canvas,field,quality){
  out float grade;
  flat out float part;
  float heightAt(ivec2 p){
+   if(fine)return texelFetch(samples,clamp(p,ivec2(0),textureSize(samples,0)-1),0).r;
    return texelFetch(heights,clamp(p,ivec2(0),ivec2(1199,999)),0).r;
  }
  void main(){
    ivec2 cell=ivec2(gl_VertexID/2,gl_InstanceID+gl_VertexID%2);
    ivec2 p=min(grid.xy+cell*grid.z,ivec2(1199,999));
-   mapUV=floating?slab.xy:vec2(p)*10.0+5.0;
-   float z=floating?slab.z:heightAt(p);
+   if(fine)p=min(grid.xy+cell*grid.z,textureSize(samples,0)-1);
+   mapUV=(floating||voidWall)?slab.xy:(fine?corner+vec2(p)*(10./float(subdivision)):vec2(p)*10.0+5.0);
+   float z=(floating||voidWall)?slab.z:heightAt(p);
+   if(outcrop){
+     mapUV=rockOrigin+slab.xy/32.;z=slab.z/32.;
+     vec2 edge=mapUV-rockWindow.xy;
+     edge=min(edge,rockWindow.zz-edge);
+     float border=min(edge.x,edge.y);
+     if(border<50.){
+       ivec2 local=ivec2(clamp((mapUV-corner)*1.6,vec2(0.),vec2(textureSize(samples,0)-1)));
+       float bed=texelFetch(samples,local,0).r;
+       z=mix(bed-.1,z,smoothstep(0.,50.,border));
+     }
+   }
    altitude=z;
    part=floating?1.+slab.w:0.;
    vec2 d=vec2(mapUV.x-6000.,5000.-mapUV.y)-center.xy;
@@ -46,6 +65,13 @@ function makeReliefRenderer(canvas,field,quality){
    float up=(z-center.z)*scale.z;
    gl_Position=vec4(x*scale.x,(y*rotation.z+up*rotation.w)*scale.y,
                     (y*rotation.w-up*rotation.z)/22000.,1.);
+   if(outcrop){
+     part=-1.;
+     grade=1.-smoothstep(.29,.86,floor(slab.w/256.)/127.);
+     light=mod(slab.w,256.)/128.;
+     return;
+   }
+   if(voidWall){part=3.;grade=slab.w;light=1.;return;}
    if(floating){
      light=mix(1.06,.72,slab.w);
      grade=slab.w;
@@ -55,12 +81,13 @@ function makeReliefRenderer(canvas,field,quality){
    // cast soft shadows into neighbouring valleys as well as facing slopes.
    float dx=heightAt(p+ivec2(1,0))-heightAt(p-ivec2(1,0));
    float dy=heightAt(p-ivec2(0,1))-heightAt(p+ivec2(0,1));
+   if(fine){dx*=float(subdivision);dy*=float(subdivision);}
    vec3 normal=normalize(vec3(-dx*scale.z,-dy*scale.z,20.));
    grade=smoothstep(13.,43.,length(vec2(dx,dy))*min(scale.z,1.45));
    float diffuse=dot(normal,normalize(vec3(-.65,.48,.68)));
    float horizon=0.;
    for(int i=1;i<=32;i*=2){
-     float rise=heightAt(p-ivec2(i,(i*3+2)/4))-z;
+     float rise=heightAt(p-ivec2(i,(i*3+2)/4)*(fine?subdivision:1))-z;
      horizon=max(horizon,rise*scale.z/(12.5*float(i)));
    }
    light=clamp(.79+.46*diffuse-.19*smoothstep(.55,1.4,horizon),.48,1.34);
@@ -71,6 +98,8 @@ function makeReliefRenderer(canvas,field,quality){
  uniform highp sampler2DArray hdMap;
  uniform highp usampler2D slots;
  uniform int detailLevel;
+ uniform bool sharpen,contours;
+ ${sunShadow}
  in vec2 mapUV;
  in float light;
  in float altitude;
@@ -79,11 +108,25 @@ function makeReliefRenderer(canvas,field,quality){
  uniform highp sampler3D strata;
  uniform highp sampler2D footprint;
  uniform vec4 cut;
+ uniform vec3 rockWindow;
  out vec4 color;
+ vec3 sampleInk(vec3 p){return textureLod(hdMap,p,0.).rgb;}
+ ${mapInk}
  vec3 paper(){
    vec2 q=mapUV/200.;
    int id=int(texelFetch(slots,ivec2(q)+ivec2(0,75),0).r);
-   if(detailLevel==7&&id>0)return texture(hdMap,vec3(fract(q),float(id-1))).rgb;
+   if(detailLevel==7&&id>0){
+     vec3 uv=vec3(fract(q),float(id-1));
+     vec3 c=texture(hdMap,uv).rgb;
+     if(!sharpen)return c;
+     vec2 dx=dFdx(q),dy=dFdy(q);
+     float spread=max(length(dx),length(dy))*600.;
+     if(spread>.94){
+       vec3 dir=vec3(dot(dx,dx)>dot(dy,dy)?dx:dy,0.)*.32;
+       return .4*c+.3*(textureLod(hdMap,uv+dir,0.).rgb+textureLod(hdMap,uv-dir,0.).rgb);
+     }
+     return mix(c,ink(uv),1.-smoothstep(.55,.94,spread));
+   }
    q=mapUV/256.;
    for(int z=0;z<4;z++){
      int row=z==0?35:z==1?15:z==2?5:0;
@@ -96,6 +139,7 @@ function makeReliefRenderer(canvas,field,quality){
  // Rock grain is anchored to the world in three dimensions. Contours,
  // river edges and chasm ink belong to the horizontal paper, never to a wall.
  float grain(vec3 p){return textureLod(strata,p/64.,0.).r-.5;}
+ ${shaftShader}
  vec3 stone(vec3 p,vec3 n,float side){
    float warp=grain(p/34.)*9.+grain(p/12.)*2.6;
    float bed=grain(vec3(p.xy*.046,(p.z+warp)*.23));
@@ -114,22 +158,38 @@ function makeReliefRenderer(canvas,field,quality){
  }
  void main(){
    vec3 p=vec3(mapUV,altitude);
+   if(part>2.5){color=vec4(shaftRock(p,grade),1.);return;}
+   float lip=part<.5?distanceToLip(mapUV):1.e4;
    vec3 n=-normalize(cross(dFdx(p),dFdy(p)));
    float side=step(1.5,part);
    float face=1.-smoothstep(.33,.69,abs(n.z));
    float cliff=part>.5?max(side,face):mix(grade,face,.25+.75*face*face*face);
+   // Keep sloping shelves legible, but never extrude the overhead map
+   // down a cliff. The very outer margin meets the coarser survey.
+   if(part<-.5){
+     vec2 edge=mapUV-rockWindow.xy;
+     edge=min(edge,rockWindow.zz-edge);
+     if(min(edge.x,edge.y)<0.)discard;
+     cliff=mix(grade,face,.12+.24*face*face*face);
+   }
    vec3 c=paper();
    c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.09);
    if(part>.5){
      // Only the clipped island top can receive the overhead cartography.
      float lum=dot(c,vec3(.24,.64,.12));
-     float ink=max(smoothstep(-.02,.025,c.b-c.g),smoothstep(.15,.3,c.r-c.g));
+     float stain=max(smoothstep(-.02,.025,c.b-c.g),smoothstep(.15,.3,c.r-c.g));
      vec3 wash=vec3(1.07,.95,.69)*(.12+.79*lum);
-     c=mix(c,wash,.52+.48*ink);
+     c=mix(c,wash,.52+.48*stain);
    }
    vec3 result=c*light+max(light-1.,0.)*.17;
    if(cliff>.001){
      vec3 rock=stone(p,n,side);
+     if(part<-.5){
+       float band=grain(vec3(p.xy*.095,p.z*.52))+.52*grain(p*.37);
+       float fissure=smoothstep(.19,.42,band);
+       rock*=1.08+.205*band-.16*fissure;
+       rock*=.91+.12*light;
+     }
      result=mix(result,rock,cliff);
    }
    if(part<.5&&cut.z>0.){
@@ -145,6 +205,20 @@ function makeReliefRenderer(canvas,field,quality){
        result=mix(result,pit,shadow);
      }
    }
+   if(contours&&part<.5&&cliff<.66&&c.r>c.b){
+     float aa=clamp(fwidth(altitude),.04,1.5);
+     float stripe=abs(fract(altitude*.1+.5)-.5)*10.;
+     float tint=1.-smoothstep(.1*aa,1.1*aa,stripe);
+     result*=1.-.23*tint*(1.-cliff);
+   }
+   if(lip<0.)discard;
+   if(lip<6.){
+     float ridge=grain(p*.49)+.32*grain(p*1.4);
+     float stain=1.-smoothstep(.34,3.8,lip+ridge*1.65);
+     vec3 edge=mix(vec3(.135,.045,.068),vec3(.50,.061,.079),smoothstep(-.27,.37,ridge));
+     result=mix(result,edge,stain*.88);
+   }
+   result*=daylight(vec3(mapUV.x-6000.,altitude,mapUV.y-5000.));
    color=vec4(result,1.);
  }`)
  gl.linkProgram(program)
@@ -197,6 +271,12 @@ function makeReliefRenderer(canvas,field,quality){
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
   gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
  }else gl.texImage2D(flat,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,null)
+ const samples=texture(6,'samples',flat,gl.NEAREST)
+ gl.texImage2D(flat,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,null)
+ const cliffs=makeCliffFaces(gl,program)
+ const chasms=makeShafts(gl,program,texture,field)
+ const buildings=makeArchitecture(gl,quality)
+ let resident=null,capSource=null,islandVertices=island?.vertices,restTimer=0
  gl.enable(gl.DEPTH_TEST)
  gl.clearColor(0,0,0,0)
  if(gl.getError()!==gl.NO_ERROR){release();throw Error('Terrain textures')}
@@ -204,7 +284,8 @@ function makeReliefRenderer(canvas,field,quality){
  let wanted=new Set(),changed=true,last='',queued=[],stamp='',level=1,focusHeight=0
  let lastFrame=0,slow=0,fast=0,budgetScale=1
  function release(){
-  live=false
+  live=false;clearTimeout(restTimer);buildings.release();chasms.release();cliffs.release()
+  field.detail=null;resident=null;capSource=null
   for(const t of resources)gl.deleteTexture(t)
   if(mesh)gl.deleteBuffer(mesh)
   gl.deleteProgram(program)
@@ -300,20 +381,56 @@ function makeReliefRenderer(canvas,field,quality){
    if(slow>=12){budgetScale=Math.max(.6,budgetScale-.2);slow=0}
    if(fast>=100){budgetScale=Math.min(1,budgetScale+.2);fast=0}
   }else slow=fast=0
+  if(budgetScale<1){
+   clearTimeout(restTimer)
+   restTimer=setTimeout(()=>{if(live){budgetScale=1;slow=0;lastFrame=0;paint()}},195)
+  }
   const ratio=Math.min(dpr,preset[0],Math.sqrt(preset[1]*1e6/(w*h)))*budgetScale
   const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
   const {c,s,a,b,gain}=cam,res=k*ratio
   level=res*10>=preset[4]?1:res*20>=preset[4]?2:res*40>=preset[4]?4:8
+  const prefs=landscape.options
+  const area=level===1&&k>=.24?landscape.area:null
+  const legacy=area?landscape.prepare(field):null
+  const detail=field.detail=level===1&&prefs.detail?groundStream.combine(field,legacy,prefs.models):legacy
+  const factor=detail?.factor||8
+  const lod=detail?(factor===16&&res>=3?1:(res>=1.48?1:res>=.72?2:4)*factor/8):0
+  if(detail)detail.level=lod
   // Pan across the gap in one continuous flight, including interrupted flights.
   // Sampling the highest surface every frame would snap up at the first ledge.
   const f=cam.flight
   if(f){
-   f.reliefStart??=last?focusHeight:field.height(f.x0,f.y0,level)
-   focusHeight=f.reliefStart+(field.height(f.x,f.y,level)-f.reliefStart)*f.progress
-  }else focusHeight=field.height(cx,cy,level)
+   f.reliefStart??=last?focusHeight:field.cameraHeight(f.x0,f.y0)
+   focusHeight=f.reliefStart+(field.cameraHeight(f.x,f.y)-f.reliefStart)*f.progress
+  }else focusHeight=cam.manual?.z??field.cameraHeight(cx,cy)
   cam.anchor=focusHeight
-  const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight].join()
+  const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight,landscape.revision,lod,buildings.revision,!!f].join()
   if(key===last&&!changed)return
+  if(detail!==resident||detail&&detail.uploaded!==detail.values){
+   resident=detail
+   if(detail){
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(flat,samples)
+    gl.texImage2D(flat,0,gl.R32F,detail.n,detail.n,0,gl.RED,gl.FLOAT,detail.values)
+    detail.uploaded=detail.values
+    gl.uniform1i(loc('subdivision'),factor)
+    gl.uniform2f(loc('corner'),detail.x0+6000,detail.z0+5000)
+   }else{
+    gl.activeTexture(gl.TEXTURE6);gl.bindTexture(flat,samples)
+    gl.texImage2D(flat,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,null)
+   }
+  }
+  // The castle overlay may arrive before or after the moving grid.
+  const cap=legacy?.upper.length?legacy:null
+  if(island&&cap!==capSource){
+   capSource=cap
+   islandVertices=cap?(cap.cap??=island.refine(cap.upper)):island.vertices
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh)
+   gl.bufferData(gl.ARRAY_BUFFER,islandVertices,gl.STATIC_DRAW)
+  }
+  buildings.prepare(prefs.models?area:null,program,cam,prefs.models&&k>=.18)
+  chasms.prepare(cam,level)
+  gl.uniform1i(loc('sharpen'),prefs.sharp?1:0)
+  gl.uniform1i(loc('contours'),prefs.lines&&res>2.5&&detail?1:0)
   const box=cam.box(focusHeight)
   if(stamp!==key){plan(cam,box,res);stamp=key}
   const id=60*(75+clamp(Math.floor((5000-cy)/200),0,49))+clamp(Math.floor((6000+cx)/200),0,59)
@@ -332,16 +449,31 @@ function makeReliefRenderer(canvas,field,quality){
   gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.uniform4f(rotation,c,s,a,b);gl.uniform3f(center,cx,cy,focusHeight)
   gl.uniform3f(scale,2*k/w,2*k/h,gain)
-  const u=Math.floor(box.x0/level)*level,v=Math.floor(box.y0/level)*level
-  gl.uniform3i(grid,u,v,level)
-  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(1+Math.ceil((box.x1-u)/level)),Math.ceil((box.y1-v)/level))
+  function strip(x0,y0,x1,y1,stride){
+   if(x0>=x1||y0>=y1)return
+   const x=Math.floor(x0/stride)*stride,y=Math.floor(y0/stride)*stride
+   gl.uniform3i(grid,x,y,stride)
+   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(1+Math.ceil((x1-x)/stride)),Math.ceil((y1-y)/stride))
+  }
+  const {x0,y0,x1,y1}=box
+  if(detail){
+   const {u,v,size}=detail,l=Math.max(x0,u),t=Math.max(y0,v),r=Math.min(x1,u+size),b=Math.min(y1,v+size)
+   strip(x0,y0,x1,Math.min(y1,t),1);strip(x0,Math.max(y0,b),x1,y1,1)
+   strip(x0,t,Math.min(x1,l),b,1);strip(Math.max(x0,r),t,x1,b,1)
+   gl.uniform1i(loc('fine'),1)
+   strip((l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,lod)
+   gl.uniform1i(loc('fine'),0)
+  }else strip(x0,y0,x1,y1,level)
   if(island&&box.x1>=island.x0&&box.x0<island.x0+island.width&&
      box.y1>=island.y0&&box.y0<island.y0+island.height){
    gl.uniform1i(floating,1);gl.enableVertexAttribArray(0)
-   gl.drawArrays(gl.TRIANGLES,0,island.vertices.length/4)
+   gl.drawArrays(gl.TRIANGLES,0,islandVertices.length/4)
    gl.disableVertexAttribArray(0);gl.uniform1i(floating,0)
   }
+  cliffs.draw(detail,cam)
+  chasms.draw()
+  buildings.draw(cam,program)
   if(check&&gl.getError()!==gl.NO_ERROR)throw Error('Terrain draw')
  }
- return {draw,release,get step(){return level},get anchor(){return focusHeight},get loading(){return pending.size}}
+ return {draw,release,get step(){return level},get anchor(){return focusHeight},get loading(){return pending.size||buildings.loading},get mouths(){return chasms.visible},get buildings(){return buildings.stats}}
 }

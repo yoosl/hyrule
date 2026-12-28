@@ -7,6 +7,8 @@ import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
 from saves import Monitor,automatic
 from map_icons import local_icons
 from terrain import Surface
+from building_tiles import BuildingTiles,DISTRICTS
+from ground_tiles import GroundTiles
 import quests
 from realtime import LiveTracker
 from marker import MarkerFeed
@@ -119,15 +121,33 @@ class Resources:
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
         self.surface=Surface(HOME)
+        # The pilot caches are generated locally and are not part of the update feed.
+        self.regions={}
+        for name in ('castle','village','peaks',*DISTRICTS):
+            file=DATA/'.landscape'/(name+'.bin')
+            try:
+                if file.is_file() and not file.is_symlink() and 8<file.stat().st_size<=24<<20:
+                    self.regions[name]=file
+            except OSError:
+                pass
+        self.buildings=BuildingTiles(DATA)
+        self.ground=GroundTiles(DATA)
+        web_files.update(groundbuilder='ground-builder.js',cliffs='cliffs.js',groundstream='ground.js',shafts='shafts.js')
+        web_files.update(landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
         web_files.update(reliefsurface='relief-surface.js',reliefjs='relief.js',reliefgl='relief-gl.js',reliefcss='relief.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
         web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
         web_files.update(connectjs='connect.js',connectcss='connect.css')
         web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
         parts={k:(WEB/v).read_text('utf8') for k,v in web_files.items()}
+        self.terrain_builder=parts['groundbuilder'].encode('utf8')
         adventure,self.lookup['quests']=quests.catalog(WEB)
         self.local_logs={}
-        parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)))
+        parts['groundcells']=compact(self.ground.cells)
+        parts['openings']=compact(self.ground.mouths)
+        parts['citycells']=compact(self.buildings.cells)
+        parts['districts']=compact(DISTRICTS)
+        parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)),regions=compact(list(self.regions)))
         parts.update(shared=compact(self.shared),forge=compact(dict(materials=sorted(self.materials),sources=shop['sources'])),wardrobe=compact(self.wardrobe),themes=compact(THEMES),lookup=compact(self.lookup),items=compact(self.items),tiles=compact(tiles),changes=compact(release_notes()),
                      land=compact(map_landmarks(json.loads(files['land.json'].read_text('utf8')))),version=VERSION)
         parts.update(brand=DISPLAY_NAMES['zh-CN'],languages=language_assets(),
@@ -575,6 +595,8 @@ class Handler(BaseHTTPRequestHandler):
         app=srv.atlas
         if not post and url.path=='/':
             return self.send(app.assets.page,'text/html; charset=utf-8')
+        if not post and self.path=='/terrain-builder.js':
+            return self.send(app.assets.terrain_builder,'text/javascript; charset=utf-8')
         if not post and url.path in app.assets.fonts:
             return self.send(*app.assets.fonts[url.path])
         if not post and url.path in app.assets.guide_icons:
@@ -586,6 +608,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(pack.read(entry),'image/webp')
         if not secrets.compare_digest(self.headers.get('X-Atlas-Session','').encode(),srv.secret.encode()):
             return self.send(status=403)
+        if not post and url.path.startswith('/terrain/ground/') and not url.query:
+            tile=app.assets.ground.surface(url.path.removeprefix('/terrain/ground/'))
+            if tile is not None:return self.send(tile,'application/octet-stream')
+            return self.send(status=404)
+        if not post and url.path.startswith('/terrain/cell/') and not url.query:
+            tile=app.assets.buildings.get(url.path.removeprefix('/terrain/cell/'))
+            if tile is not None:return self.send(tile,'application/octet-stream')
+            return self.send(status=404)
+        if not post and url.path.startswith('/terrain/region/') and not url.query:
+            file=app.assets.regions.get(url.path.removeprefix('/terrain/region/'))
+            if file:
+                try:
+                    with file.open('rb') as f:
+                        raw=f.read((24<<20)+1)
+                    if raw[:4]==b'HYL1' and len(raw)<=24<<20:
+                        return self.send(raw,'application/octet-stream')
+                except OSError:
+                    pass
+            return self.send(status=404)
         if not post and url.path=='/terrain/surface' and not url.query:
             grid=app.assets.surface.get()
             if grid is None:

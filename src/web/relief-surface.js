@@ -15,13 +15,6 @@ function repairSpikes(height){
  for(let i=0;i<fix.length;i+=2)height[fix[i]]=fix[i+1]
 }
 
-// Sample a regular mesh split along its NE/SW diagonal (same strips as WebGL).
-function triangleSample(data,width,i,dx,dy,a,b){
- const l=data[i+dy*width],r=data[i+dx]
- return a+b<=1?(1-a-b)*data[i]+r*a+l*b:
-        (a+b-1)*data[i+dx+dy*width]+r*(1-b)+l*(1-a)
-}
-
 // The map contains one elevation per column. At Hyrule Castle the upper
 // platform replaces the ground sample. Split its measured footprint at the
 // gap between the two height bands. Underside and shadow are illustrative.
@@ -115,5 +108,33 @@ function castleSurface(values,raw){
   if(triangleSample(mask,width,i,1,1,u-x,v-y)<.5)return null
   return triangleSample(top,width,i,1,1,u-x,v-y)
  }
- return {x0,y0,width,height,mask,top,roof,depth,vertices:new Float32Array(vertices)}
+ // Optional fine heights belong to the independent floating island. Leave the
+ // measured lip fixed, so the fine triangles share their boundary with the skirt.
+ function detailed(u,v,z,upper){
+  const a=u-x0,b=v-y0,x=Math.floor(a),y=Math.floor(b)
+  if(x<0||y<0||x>=width-1||y>=height-1)return z
+  const m=triangleSample(mask,width,y*width+x,1,1,a-x,b-y)
+  if(m<=.5)return z
+  const i=Math.floor(a*8),j=Math.floor(b*8)
+  const exact=triangleSample(upper,361,i+j*361,1,1,a*8-i,b*8-j)/32
+  const weight=clamp((m-.5)*2,0,1)*clamp((48-Math.abs(exact-z))/26,0,1)
+  return z+weight*(exact-z)
+ }
+ function refine(upper){
+  const data=[]
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,0]
+  const emit=p=>data.push(p[0],p[1],detailed(p[0]/10-.5,p[1]/10-.5,p[2],upper),0)
+  function divide(a,b,c,level){
+   if(!level){emit(a);emit(b);emit(c);return}
+   const u=mid(a,b),v=mid(b,c),w=mid(a,c)
+   divide(a,u,w,level-1);divide(u,b,v,level-1)
+   divide(w,v,c,level-1);divide(u,v,w,level-1)
+  }
+  for(let i=0;i<vertices.length;i+=12){
+   if(vertices[i+3])data.push(...vertices.slice(i,i+12))
+   else divide(vertices.slice(i,i+4),vertices.slice(i+4,i+8),vertices.slice(i+8,i+12),3)
+  }
+  return new Float32Array(data)
+ }
+ return {x0,y0,width,height,mask,top,roof,depth,refine,detailed,vertices:new Float32Array(vertices)}
 }

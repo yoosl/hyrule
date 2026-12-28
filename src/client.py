@@ -299,6 +299,20 @@ def smoke(app):
                 win.run_js("$('reliefTune').click();$('reliefYaw').value=30;$('reliefYaw').oninput()")
                 wait_js(win,"!dirty && relief.yaw===30 && !$('reliefCanvas').hidden && !relief.busy")
                 status['surfaceHD']=win.run_js("!$('hdBadge').hidden")
+                if 'castle' in app.assets.regions:
+                    win.run_js("""document.querySelector('[data-place=castle]').click()""")
+                    wait_js(win,"!flight&&!dirty&&!relief.busy&&relief.active",25)
+                    status['landscape']=win.run_js("landscape.status")
+                    status['terrainGrid']=win.run_js("groundStream.status")
+                    status['cliffTriangles']=win.run_js("groundStream.triangles")
+                    status['terrainWorker']=win.run_js("groundStream.background")
+                    status['mouths']=win.run_js("shafts.length")
+                    if not win.run_js("landscape.status?.[0]==='castle' && landscape.status[1]>0 && landscape.status[3] && $('reliefCanvas').getContext('webgl2').getError()===0"):
+                        raise RuntimeError('城堡地形与建筑自检失败')
+                    if app.assets.buildings.cells:
+                        status['buildings']=win.run_js("relief.buildings")
+                        if not status['buildings']['triangles'] or status['buildings']['failed']:
+                            raise RuntimeError('地表建筑分区自检失败')
                 win.run_js("$('reliefToggle').click()")
                 wait_js(win,"!dirty && !relief.active && $('reliefCanvas').hidden")
             status['hdTiles']=len(app.assets.hd)

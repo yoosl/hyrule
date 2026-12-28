@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title data-version="@@version@@">@@brand@@ @@version@@</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23132929'/%3E%3Cpath d='M16 2L24 24L16 19L8 24Z' fill='%23ffe09b'/%3E%3C/svg%3E">
 <style>@@font@@
@@ -143,6 +143,35 @@
   <button id="reliefOrbit" aria-pressed="false" data-icon="compass">旋转</button>
  </div>
  <small>右键拖动旋转和俯仰，单击右键添加图钉。</small>
+ <div id="reliefSamples" hidden>
+  <h4>地标巡览</h4>
+  <div id="townJump" hidden>
+   <select id="townChoice" aria-label="选择地标">
+    <option value="zora">卓拉领地</option>
+    <option value="rito">利特村</option>
+    <option value="kakariko">卡卡利科村</option>
+    <option value="goron">鼓隆城</option>
+    <option value="gerudo">格鲁德小镇</option>
+    <option value="tarrey">一始村</option>
+    <option value="lurelin">沃托里村</option>
+    <option value="camp">监视堡垒</option>
+    <option value="forest">克洛格森林</option>
+    <option value="gatehouse">三殿</option>
+    <option value="fieldChasm">海拉鲁平原的深穴</option>
+    <option value="crater">死亡之山火山口</option>
+    <option value="temple">时之神殿遗迹</option>
+    <option value="bridge">海利亚大桥</option>
+    <option value="stable">双子驿站</option>
+    <option value="oasis">卡拉卡拉集市</option>
+    <option value="akkala">阿卡莱堡垒遗迹</option>
+    <option value="lab">阿卡莱古代研究所</option>
+   </select>
+   <button type="button" id="goTown">前往</button>
+  </div>
+  <div class="samplePlaces">
+   <button data-place="castle">海拉鲁城堡</button><button data-place="village">哈特诺村</button><button data-place="peaks">双子山</button>
+  </div>
+ </div>
  <label><span>方位角</span><output for="reliefYaw" id="yawValue"></output>
   <input id="reliefYaw" type="range" min="-180" max="180" step="1"></label>
  <label><span>俯视角</span><output for="reliefPitch" id="pitchValue"></output>
@@ -240,6 +269,16 @@
 <script type="application/json" id="nativeIcons">@@nativeicons@@</script>
 <script>@@symbols@@</script>
 <script>@@code@@
+const previewAreas=@@regions@@
+const cityCells=@@citycells@@,districts=@@districts@@
+const groundCells=@@groundcells@@,openings=@@openings@@
+@@groundbuilder@@
+@@cliffs@@
+@@groundstream@@
+@@shafts@@
+@@landscape@@
+@@buildings@@
+@@architecture@@
 @@reliefsurface@@
 @@reliefgl@@
 @@reliefjs@@

@@ -1,4 +1,5 @@
 /.build/
+/data/.landscape/
 /.signing/
 /hyrule.exe
 /hyrule-v*.exe

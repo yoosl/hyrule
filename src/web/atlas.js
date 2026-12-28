@@ -355,6 +355,10 @@ let w=0,h=0,dpr=1,cx=0,cy=0,k=0,dirty=0,tileCache=new Map(),groups=[],pins=[],la
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b)
 const screen=p=>relief.active?relief.screenPoint(p):[w/2+(p.x-cx)*k,h/2+(cy-p.y)*k]
 const world=(x,y)=>relief.active?relief.worldPoint(x,y):({x:cx+(x-w/2)/k,y:cy-(y-h/2)/k})
+const panAnchor=(x,y)=>relief.active?relief.panPoint(x,y):world(x,y)
+function panView(dx,dy){
+ placeAt(panAnchor(w/2,h/2),w/2+dx,h/2+dy)
+}
 function placeAt(p,x,y){
  if(relief.active){relief.centerAt(p,x,y);return}
  cx=p.x-(x-w/2)/k;cy=p.y+(y-h/2)/k
@@ -437,7 +441,7 @@ function zoom(c,x=w/2,y=h/2){
  stopGlide()
  if(motion.point&&tracking.follow&&!motion.paused){x=w/2;y=h/2}
  flight=null
- const a=world(x,y)
+ const a=panAnchor(x,y)
  if(relief.active&&motionEnabled('wheel')){
   glide={type:'wheel',x,y,anchor:a,initial:k,goal:clamp(prev*c,minK(),9),time:performance.now()}
   closePop();paint();return
@@ -489,7 +493,7 @@ function drawHD(a,px){
    const img=hdTile(x,y,load)
    if(!img)continue
    const l=px(a[0]+x*step),t=px(a[1]+y*step),r=px(a[0]+(x+1)*step),b=px(a[1]+(y+1)*step)
-   ctx.drawImage(img,l,t,r-l,b-t)
+   ctx.drawImage(landscape.tile(img),l,t,r-l,b-t)
    if(l<=w/2&&t<=h/2&&r>w/2&&b>h/2)center=true
   }
  }
@@ -515,6 +519,7 @@ function ground(){
   }
  }
  $('hdBadge').hidden=!drawHD(a,px)
+ landscape.lines(ctx)
  // Keep the overview tint for legibility, but show the original terrain contrast up close.
  ctx.globalAlpha=clamp(2-k*dpr,0,1)
  ctx.fillStyle=layer==='depths'?'#120e1e42':layer==='sky'?'#061e2c28':'#112e2422';ctx.fillRect(0,0,w,h)
@@ -623,6 +628,7 @@ function drawLand(){
   if(l!==layer||seen.has(n)||r>rank||r===0&&k>.38||selected&&p?.near?.[2]===n)continue
   const [u,v]=screen({x,y})
   if(u<0||u>w||v<0||v>h)continue
+  if(relief.obscured(x,y))continue
   const size=r===0?17:r===1?15:r===2?14:13,half=languageUI.locale==='en'?languageUI.text(n).length*size*.29+6:languageUI.text(n).length*size*.5+6
   for(const delta of r<2?[0,38,-42]:[0]){
    const yy=v+delta,left=u-half,right=u+half
@@ -638,6 +644,7 @@ function paint(){
   dirty=0;if(!w||!h)return
   advanceFlight(now);stepGlide(now);relief.step(now)
   bounds();ctx.setTransform(dpr,0,0,dpr,0,0)
+  landscape.locate()
   if(relief.render())ctx.clearRect(0,0,w,h)
   else ground()
   drawTrail();drawButtons();drawLand();drawNavigation();drawGathering();drawOverview();projectGuidance()
@@ -698,7 +705,7 @@ function track(){
  const pts=[...pointers.values()];if(!pts.length){start=null;return}
  const [[x,y],[u,v]=[x,y]]=pts
  start={x:(x+u)/2,y:(y+v)/2,cx,cy,k,dist:Math.hypot(x-u,y-v)}
- if(relief.active)start.point=world(start.x,start.y)
+ if(relief.active)start.point=relief.panPoint(start.x,start.y)
 }
 cv.onpointerdown=e=>{if(relief.down(e)||relief.orbiting||e.button!==0)return;beginDrag(e);pauseFollow();flight=null;closePop();cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));track()}
 cv.onpointermove=e=>{
@@ -884,7 +891,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='-')zoom(1/1.6)
  if(e.key.startsWith('Arrow')&&$('map').contains(e.target)){
   e.preventDefault();visit('keys');stopGlide();pauseFollow();flight=null;closePop();forceFit=false
-  const p=world(w/2+({ArrowLeft:-90,ArrowRight:90}[e.key]||0),h/2+({ArrowUp:-90,ArrowDown:90}[e.key]||0))
-  cx=p.x;cy=p.y;paint()
+  panView({ArrowLeft:90,ArrowRight:-90}[e.key]||0,{ArrowUp:90,ArrowDown:-90}[e.key]||0)
+  paint()
  }
 })
