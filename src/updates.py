@@ -121,7 +121,7 @@ class Updates:
         self.view=dict(phase='idle',automatic=True,source='',sources=[],current=version,last=0,
                        single=single,portable=self.portable,background=single or self.portable,
                        storage=None,previous='',canRollback=False,entryNotice='',canExport=(bundle/'entry/hyrule.exe').is_file(),
-                       message='可检查本地发布清单，或配置在线更新源。',result='',cache=0,removed=0)
+                       message='可随时检查更新。',cache=0,removed=0)
         try:
             state=json.loads(self.pref.read_text('utf8'))
             source=source_url(state['source'],True)
@@ -134,8 +134,7 @@ class Updates:
                 source=source_url(default_source)
                 self.view.update(source=source,sources=[source],message='可检查在线更新。')
         except (OSError,ValueError,TypeError,KeyError):pass
-        try:self.view['result']=(root/'Update/result.txt').read_text('utf8')[:200]
-        except (OSError,ValueError):pass
+        self.last_notice=None
         self.lock=threading.RLock()
         self.exit=self.pick=self.reopen=None
         self.plan=None
@@ -146,6 +145,32 @@ class Updates:
 
     def change(self,**fields):
         with self.lock:self.view.update(fields)
+
+    def open_notice(self):
+        # Only an actual visit to About consumes a success. Keep the installer's
+        # result intact for diagnostics, including failures and rollbacks.
+        if self.block_install:return ''
+        try:
+            with safe(self.root/'Update/result.txt',self.root).open('r',encoding='utf-8-sig') as f:
+                text=f.read(200).strip()
+                stamp=os.fstat(f.fileno()).st_mtime_ns
+        except (OSError,ValueError,UpdateError):return ''
+        match=re.fullmatch(r'(?:升级成功，已从 v[0-9.]+ 更新到 |更新成功，当前版本为 )(v[0-9.]+)。',text)
+        if not match:return text
+        if manifest_version(match[1])!=self.version:return ''
+        # The same version pair can be installed again after a rollback.
+        key=hashlib.sha256(f'{self.root}\n{stamp}\n{text}'.encode()).hexdigest()
+        if self.last_notice==key:return ''
+        seen=self.pref.with_name('已读更新.json')
+        try:
+            history=json.loads(seen.read_text('utf8'))
+            if not isinstance(history,list):history=[]
+        except (OSError,ValueError):history=[]
+        self.last_notice=key
+        if key in history:return ''
+        try:atomic(seen,json.dumps(history[-31:]+[key]).encode())
+        except OSError:pass  # Still show at most once in this session.
+        return text
 
     def installed(self):
         raw=read_small(self.root/ACTIVE)
@@ -219,10 +244,11 @@ class Updates:
             phase=self.view['phase']
             busy=phase in ('checking','downloading','installing','cleaning','exporting')
             if action=='status':return dict(self.view)
+            if action=='notice':return dict(result=self.open_notice())
             if action=='startup':
                 if self.started or busy:return dict(self.view)
                 self.started=True
-                self.begin('checking','正在检查本地更新状态…',self.startup)
+                self.begin('checking','正在检查更新…',self.startup)
                 return dict(self.view)
             if busy:
                 if action in ('pause','cancel') and phase=='downloading':self.stop.set()
@@ -235,7 +261,7 @@ class Updates:
                 old=self.view['source']
                 self.configure('',self.view['automatic'],[s for s in self.view['sources'] if s!=old])
             elif action=='check' and not self.recovery:
-                self.begin('checking','正在验证发布清单并比较本地文件…',self.check)
+                self.begin('checking','正在检查更新…',self.check)
             elif action in ('zip','folder','repairZip') and not (self.recovery and action=='zip'):
                 self.begin('checking','请选择文件或发布目录…',lambda:self.choose(action))
             elif action=='scan':
@@ -250,7 +276,8 @@ class Updates:
                 self.begin('cleaning','正在清理更新缓存…',self.clear)
             elif action=='download' and phase in ('available','paused') and self.plan:
                 self.change(rate=0,index=0,file='')
-                self.begin('downloading','正在处理文件…',self.download)
+                message='正在修复地图资源…' if self.view['repair'] else '正在导入更新…' if self.archive else '正在下载更新…'
+                self.begin('downloading',message,self.download)
             elif action=='install' and phase=='ready' and self.exit and not self.block_install:
                 self.begin('installing','正在保存设置并重启地图…',self.install)
             elif action=='reopen' and phase in ('healthy','repaired') and self.reopen:
@@ -559,11 +586,11 @@ class Updates:
                 self.change(notes=installed['notes'])
             if pack:return self.scan(pack)
             self.plan=self.archive=None
-            self.change(phase='latest',message='本地发行清单已验证。尚未连接远程更新源。' if local else '当前已是最新版本。')
+            self.change(phase='latest',message='当前仅检查本地更新。' if local else '当前已是最新版本。')
             return
         keys=missing(root,release)
         if pack and any(not pack.member(release,k) for k in keys):
-            raise UpdateError('增量包缺少所需文件，请先校验并修复基础资源，或选择完整发行包。')
+            raise UpdateError('更新包缺少所需文件，请先修复地图资源或选择完整包。')
         self.offer(raw,release,keys,pack,False)
 
     def offset(self,stage,f):
@@ -627,7 +654,7 @@ class Updates:
             elif needs_source:
                 msg+='请选择完整 ZIP 或配置含资源的更新源。'
             else:msg+='将从当前更新源补齐。'
-        else:msg='已验证离线包 '+pack.path.name+'。' if pack else '新版本可用，下载期间可以继续使用地图。'
+        else:msg='已选择更新包，可以开始导入。' if pack else '发现新版本，下载时可以继续使用地图。'
         self.change(phase='available',repair=repair,offline=bool(pack),needsSource=needs_source,damaged=keys if repair else [],
                     delta=bool(self.delta),savedBytes=saved,fallback=False,
                     latest=release['version'],notes=release['notes'],message=msg,count=len(keys),total=total,
@@ -684,10 +711,9 @@ class Updates:
         try:
             if old['files']['program']['sha256']!=spec['base'] or not match(source,old['files']['program']):
                 raise ValueError('Base changed')
-            self.change(file='程序差分补丁')
             path=self.fetch(stage,{'files':{'patch':spec}},'patch',prior)
             if self.stop.is_set():raise InterruptedError()
-            self.change(file='正在合成并校验主程序',rate=0)
+            self.change(rate=0)
             with source.open('rb') as a,path.open('rb') as b:
                 result=binary_delta.apply(a.read(binary_delta.LIMIT+1),b.read(spec['size']+1),
                                           spec,target,self.stop.is_set)
@@ -699,7 +725,7 @@ class Updates:
             self.delta=None
             total,done=self.transfer(stage,release,self.plan[2])
             self.change(total=total,done=done,rate=0,file='地图主程序',delta=False,
-                        fallback=True,savedBytes=0,message='补丁不可用，已切换为下载完整主程序。')
+                        fallback=True,savedBytes=0,message='正在下载更新…')
             self.preflight(total-done)
             self.fetch(stage,release,'program',prior)
         finally:
@@ -759,7 +785,7 @@ class Updates:
             self.sweep()
         self.measure()
         if repair:self.change(phase='repaired',message=f'已修复 {len(keys)} 个资源，全部校验通过。重新打开地图即可生效。')
-        else:self.change(phase='ready',message='文件校验完成。安装时只会重启地图。')
+        else:self.change(phase='ready',message='更新已就绪。安装时只会重启地图。')
 
     def install(self):
         raw,release,keys=self.plan

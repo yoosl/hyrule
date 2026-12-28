@@ -1,13 +1,23 @@
 // The host does all I/O and signature checks. Render only signed notes as text.
 const updateView={state:null,timer:0,seq:0,notified:''}
 const updateBytes=n=>n>=1048576?(n/1048576).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B'
+// Keep the receipt on this page until the user leaves. Background checks
+// and progress repaints must neither consume it nor bring it back.
+function showUpdateNotice(){
+ const notice=$('updateResult')
+ if(!notice?.hidden||!settingsOpen())return
+ try{
+  const {result}=prefs({action:'notice'},'/updates')
+  if(result){notice.textContent=result;notice.hidden=false}
+ }catch{} // A missing notice must not block the update controls.
+}
 function updateSettings(el){
  el.innerHTML='<section id="releaseStatus" class="saveFacts"><div class="updateTop"><div class="uCompass">'+ico('compass')+'</div><div><small data-app-name translate="no">'+languageUI.brand+'</small><strong id="updateVersion">'+esc(changelog[0].version)+'</strong></div><span>正式版</span></div>'+
  '<p id="updateMessage" role="status">正在读取更新状态…</p><div id="updateStats"></div>'+
  '<div id="updateActions" class="deskActions"><button id="updateCheck" class="navPrimary">'+ico('reset')+'检查更新</button><button id="updateGo" class="navPrimary" hidden></button><button class="link" id="updateNotesButton">历史日志'+ico('right')+'</button></div></section>'+
- '<p id="updateResult" hidden></p><section id="updateNotes" hidden></section>'+
+ '<p id="updateResult" role="status" hidden></p><section id="updateNotes" hidden></section>'+
  '<section id="maintain"><h4>离线更新与维护</h4><div class="maintainActions">'+
- '<button id="importZip" class="border">'+ico('download')+'导入增量包</button><button id="scanAssets" class="border">'+ico('check')+'校验资源</button>'+
+ '<button id="importZip" class="border">'+ico('download')+'导入更新包</button><button id="scanAssets" class="border">'+ico('check')+'校验资源</button>'+
  '<button id="cleanCache" class="border">清理缓存 <small id="updateCache"></small></button></div>'+
  '<div id="confirmClean" hidden><p>将清除下载缓存和过期版本，保留当前版本和上一版本。</p><div class="maintainActions"><button class="border" id="doClean">确认清理</button><button class="link" id="noClean">取消</button></div></div></section>'+
  '<div class="trackOptions"><button type="button" id="updateAuto" aria-pressed="false"><span>启动时自动检查<small>启动地图时检查新版本。</small></span><i></i></button>'+
@@ -20,7 +30,7 @@ function updateSettings(el){
  '<div class="sourceRow"><select aria-label="切换更新源" id="savedFeed"></select><button id="pickFolder" class="border">选择目录</button></div>'+
  '<form id="feedForm" hidden><div class="sourceRow"><select id="feedKind" aria-label="更新源类型"><option value="">发布目录</option><option value="github:">GitHub</option></select><input aria-label="更新源地址" placeholder="https://example.com/atlas" id="feedInput" maxlength="1024" autocomplete="off" required spellcheck="false"></div><p id="feedHelp"></p>'+
  '<div class="deskActions"><button class="navPrimary">保存并检查</button><button type="button" class="border" id="feedCancel">取消</button></div></form>'+
- '<div class="settingsFoot"><span>'+ico('lock')+'发行签名与文件校验</span><small id="updateTime"></small></div>'
+ '<div class="settingsFoot"><small id="updateTime"></small></div>'
  const start=action=>{
   $('confirmClean').hidden=true
   $('confirmRollback').hidden=true
@@ -73,6 +83,7 @@ function updateSettings(el){
   selectSource($('feedKind').value+$('feedInput').value.trim())
  }
  if(updateView.state)paintUpdate(updateView.state)
+ showUpdateNotice()
  updateTask('status')
 }
 function paintUpdate(s){
@@ -83,7 +94,9 @@ function paintUpdate(s){
  $('settingsButton')?.classList.toggle('hasRelease',news&&!repair)
  if(!$('releaseStatus'))return
  $('releaseStatus').dataset.phase=phase
- $('updateMessage').textContent=s.message
+ const prepared=!repair&&s.done===s.total
+ $('updateMessage').textContent=prepared&&down?'正在准备安装…':
+   prepared&&offer?'更新文件已就绪，无需再次下载。':s.message
  $('updateVersion').textContent=changelog[0].version+(news&&!repair?' → '+s.latest:'')
  $('updateAuto').setAttribute('aria-pressed',String(s.automatic))
  $('updateBackground').setAttribute('aria-pressed',String(s.automatic&&s.background))
@@ -103,7 +116,7 @@ function paintUpdate(s){
  const feed=$('savedFeed')
  if(feed.dataset.list!==JSON.stringify(s.sources)){
   feed.dataset.list=JSON.stringify(s.sources)
-  feed.replaceChildren(new Option('本地清单 · 不访问外网',''))
+  feed.replaceChildren(new Option('仅检查本地更新',''))
   for(const source of s.sources){
    feed.add(new Option(source.replace(/^folder:/,'目录 · ').replace(/^github:/,'GitHub · '),source))
   }
@@ -112,8 +125,6 @@ function paintUpdate(s){
  feed.title=feed.selectedOptions[0]?.textContent||''
  $('forgetFeed').hidden=!s.source
  $('updateTime').textContent=s.last?'上次检查 '+new Date(s.last*1000).toLocaleTimeString(languageUI.locale):'尚未检查'
- $('updateResult').hidden=!s.result
- $('updateResult').textContent=s.result||''
  $('updateCache').textContent=updateBytes(s.cache)
  for(const b of all('#maintain button,.updateSourceLine button,.sourceRow button,.sourceRow select,#updateAuto,#feedForm input,#feedForm button,#updateCheck'))b.disabled=busy
  $('cleanCache').disabled=busy||(!s.cache&&!s.history)
@@ -124,9 +135,10 @@ function paintUpdate(s){
  go.hidden=!news
  go.disabled=installing
  const verb=repair?'修复':s.offline?'导入':'下载'
+ const remaining=Math.max(0,(s.total||0)-(s.done||0))
  go.textContent=down?'暂停'+verb:ready?'安装并重启地图':installing?'正在安装…':
-   (paused||s.done?'继续'+verb:repair?'开始修复':s.offline?'导入更新':'下载更新')+' · '+updateBytes(s.total||0)
- if(offer&&s.done===s.total)go.textContent=repair?'校验并修复':'校验已有文件'
+   (paused||s.done?'继续'+verb:repair?'开始修复':s.offline?'导入更新':'下载更新')+' · '+updateBytes(remaining)
+ if((offer||paused)&&!remaining)go.textContent=repair?'开始修复':'准备安装'
  if(offer&&s.needsSource)go.textContent='选择完整 ZIP'
  go.onclick=()=>updateTask(down?'pause':ready?'install':s.needsSource?'repairZip':'download')
  $('updateNotes').hidden=!news
@@ -138,19 +150,14 @@ function paintUpdate(s){
   $('repairZip').onclick=()=>updateTask('repairZip')
  }else if(news&&$('updateNotes').dataset.ver!==s.latest){
   $('updateNotes').dataset.ver=s.latest
-  $('updateNotes').innerHTML='<div class="spread"><h4>'+esc(s.latest)+' 更新内容</h4><span>'+ico('check')+'签名已验证</span></div><ul>'+s.notes.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'
+  $('updateNotes').innerHTML='<h4>'+esc(s.latest)+' 更新内容</h4><ul>'+s.notes.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'
  }
  let html=''
  if(down||ready||paused||(offer&&s.done)){
-  const pc=s.total?Math.round(100*s.done/s.total):100
-  const eta=s.rate?Math.ceil((s.total-s.done)/s.rate):0
-  html='<div class="spread"><span>'+(ready?'校验完成':paused?'已暂停':offer&&s.done===s.total?'已缓存':offer?'可继续'+verb:esc(s.file||'准备下载')+' · '+s.index+' / '+s.count)+'</span><b>'+pc+'%</b></div>'+
-    '<progress max="100" value="'+pc+'"></progress><div class="spread"><span>'+updateBytes(s.done)+' / '+updateBytes(s.total)+'</span>'+
-    '<span>'+(down&&s.rate?updateBytes(s.rate)+'/s · 约 '+eta+' 秒':'')+'</span></div>'
- }else if(offer)html='<span>需'+verb+' '+s.count+' 个文件 · 复用 '+s.reuse+' 个本地文件</span>'
- if(news&&!repair&&!s.offline&&(s.delta||s.fallback)){
-  const caption=s.delta?languageUI.text('二进制差分更新')+' · '+languageUI.text('预计节省')+' '+updateBytes(s.savedBytes):languageUI.text('已切换到完整主程序')
-  html='<div translate="no">'+esc(caption)+'</div>'+html
+  const pc=remaining?Math.floor(100*s.done/s.total):100
+  html='<div class="spread"><span>'+updateBytes(s.done)+' / '+updateBytes(s.total)+'</span><b>'+pc+'%</b></div>'+
+    '<progress aria-labelledby="updateMessage" max="100" value="'+pc+'"></progress>'
+  if(down&&remaining&&s.rate)html+='<div class="spread"><span>'+updateBytes(s.rate)+'/s</span><span>约 '+Math.ceil(remaining/s.rate)+' 秒</span></div>'
  }
  $('updateStats').innerHTML=html
 }
