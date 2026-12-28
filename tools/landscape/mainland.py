@@ -224,7 +224,7 @@ def transform(proto,name,at,rot,scale,x,z):
     out['norm']=np.rint(n);out['light']=src['ao']
     return out,idx,low+[x,0,z],high+[x,0,z],base
 
-def build(game,rows,dest):
+def build(game,rows,dest,progress=lambda n:None):
     dest.mkdir(exist_ok=True,parents=True)
     events=defaultdict(list)
     for obj in selected(game,rows):
@@ -272,6 +272,7 @@ def build(game,rows,dest):
             g=np.asarray(groups)
             info.append([len(raw),nc//3,len(groups),*g[:,2:5].min(axis=0).tolist(),*g[:,5:8].max(axis=0).tolist()])
         if info[0] is not None:result.append([cell,*info])
+        if i%8==0:progress((i+1)/len(events))
         if i%50==0:print('cell',i+1,'/',len(events),'MiB',round(counts['compressed']/2**20,1),flush=True)
     counts.update(parts=sum(actors.values()),cells=len(result),models=len(actors))
     index={'format':'HYC2','cells':result,'stats':dict(counts)}

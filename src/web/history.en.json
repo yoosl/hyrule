@@ -1,4 +1,8 @@
 {
+ "一键生成完整 3D 地图": "Build the full 3D map in one click",
+ "在地表点击「3D」，选择「一键生成」，即可用自己的游戏数据生成建筑、精细地形、岩壁和深穴。无需安装开发工具。": "On the Surface, select 3D and choose Build map. Use your own game data to add buildings, detailed terrain, cliffs and chasms without installing developer tools.",
+ "自动查找本机游戏，也可以手动选择游戏目录。首次生成会下载约 56 MiB 的工具，游戏数据始终留在本机。": "The app looks for the game automatically. You can also select its folder. The first build downloads about 56 MiB of tools. Your game data stays on your PC.",
+ "生成时可继续浏览地图，完成后支持离线查看。取消或生成失败会保留原有地图。": "Keep exploring while the map builds, then view it offline. If you cancel or the build fails, your previous map remains available.",
  "地表建筑、精细岩壁与镜头平移": "Surface landmarks, detailed cliffs and smoother panning",
  "在三维视角面板中使用「地标巡览」直达各地。立体建筑、精细岩壁和深穴轮廓需要按仓库说明在本地生成数据。": "Use the landmark tour in the 3D panel to visit locations. Buildings, detailed cliffs and chasm outlines require locally generated data. See the repository guide.",
  "悬崖细节与镜头平移": "Cliff detail and smoother panning",

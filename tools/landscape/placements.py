@@ -1,7 +1,7 @@
 """Inventory the whole surface independently of the player's progress."""
 from collections import Counter
 from functools import lru_cache
-from byml_io import parse_byml
+from scene_reader import scene
 from map_icons import _archive
 import json
 import re
@@ -28,7 +28,7 @@ def placements(game, dst, accept=None):
         refs=set()
         for f,buf in _archive(game.read(k)):
             if not f.startswith(b'Component/ModelInfo/'):continue
-            info=parse_byml(bytes(buf))[2]
+            info=scene(bytes(buf))
             actual=info.get('FmdbName')
             if actual in names and accept(actual):refs.add(actual)
         if len(refs)==1:

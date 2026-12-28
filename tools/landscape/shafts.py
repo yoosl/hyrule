@@ -8,7 +8,7 @@ import io
 import zipfile
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from preview import Game,ROOT,OUTPUT,local_folders
+from preview import STRIPES,Game,ROOT,OUTPUT,local_folders
 from PIL import Image
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
@@ -21,7 +21,7 @@ COVERED={'CentralHyrule_0028','CentralHyrule_0029','Firone_0018','Hebra_0043',
 
 @lru_cache(maxsize=16)
 def readtile(col,row):
-    with zipfile.ZipFile(ROOT/f'data/hd/ground-{row//10}.zip') as f:
+    with zipfile.ZipFile(STRIPES[row//10]) as f:
         return np.asarray(Image.open(io.BytesIO(f.read(f'{col}_{row}.webp'))))[:,:,:3]
 
 

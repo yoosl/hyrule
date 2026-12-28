@@ -1,5 +1,16 @@
 # 本地地形与地表建筑
 
+## 在客户端生成
+
+v1.4.5 起，在桌面端打开地表右侧的「3D」，点击「一键生成」。可自动查找游戏，也可直接选择自己的游戏安装目录或含 `romfs.bin`、`index.json` 的 `romfs` 目录。无需启动游戏或安装开发工具。请只使用可信的本机游戏数据。
+
+- 首次运行下载并校验约 56 MiB 的生成工具。下载失败时，可另行获取 [hyrule-3d-tools-v1.zip](https://github.com/yoosl/hyrule/releases/download/v1.4.5/hyrule-3d-tools-v1.zip)，在提示下点「导入生成工具」并选择原 ZIP。
+- 请预留 1.2 GiB 可写空间。生成需要几分钟，可以继续浏览地图。全部校验通过后启用新地图，中止或失败会保留旧地图。生成时请勿退出客户端。
+- 工具和生成结果保存在 `data/.landscape-local/`，后续可离线打开。旧版手动生成的 `data/.landscape/` 仍可读取。游戏文件和生成数据不会上传。可在「设置中心 → 外观与显示 → 三维地形」重新生成。
+- 范围为地表。地标巡览可直接定位海拉鲁城堡、双子山、卓拉领地等地。天空、地底和建筑内部不在本次建模范围内。
+
+## 开发者说明
+
 本工具为桌面地图生成覆盖地表的建筑与高程分区、深穴轮廓和 17 个局部地形与线条区域。下表列出兼容旧版的三个独立样区。游戏目录只读，程序、存档与线上更新源不参与生成。默认从已有的本地游戏目录中寻找 `romfs.bin` 和 `index.json`。如有多个版本，请明确指定对应文件夹。
 
 | 区域 | 地图中心（东、北） | 边长 | 高度网格 | 主要对象 |
@@ -10,11 +21,11 @@
 
 其余 14 个区域的范围由 `src/building_tiles.py` 中的 `DISTRICTS` 定义，包括地表四族聚落、监视堡垒、卡卡利科村、一始村、沃托里村、克洛格森林、时之神殿遗迹、海利亚大桥、卡拉卡拉集市、阿卡莱堡垒遗迹和阿卡莱古代研究所。双子驿站位于双子山区域。
 
-## 环境
+## 源码构建环境
 
 - 在项目根目录使用 Windows x64、Python 3.12、NumPy、SciPy、Pillow、ContourPy、zstandard 和 .NET Framework 4 的 C# 编译器。仓库已有的 `src/map_icons.py` 和 `data/hd/ground-*.zip` 也会用到。
-- 将项目使用的 `byml_io.py` 放在 `.build/formats/`，也可沿用相邻工作目录的 `Master Cycle Zero/tools/`。它需要导出 `parse_byml`。离线子进程需要 x64 `libzstd.dll`，示例环境使用 Git for Windows 的 `mingw64/bin`。
-- 另行准备 [Ozibaldone 的地图工具源码](https://github.com/Ozibaldone/TOTK-Recomp-3D-Live-Map/tree/2499eaf701dbab6101b0bd60d3f88838dc736d76/tools) 中的 `bfres.cs`、`mc_core.cs`、`mc_index.cs`、`mc_attr.cs`、`mc_vertex.cs`，在本机放到 `.build/landscape-study/`。不要把外部源文件或编译结果加入客户端包。仅处理可信的本地游戏数据。
+- 仓库内的 `scene_reader.py` 只读取建模需要的场景记录。离线子进程需要 x64 `libzstd.dll`，示例环境使用 Git for Windows 的 `mingw64/bin`。
+- 另行准备 [Ozibaldone 的地图工具源码](https://github.com/Ozibaldone/TOTK-Recomp-3D-Live-Map/tree/2499eaf701dbab6101b0bd60d3f88838dc736d76/tools) 中的 `bfres.cs`、`mc_core.cs`、`mc_index.cs`、`mc_attr.cs`、`mc_vertex.cs`，连同原项目的 `LICENSE` 放入 `.build/landscape-study/`。不要把外部源文件或编译结果加入客户端包。仅处理可信的本地游戏数据。
 
 在项目根目录使用 PowerShell 编译一次读取工具。
 
@@ -26,7 +37,11 @@ $src=@('mc_core.cs','mc_index.cs','mc_attr.cs','mc_vertex.cs','bfres.cs') | ForE
 if($LASTEXITCODE){throw 'compiler failed'}
 ```
 
-## 生成与验证
+## 构建可独立运行的工具包
+
+使用单独的 Python 3.12 x64 虚拟环境，安装 `tools/requirements.txt` 和 `numpy==2.5.4 scipy==1.18.1 pillow==13.0.0 contourpy==1.4.0`。运行 `python tools/landscape/pack_worker.py`，得到 `.build/hyrule-3d-tools-v1.zip`。构建器只收集运行环境、独立读取程序及对应源码和许可，不读取游戏目录。重新构建后需改用新的资产名称和 URL，并在 `src/landscape_job.py` 固定实测长度及 SHA-256。已发布客户端依赖原始 ZIP，请勿覆盖。
+
+## 手动生成与验证
 
 ```powershell
 $env:OPENBLAS_NUM_THREADS='1'
@@ -59,4 +74,4 @@ python.exe -B -X utf8 tests/test_relief.py --ui --game
 - `ground/index.json` 采用 `HGT1` 清单，列出以 400 米为边长的地表分区。生成时优先取第 8 级可用高度页，再依次查找较低层级。每页有 641 × 641 个小端 16 位样本，按两个方向差分并以 zlib 压缩，边界共用相邻页顶点。最高位为水域标志，其余位记录偏移 128 米的高度，单位为 1/32 米。近景最小采样间距 0.625 米，实际细节受游戏原始高度页限制。每次组合视野周边 3 × 3 页，内存缓存最多保留 16 页。精细地形关闭或缺少数据时仍可使用原有地形。
 - `cliffs/index.json` 与对应的 `HCR1` 分区保存本机岩壁，按三角形中心分区。生成器额外遍历 80 个地表分区的洞口组合，按项目名区分同名的 `Group00`。压缩前每份文件含 12 字节头、8 字节定点顶点和 32 位索引。客户端为当前视窗生成选点高度，并直接绘制岩壁的立面与悬挑。缺失或损坏的岩壁分区回退到原有高度网格。精细地形开关同时控制岩壁，生成结果只保存在本地。
 - `shafts.json` 从深穴场景中识别洞口，按底图轮廓估算 128 个方向的半径。城堡、火山口和井口单独处理，地面不随地下深度下降。洞壁深度、配色、轮廓过渡属于示意，迷宫活动闸门保留通行状态。七处被地面、树木或水面遮住的入口不在上层开孔。模型与地形不会随剧情和玩家改动而变化。
-- 参考工具中采用 MIT 许可的部分见 [许可原文](LICENSE-Ozibaldone.txt)。外部 `mc_*.cs` 文件头注明源自 [dt-12345/MeshCodec](https://github.com/dt-12345/MeshCodec) 且受 GPL-2.0 约束。读取工具仅在本地单独运行，客户端不依赖该工具。
+- 参考工具中采用 MIT 许可的部分见 [许可原文](LICENSE-Ozibaldone.txt)。外部 `mc_*.cs` 文件头注明源自 [dt-12345/MeshCodec](https://github.com/dt-12345/MeshCodec) 且受 GPL-2.0 约束。生成时读取工具作为独立进程运行。工具 ZIP 的 `reader-source/` 收录读取程序对应的源码、构建命令与许可。

@@ -20,15 +20,16 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(Path(__file__).resolve().parent),str(ROOT/'src'),str(ROOT/'.build/formats'),str(ROOT.parent/'Master Cycle Zero/tools')]
+if not getattr(sys,"frozen",False):sys.path[:0]=[str(Path(__file__).resolve().parent),str(ROOT/'src')]
 import zstandard as zs
-from byml_io import parse_byml
+from scene_reader import scene
 from map_icons import _archive,local_folders
 from scenery import buildings,simplify
 
 # East and south in metres. Bounds coincide exactly with vertices in the 10m grid.
 AREAS={'castle':(-255,-995,520),'village':(3415,2155,480),'peaks':(1355,1755,600)}
 STEP=1.25
+STRIPES=[ROOT/f'data/hd/ground-{i}.zip' for i in range(5)]
 OUTPUT=ROOT/'data/.landscape'
 WORK=ROOT/'.build/landscape-study'
 
@@ -54,13 +55,14 @@ class Game:
         return self.ds[zs.get_frame_parameters(raw).dict_id].decompress(raw,max_output_size=32<<20)
 
     def actors(self,path):
-        return parse_byml(self.read(path))[2].get('Actors',[])
+        return scene(self.read(path)).get('Actors',[])
 
     @lru_cache(maxsize=96)
     def mesh(self,key,level):
         if self.proc is None:
             env=os.environ.copy()
-            env['PATH']=str(Path(os.environ['ProgramFiles'])/'Git/mingw64/bin')+';'+env['PATH']
+            if not getattr(sys,'frozen',False):
+                env['PATH']=str(Path(os.environ['ProgramFiles'])/'Git/mingw64/bin')+';'+env['PATH']
             self.proc=subprocess.Popen([WORK/'ReadMesh.exe'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                        env=env,creationflags=subprocess.CREATE_NO_WINDOW)
         p=self.proc
@@ -132,7 +134,7 @@ def map_masks(xs,zs):
     roads=np.zeros((width*3,width*3),'u1')
     water=np.zeros_like(roads)
     for j in range(z0//200,(z0+width-1)//200+1):
-        with zipfile.ZipFile(ROOT/f'data/hd/ground-{j//10}.zip') as tiles:
+        with zipfile.ZipFile(STRIPES[j//10]) as tiles:
             for i in range(x0//200,(x0+width-1)//200+1):
                 with Image.open(io.BytesIO(tiles.read(f'{i}_{j}.webp'))) as img:
                     r,g,b=np.asarray(img).astype('i2').transpose(2,0,1)[:3]
