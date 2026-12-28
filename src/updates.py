@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.error import HTTPError,URLError
 from http.client import HTTPException
 from single_file import pack
+import binary_delta
 from atlas_data import manifest_version,digest,update_path,FILES,data_folder
 from update_sources import program_name,ACTIVE,OFFICIAL_FEED,MAX_META,UpdateError,Package,open_feed,ranged,source_url
 
@@ -138,6 +139,7 @@ class Updates:
         self.lock=threading.RLock()
         self.exit=self.pick=self.reopen=None
         self.plan=None
+        self.delta=None
         self.stop=threading.Event()
         self.started=self.block_install=self.recovery=False
         self.archive=None
@@ -170,7 +172,7 @@ class Updates:
                 try:
                     self.sweep()
                     raw,release,keys=self.plan
-                    self.change(done=sum(self.offset(self.stage(raw),release['files'][k]) for k in keys))
+                    self.change(done=self.transfer(self.stage(raw),release,keys)[1])
                 except (OSError,UpdateError):pass
                 interrupted=isinstance(exc,(URLError,TimeoutError,HTTPException,ConnectionError)) and not isinstance(exc,HTTPError)
                 if self.stop.is_set() or interrupted:
@@ -489,6 +491,9 @@ class Updates:
                 release=verify(raw,False)
                 keep=self.plan and not clear and folder==self.stage(self.plan[0])
                 filenames={f['sha256']+ext for f in release['files'].values() for ext in ('','.part')}
+                patch=binary_delta.descriptor(release)
+                if patch:
+                    filenames.update(patch['sha256']+ext for ext in ('','.part'))
                 items=[safe(p,self.root) for p in folder.iterdir() if p.name in filenames]
                 last=max(p.stat().st_mtime for p in [meta,*items])
                 stale=number(release['version'])<number(self.version) or time.time()-last>7*86400
@@ -567,11 +572,52 @@ class Updates:
         n=checked_size(safe(dest.with_suffix('.part'),self.root))
         return n if n<=f['size'] else 0
 
+    def transfer(self,stage,release,keys):
+        # Progress counts transferred bytes. The installer still receives the
+        # original complete signed files, even when a patch is much smaller.
+        total=done=0
+        for key in keys:
+            item=release['files'][key]
+            if key=='program' and self.delta:
+                total+=self.delta['size']
+                if match(safe(stage/item['sha256'],self.root),item):
+                    done+=self.delta['size']
+                else:done+=self.offset(stage,self.delta)
+            else:
+                total+=item['size']
+                done+=self.offset(stage,item)
+        return total,done
+
+    def choose_delta(self,stage,release,remaining):
+        spec=binary_delta.descriptor(release)
+        if not spec:return None
+        old=self.installed()[1]
+        item=old['files']['program']
+        if spec['base']!=item['sha256'] or item['size']>binary_delta.LIMIT:return None
+        target=release['files']['program']
+        prior=self.offset(stage,target)
+        if prior==target['size']:return None
+        needed=spec['size']-self.offset(stage,spec)
+        # Prefer an almost complete full download. Keep enough space for
+        # both the downloaded patch and the atomically reconstructed target.
+        if needed>=target['size']-prior or self.view['free']<remaining+prior+needed+32*1024**2:
+            return None
+        if not match(safe(self.root/program_name(old),self.root),item):return None
+        return spec
+
     def offer(self,raw,release,keys,pack,repair):
         stage=self.stage(raw)
-        total=sum(release['files'][k]['size'] for k in keys)
-        done=sum(self.offset(stage,release['files'][k]) for k in keys)
-        self.preflight(max(0,total-done))
+        self.delta=None
+        total,done=self.transfer(stage,release,keys)
+        self.preflight(total-done)
+        saved=0
+        if not repair and not pack and 'program' in keys:
+            self.delta=self.choose_delta(stage,release,total-done)
+            if self.delta:
+                full_remaining=total-done
+                total,done=self.transfer(stage,release,keys)
+                saved=full_remaining-(total-done)
+                self.change(required=total-done+release['files']['program']['size']+32*1024**2)
         self.plan=(raw,release,keys)
         self.archive=pack
         needs_source=repair and not pack and done<total and not self.view['source'] and not (self.root/'UpdateFeed/objects').is_dir()
@@ -583,6 +629,7 @@ class Updates:
             else:msg+='将从当前更新源补齐。'
         else:msg='已验证离线包 '+pack.path.name+'。' if pack else '新版本可用，下载期间可以继续使用地图。'
         self.change(phase='available',repair=repair,offline=bool(pack),needsSource=needs_source,damaged=keys if repair else [],
+                    delta=bool(self.delta),savedBytes=saved,fallback=False,
                     latest=release['version'],notes=release['notes'],message=msg,count=len(keys),total=total,
                     done=done,rate=0,reuse=len(release['files'])-int(repair)-len(keys))
 
@@ -627,6 +674,49 @@ class Updates:
         os.replace(part,dest)
         return dest
 
+    def patch_program(self,stage,release,prior):
+        spec=self.delta
+        target=release['files']['program']
+        dest=safe(stage/target['sha256'],self.root)
+        if checked_size(dest) and match(dest,target):return
+        old=self.installed()[1]
+        source=safe(self.root/program_name(old),self.root)
+        try:
+            if old['files']['program']['sha256']!=spec['base'] or not match(source,old['files']['program']):
+                raise ValueError('Base changed')
+            self.change(file='程序差分补丁')
+            path=self.fetch(stage,{'files':{'patch':spec}},'patch',prior)
+            if self.stop.is_set():raise InterruptedError()
+            self.change(file='正在合成并校验主程序',rate=0)
+            with source.open('rb') as a,path.open('rb') as b:
+                result=binary_delta.apply(a.read(binary_delta.LIMIT+1),b.read(spec['size']+1),
+                                          spec,target,self.stop.is_set)
+            if self.stop.is_set():raise InterruptedError()
+            atomic(dest,result)
+            if not match(dest,target):raise ValueError('Staged program mismatch')
+        except (OSError,ValueError,UpdateError,HTTPException,MemoryError):
+            if self.stop.is_set():raise InterruptedError()
+            self.delta=None
+            total,done=self.transfer(stage,release,self.plan[2])
+            self.change(total=total,done=done,rate=0,file='地图主程序',delta=False,
+                        fallback=True,savedBytes=0,message='补丁不可用，已切换为下载完整主程序。')
+            self.preflight(total-done)
+            self.fetch(stage,release,'program',prior)
+        finally:
+            # Never discard a paused patch. Only touch objects named by the
+            # signed manifest, and never change the running executable.
+            if not self.stop.is_set():
+                for ext in ('','.part'):
+                    p=safe(stage/(spec['sha256']+ext),self.root)
+                    if p.exists():
+                        checked_size(p)
+                        p.unlink()
+        if self.delta:
+            part=safe(dest.with_suffix('.part'),self.root)
+            if part.exists():
+                checked_size(part)
+                part.unlink()
+
     def download(self):
         raw,release,keys=self.plan
         repair=self.view['repair']
@@ -639,15 +729,16 @@ class Updates:
             stage=self.stage(raw)
             stage.mkdir(parents=True,exist_ok=True)
             atomic(safe(stage/'release.json',self.root),raw)
-            remaining=sum(release['files'][k]['size']-self.offset(stage,release['files'][k]) for k in keys)
-            if shutil.disk_usage(stage).free<remaining+32*1024**2:
-                raise UpdateError('更新空间不足，请清理磁盘后重试。')
+            total,done=self.transfer(stage,release,keys)
+            self.preflight(total-done+(release['files']['program']['size'] if self.delta else 0))
             done=0
             for i,k in enumerate(keys,1):
                 if self.stop.is_set():raise InterruptedError()
                 self.change(index=i,file='地图主程序' if k=='program' else k)
-                self.fetch(stage,release,k,done)
-                done+=release['files'][k]['size']
+                if k=='program' and self.delta:
+                    self.patch_program(stage,release,done)
+                else:self.fetch(stage,release,k,done)
+                done+=(self.delta if k=='program' and self.delta else release['files'][k])['size']
                 self.change(done=done)
             if self.stop.is_set():raise InterruptedError()
             if repair:

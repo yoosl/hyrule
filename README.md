@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>《塞尔达传说 王国之泪》实时地图与收集助手</strong><br>
-  <sub>v1.3.0 · Windows x64 · 简体中文 / English / 日本語</sub>
+  <sub>v1.3.1 · Windows x64 · 简体中文 / English / 日本語</sub>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 ## 快速开始
 
-1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.3.0.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
+1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.3.1.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
 2. **双击根目录的 `hyrule.exe`**。轻量启动器会直接使用同级 `data` 中的地图，首次使用无需联网。移动时请一起复制整个文件夹。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。
 3. **选择存档**。首次启动可自动查找存档，也可指定目录、单个 `progress.sav` 或使用手动记录。只玩原版时，把服装范围设为「原版」即可。
 
@@ -132,6 +132,8 @@
 <summary>以后如何更新？</summary>
 
 新版默认从 GitHub 的 `yoosl/hyrule` 检查正式版。后台只下载变化或缺失的文件，确认后重启安装。新版本通过启动检查后，会同步已识别的官方启动器和说明文件。仍可离线使用。
+
+**二进制差分更新**　从 v1.3.1 开始，客户端会在后续在线升级时优先选择匹配当前程序且下载量更少的补丁。跨版本或补丁校验失败时自动使用完整主程序。已安装的地图资源按文件复用。旧版首次升级到 v1.3.1 仍需下载一次主程序。
 
 **从 v1.2.6 升级**时，同级 `data` 版会就地复用原资源并精简已识别的启动器。其他安装方式可在更新后进入「设置 → 关于与更新」，选择「导出便携版」并指定空文件夹。设置、图钉和收集记录在同一 Windows 账户下继续使用。
 

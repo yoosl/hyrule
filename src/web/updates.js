@@ -148,6 +148,10 @@ function paintUpdate(s){
     '<progress max="100" value="'+pc+'"></progress><div class="spread"><span>'+updateBytes(s.done)+' / '+updateBytes(s.total)+'</span>'+
     '<span>'+(down&&s.rate?updateBytes(s.rate)+'/s · 约 '+eta+' 秒':'')+'</span></div>'
  }else if(offer)html='<span>需'+verb+' '+s.count+' 个文件 · 复用 '+s.reuse+' 个本地文件</span>'
+ if(news&&!repair&&!s.offline&&(s.delta||s.fallback)){
+  const caption=s.delta?languageUI.text('二进制差分更新')+' · '+languageUI.text('预计节省')+' '+updateBytes(s.savedBytes):languageUI.text('已切换到完整主程序')
+  html='<div translate="no">'+esc(caption)+'</div>'+html
+ }
  $('updateStats').innerHTML=html
 }
 async function updateTask(action,options={}){

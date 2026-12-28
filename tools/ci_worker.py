@@ -6,6 +6,9 @@ from pathlib import Path
 
 HOME=Path(__file__).resolve().parent
 sys.path.insert(0,str(HOME))
+if HOME.name=='tools':
+    sys.path.insert(0,str(HOME.parent/'src'))
+import binary_delta
 from ci_policy import (DOCS, FILES, FLOW, REPO, SHA, advance, artifact_name, eligible,
                        merged, require, version, manifest_version)
 
@@ -93,7 +96,24 @@ def sign(raw, directory, cfg, preview):
     return jsonbytes(dict(payload=base64.b64encode(raw).decode(),signature=signature.decode()))
 
 
-def package_build(source,meta,changed,issued,cfg,preview):
+def add_delta(data, dest, previous, program):
+    if not previous or program.stat().st_size>binary_delta.LIMIT:
+        return
+    result=binary_delta.build(previous,program.read_bytes())
+    if result is None:
+        LOG.info('No smaller program patch available')
+        return
+    spec,patch=result
+    data['delta']=spec
+    require(binary_delta.descriptor(data)==spec,'Bad program patch metadata')
+    obj=dest/(spec['sha256']+'.bin')
+    with obj.open('xb') as out:
+        out.write(patch)
+    require(digest(obj)==spec['sha256'],'Program patch copy mismatch')
+    LOG.info('Verified binary patch %d bytes, target %d bytes',len(patch),program.stat().st_size)
+
+
+def package_build(source,meta,changed,issued,cfg,preview,previous=None):
     v=meta['version']
     name='hyrule-'+v
     wire=manifest_version(v)
@@ -116,11 +136,10 @@ def package_build(source,meta,changed,issued,cfg,preview):
     data=dict(brand='hyrule',product='totk-atlas-win-x64',format=1,version=wire,
               issued=issued,expires=issued+180*86400,notes=meta['notes'],files=info)
     data['entryHashes']={k:digest(source/k) for k in (LAUNCHER,'更新日志.md','使用说明.md')}
+    add_delta(data,dest,previous,inputs['program'])
     signed=sign(jsonbytes(data),source,cfg,preview)
     (dest/'latest.json').write_bytes(signed)
     # Use only packaging code installed alongside this worker, never code from the candidate.
-    if HOME.name=='tools':
-        sys.path.insert(0,str(HOME.parent/'src'))
     from release_archives import full_zip,update_zip
     full=name+'.zip'
     update=name+'-update.zip'
@@ -132,6 +151,8 @@ def package_build(source,meta,changed,issued,cfg,preview):
            f'- [离线增量包 {update}]({link}{update}) · 仅供导入。请在「设置 → 关于与更新 → 导入增量包」中选择原 ZIP，无需解压。',
            f'- [历史版本](https://github.com/{REPO}/releases)','',
            '已安装的客户端也可直接在线更新。latest.json 和 .bin 由客户端自动读取，无需手动下载。','', '## 本版变化','']
+    if 'delta' in data:
+        notes[-2:-2]=['支持差分更新的客户端会自动选择匹配的补丁。未匹配时仍可正常下载主程序。','']
     for line in meta['notes']:
         notes.append('- '+re.sub(r'[\x60<>\[\]@!\\*_#]','',line))
     notes.extend(['',f'合并记录 #{meta["pr"]}','','## SHA-256','',
@@ -223,6 +244,43 @@ class Github:
         require(path.stat().st_size==artifact['size_in_bytes'] and
                 'sha256:'+digest(path)==artifact['digest'],'GitHub artifact digest mismatch')
 
+    def previous_program(self,work,version_tag):
+        # Only fetch the preceding public release from the pinned repository.
+        # These files are inert inputs, never executed or imported. A patch
+        # must reconstruct the already verified candidate byte-for-byte.
+        last=self.api('releases/latest')
+        tag=last['tag_name']
+        require(not last['draft'] and not last['prerelease'] and version(tag)<version(version_tag),
+                'Unexpected baseline release')
+        assets={a['name']:a for a in last['assets']}
+        if 'latest.json' not in assets:
+            return None
+
+        def fetch(asset,limit,filename):
+            require(asset['state']=='uploaded' and 0<asset['size']<=limit,'Invalid baseline size')
+            path=work/filename
+            with path.open('xb') as out:
+                self.call('api','-H','Accept: application/octet-stream',
+                          f'repos/{REPO}/releases/assets/{int(asset["id"])}',out=out,timeout=300)
+            require(path.stat().st_size==asset['size'] and 'sha256:'+digest(path)==asset['digest'],
+                    'Baseline asset digest mismatch')
+            return path.read_bytes()
+
+        envelope=json.loads(fetch(assets['latest.json'],131072,'prior.json'))
+        info=json.loads(base64.b64decode(envelope['payload'],validate=True))
+        require(info['version']==manifest_version(tag) and info['product']=='totk-atlas-win-x64',
+                'Incorrect baseline release')
+        item=info['files']['program']
+        require(SHA.fullmatch(item['sha256']),'Invalid program digest')
+        asset=assets.get(item['sha256']+'.bin')
+        if not asset or item['size']>binary_delta.LIMIT:
+            return None
+        require(asset['size']==item['size'] and asset['digest']=='sha256:'+item['sha256'],
+                'Unexpected baseline program')
+        data=fetch(asset,binary_delta.LIMIT,'prior.bin')
+        LOG.info('Verified baseline asset for %s',tag)
+        return data
+
     def lookup(self,v):
         releases=self.api('releases?per_page=100')
         return next((r for r in releases if r['tag_name']==v),None)
@@ -277,7 +335,8 @@ class Github:
             work=Path(tmp)
             self.download(a,work/'download.zip')
             meta,changed=unpack(work/'download.zip',work,expected,self.cfg)
-            dest=package_build(work,meta,changed,issued,self.cfg,preview)
+            previous=self.previous_program(work,meta['version']) if not preview else None
+            dest=package_build(work,meta,changed,issued,self.cfg,preview,previous)
             LOG.info('Checked build %s, %s, %d assets, %d changed resources, preview=%s',
                      meta['run'],meta['version'],len(list(dest.iterdir())),len(changed),preview)
             if not preview:
