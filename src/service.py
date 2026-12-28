@@ -6,9 +6,8 @@ import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
 
 from saves import Monitor,automatic
 from map_icons import local_icons
-from terrain import Surface
-from building_tiles import BuildingTiles,DISTRICTS
-from ground_tiles import GroundTiles
+from building_tiles import DISTRICTS
+from landscape_job import LandscapeJob, load_snapshot
 import quests
 from realtime import LiveTracker
 from marker import MarkerFeed
@@ -67,6 +66,17 @@ def release_notes():
 THEMES={'forest':'海拉鲁绿','ocean':'深海蓝','dusk':'暮光紫','ember':'赤陶红','parchment':'古卷米白','snow':'雪原白'}
 
 class Resources:
+    def set_landscape(self, snapshot):
+        self.landscape = snapshot
+        self.surface, self.regions = snapshot.surface, snapshot.regions
+        self.ground, self.buildings = snapshot.ground, snapshot.buildings
+        state = ('const previewAreas='+compact(list(self.regions))+
+                 '\nconst cityCells='+compact(self.buildings.cells)+',districts='+compact(DISTRICTS)+
+                 '\nconst groundCells='+compact(self.ground.cells)+',openings='+compact(self.ground.mouths))
+        if hasattr(self, 'page'):
+            self.page = self.page.replace(self.landstate.encode(), state.encode(), 1)
+        self.landstate = state
+
     def __init__(self):
         if getattr(sys,'frozen',False):
             expected=json.loads((ROOT/'resources.json').read_text('utf8'))
@@ -120,18 +130,9 @@ class Resources:
                'trailjs':'trails.js','trailcss':'trails.css',
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
-        self.surface=Surface(HOME)
-        # The pilot caches are generated locally and are not part of the update feed.
-        self.regions={}
-        for name in ('castle','village','peaks',*DISTRICTS):
-            file=DATA/'.landscape'/(name+'.bin')
-            try:
-                if file.is_file() and not file.is_symlink() and 8<file.stat().st_size<=24<<20:
-                    self.regions[name]=file
-            except OSError:
-                pass
-        self.buildings=BuildingTiles(DATA)
-        self.ground=GroundTiles(DATA)
+        self.stripes = [files[f'hd/ground-{i}.zip'] for i in range(5)]
+        self.set_landscape(load_snapshot(HOME, DATA))
+        web_files.update(landjob='landscape-job.js')
         web_files.update(groundbuilder='ground-builder.js',cliffs='cliffs.js',groundstream='ground.js',shafts='shafts.js')
         web_files.update(landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
         web_files.update(reliefsurface='relief-surface.js',reliefjs='relief.js',reliefgl='relief-gl.js',reliefcss='relief.css')
@@ -143,11 +144,7 @@ class Resources:
         self.terrain_builder=parts['groundbuilder'].encode('utf8')
         adventure,self.lookup['quests']=quests.catalog(WEB)
         self.local_logs={}
-        parts['groundcells']=compact(self.ground.cells)
-        parts['openings']=compact(self.ground.mouths)
-        parts['citycells']=compact(self.buildings.cells)
-        parts['districts']=compact(DISTRICTS)
-        parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)),regions=compact(list(self.regions)))
+        parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)),landstate=self.landstate)
         parts.update(shared=compact(self.shared),forge=compact(dict(materials=sorted(self.materials),sources=shop['sources'])),wardrobe=compact(self.wardrobe),themes=compact(THEMES),lookup=compact(self.lookup),items=compact(self.items),tiles=compact(tiles),changes=compact(release_notes()),
                      land=compact(map_landmarks(json.loads(files['land.json'].read_text('utf8')))),version=VERSION)
         parts.update(brand=DISPLAY_NAMES['zh-CN'],languages=language_assets(),
@@ -271,6 +268,7 @@ class Tracking:
 class Atlas:
     def __init__(self,resources,home,discover=None,*,update_source=''):
         self.assets=resources
+        self.landscape_job=LandscapeJob(resources, HOME, DATA)
         self.home=home
         self.marks=home/'手动进度.json'
         self.layers=home/'地图分类.json'
@@ -389,6 +387,7 @@ class Atlas:
     def command(self,path,payload):
         if path=='/intro':return self.intro.handle(self,payload,atomic_json)
         if path=='/phone':return self.phone.command(payload)
+        if path=='/landscape-job':return self.landscape_job.command(payload, self.choose)
         if path=='/updates':
             return self.updates.command(payload)
         if path=='/workplan':
@@ -552,6 +551,7 @@ class Server(ThreadingHTTPServer):
 
     def server_close(self):
         super().server_close()
+        self.atlas.landscape_job.close()
         self.atlas.phone.close()
         with self.atlas.lock:
             self.atlas.current=None
@@ -663,7 +663,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/intro','/phone','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief') and not url.query:
+        if post and url.path in ('/intro','/phone','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

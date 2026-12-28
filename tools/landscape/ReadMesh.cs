@@ -82,6 +82,10 @@ class PreviewMesh {
         return block.ToArray();
     }
     static void Main(){
+        // Cancellation closes the worker's pipes, including during a write.
+        try { Serve(); } catch (IOException) { }
+    }
+    static void Serve(){
         var input=new BinaryReader(Console.OpenStandardInput());
         var output=new BinaryWriter(Console.OpenStandardOutput());
         for(;;) {

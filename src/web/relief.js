@@ -208,10 +208,21 @@ const relief=(()=>{
    }
    if(state.enabled)makeGPU()
   }catch{
-   if(state.enabled)fail('未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
+   if(state.enabled){
+    fail('未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
+    panel.classList.add('setupOnly')
+    showPanel(true)
+   }
   }finally{
    loading=false
-   if(active()&&forceFit)k=fitScale()
+   if(active()){
+    panel.classList.remove('setupOnly')
+    if(forceFit)k=fitScale()
+    if(landJob.needed||sessionStorage.getItem('openLandscape')){
+     sessionStorage.removeItem('openLandscape')
+     showPanel(true)
+    }
+   }
    syncUI();paint()
   }
  }
@@ -268,7 +279,7 @@ const relief=(()=>{
  function showPanel(on){
   panel.hidden=!on
   tune.setAttribute('aria-expanded',String(on))
-  if(on)syncUI()
+  if(on){landJob.draw();syncUI()}
  }
  function setMode(on){
   orbitMode=on;flip($('reliefOrbit'),on);flip($('reliefPan'),!on)
@@ -353,6 +364,7 @@ const relief=(()=>{
    paint()
   }
  }
+ landJob.mount($('reliefBuild'))
  config($('reliefPrefs'))
  $('reliefSamples').hidden=!(previewAreas.length||cityCells.length)
  $('townJump').hidden=!cityCells.length
@@ -391,6 +403,8 @@ const relief=(()=>{
  function settings(el){
   el.insertAdjacentHTML('beforeend','<h4 class="reliefHeading">三维地形</h4><div id="reliefSettings"></div><small class="reliefHelp">地表地图右侧可切换 3D。高度倍率为 1× 时显示真实高差。</small>')
   config($('reliefSettings'))
+  const task=document.createElement('div')
+  el.append(task);landJob.mount(task)
  }
  return {get active(){return active()},get surface(){return surface()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||landscape.busy},
   get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...state}},

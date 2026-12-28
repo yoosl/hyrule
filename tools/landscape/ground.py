@@ -13,7 +13,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from preview import Game, ROOT, OUTPUT, local_folders, morton, unpack_height, _archive
+from preview import STRIPES, Game, ROOT, OUTPUT, local_folders, morton, unpack_height, _archive
 from PIL import Image
 import numpy as np
 from scipy.ndimage import map_coordinates
@@ -30,7 +30,7 @@ def builder(game):
 
     @lru_cache(maxsize=2)
     def tileset(row):
-        return zipfile.ZipFile(ROOT/f'data/hd/ground-{row}.zip')
+        return zipfile.ZipFile(STRIPES[row])
 
     @lru_cache(maxsize=16)
     def water(col,row):
@@ -78,7 +78,7 @@ def builder(game):
     return tile
 
 
-def generate(game,folder):
+def generate(game,folder,progress=lambda n:None):
     folder.mkdir(exist_ok=True,parents=True)
     make=builder(game)
     covered=[]
@@ -94,6 +94,7 @@ def generate(game,folder):
             temp.replace(path)
             covered.append(idx)
             total+=len(chunk)
+        progress(row+1)
         print('row',row+1,'cells',len(covered),'MiB',round(total/2**20,1),flush=True)
     path=folder/'index.json'
     temp=path.with_suffix('.partial')

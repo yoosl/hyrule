@@ -138,6 +138,7 @@
 </div>
 <section id="reliefPanel" aria-label="三维地形" hidden>
  <div class="spread"><h3><span data-icon="mountains"></span>三维地形</h3><button id="reliefClose" class="ic" data-icon="x" aria-label="关闭"></button></div>
+ <div id="reliefBuild"></div>
  <div class="reliefActions">
   <button id="reliefPan" aria-pressed="true" data-icon="panRelief">平移</button>
   <button id="reliefOrbit" aria-pressed="false" data-icon="compass">旋转</button>
@@ -269,9 +270,7 @@
 <script type="application/json" id="nativeIcons">@@nativeicons@@</script>
 <script>@@symbols@@</script>
 <script>@@code@@
-const previewAreas=@@regions@@
-const cityCells=@@citycells@@,districts=@@districts@@
-const groundCells=@@groundcells@@,openings=@@openings@@
+@@landstate@@
 @@groundbuilder@@
 @@cliffs@@
 @@groundstream@@
@@ -281,6 +280,7 @@ const groundCells=@@groundcells@@,openings=@@openings@@
 @@architecture@@
 @@reliefsurface@@
 @@reliefgl@@
+@@landjob@@
 @@reliefjs@@
 @@wardrobejs@@
 @@themesjs@@

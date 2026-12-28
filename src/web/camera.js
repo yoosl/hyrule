@@ -179,6 +179,10 @@ function startView(){
   restoreScene(view.scene)
   if(tracking.follow){motion.paused=true;updatePlayerDock()}
  }
+ if(sessionStorage.getItem('openLandscape')){
+  layer='ground'
+  relief.restore({...relief.camera,enabled:true})
+ }
  viewReady=true
 }
 function viewOptions(parent){

@@ -92,3 +92,24 @@ html[lang="en"] .detailFlags button{white-space:normal;overflow-wrap:anywhere}
  #side:not(.fold)+#map:not(.tracing) #tools{flex-direction:row;align-items:flex-end}
  #side:not(.fold)+#map:not(.tracing) #tools .block{flex-direction:row}
 }
+
+#reliefPanel.setupOnly>:not(.spread,#reliefBuild){display:none}
+.landJob{
+ margin:12px 0 6px;padding:12px;display:grid;gap:8px;min-width:0;
+ background:var(--rune-tint);border:1px solid var(--rune-edge);border-radius:9px
+}
+.landJob strong{font-size:15px;color:var(--jade);line-height:1.4}
+.landJob small{display:block;line-height:1.55;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.landJob.jobWarning small,#reliefPanel .landJob.jobWarning small{color:var(--gold)}
+.jobTrack{display:flex;gap:10px;align-items:center;font-variant-numeric:tabular-nums;color:var(--jade)}
+.jobTrack progress{min-width:0;width:100%;height:7px;border:0;flex:1;accent-color:var(--jade)}
+.jobTrack progress::-webkit-progress-bar{background:var(--rune-rule);border-radius:5px}
+.jobTrack progress::-webkit-progress-value{background:var(--jade);border-radius:5px}
+.jobActions{display:flex;flex-wrap:wrap;gap:7px}
+.jobActions button{min-height:36px;padding:6px 12px;border:1px solid var(--rune-edge);color:var(--text);border-radius:7px;
+ font-size:14px;font-weight:650;white-space:normal;overflow-wrap:anywhere}
+.jobActions button[data-job=start]{background:var(--jade);color:var(--rune-ink);box-shadow:var(--rune-inlay)}
+.jobActions button:hover{border-color:var(--jade);filter:brightness(1.07)}
+.jobActions button[data-job=cancel]{color:var(--gold)}
+#reliefBuild .jobActions button{flex:1 0 100%}
+#reliefPanel.setupOnly #reliefBuild{margin-bottom:0}
