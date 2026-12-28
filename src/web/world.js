@@ -287,7 +287,7 @@ function drawWorld(a=atlasWorld){
  }
  // Grid lookup only examines nearby bins. Pin count is bounded by the viewport.
  const add=p=>{
-  const x=w/2+(p.x-cx)*k,y=h/2+(cy-p.y)*k
+  const [x,y]=screen(p)
   if(x< -25||y< -25||x>w+25||y>h+25)return
   const bx=Math.floor(x/cell),by=Math.floor(y/cell)
   let hit

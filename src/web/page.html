@@ -27,7 +27,8 @@
 @@localecss@@
 @@sidebarcss@@
 @@questcss@@
-@@controlcss@@</style>
+@@controlcss@@
+@@reliefcss@@</style>
 <!-- Hyrule Heading · @@license@@ -->
 </head>
 <body>
@@ -94,6 +95,7 @@
 <footer><button id="backup" title="查看收集记录与备份"><span data-icon="collect"></span><span id="scopeLabel">收集进度</span><b id="total"></b><span data-icon="right"></span></button><div id="progress"><i></i></div></footer>
 </aside>
 <section id="map" aria-label="海拉鲁地图">
+<canvas id="reliefCanvas" aria-hidden="true" hidden></canvas>
 <canvas tabindex="0" id="terrain" aria-label="海拉鲁可拖动地图，方向键移动，加减键缩放，也可从服装图鉴定位"></canvas>
 <div id="shade"></div>
 <div id="markers"></div>
@@ -122,6 +124,10 @@
 <path d="M-29 0H29M0-27V27M-17-17L17 17M-17 17L17-17" opacity=".6"/><path d="M0-26L8 13L0 8L-8 13Z" fill="#193333"/><path d="M0-26L0 8L-8 13Z" fill="currentColor"/></g></svg>
 </div>
 <div id="tools">
+<div class="block" id="reliefTools">
+ <button id="reliefToggle" aria-pressed="false" title="切换地表立体地图" aria-label="切换地表立体地图">3D</button>
+ <button id="reliefTune" data-icon="tuneRelief" title="调整三维视角" aria-label="调整三维视角" aria-expanded="false" aria-controls="reliefPanel" hidden></button>
+</div>
 <div class="block" id="overlayTools">
  <button id="pinWindow" data-icon="topmost" aria-label="窗口置顶" title="窗口置顶" aria-pressed="false"></button>
  <button id="enterMini" data-icon="mini" aria-label="迷你地图模式" title="迷你地图模式"></button>
@@ -130,6 +136,20 @@
 <div class="block"><button id="locate" data-icon="pin" aria-label="输入游戏坐标" title="输入游戏坐标"></button><button id="names" data-icon="labels" aria-pressed="true" aria-label="显示地名" title="显示或隐藏地名"></button></div>
 <div class="block"><button id="fit" data-icon="fit" aria-label="查看全图" title="查看全图 (0)"></button><button id="plus" data-icon="plus" title="放大 (+)" aria-label="放大"></button><button id="minus" data-icon="minus" title="缩小 (-)" aria-label="缩小"></button></div>
 </div>
+<section id="reliefPanel" aria-label="三维地形" hidden>
+ <div class="spread"><h3><span data-icon="mountains"></span>三维地形</h3><button id="reliefClose" class="ic" data-icon="x" aria-label="关闭"></button></div>
+ <div class="reliefActions">
+  <button id="reliefPan" aria-pressed="true" data-icon="panRelief">平移</button>
+  <button id="reliefOrbit" aria-pressed="false" data-icon="compass">旋转</button>
+ </div>
+ <small>右键拖动旋转和俯仰，单击右键添加图钉。</small>
+ <label><span>方位角</span><output for="reliefYaw" id="yawValue"></output>
+  <input id="reliefYaw" type="range" min="-180" max="180" step="1"></label>
+ <label><span>俯视角</span><output for="reliefPitch" id="pitchValue"></output>
+  <input id="reliefPitch" type="range" min="12" max="90" step="1"></label>
+ <div id="reliefPrefs"></div>
+ <button class="border" id="reliefReset" data-icon="compass">重置视角</button>
+</section>
 <div id="legend"></div>
 <div id="warpInfo" hidden><span id="warpLabel"></span><button id="dismissWarp" aria-label="关闭传送点对照" data-icon="x"></button></div>
 <div id="miniWrap" hidden>
@@ -220,6 +240,9 @@
 <script type="application/json" id="nativeIcons">@@nativeicons@@</script>
 <script>@@symbols@@</script>
 <script>@@code@@
+@@reliefsurface@@
+@@reliefgl@@
+@@reliefjs@@
 @@wardrobejs@@
 @@themesjs@@
 @@movement@@

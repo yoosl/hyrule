@@ -122,6 +122,7 @@ function appearanceSettings(el){
  toggle.onclick=()=>{$('names').click();flip(toggle,labels)}
  viewOptions(el.querySelector('#settingsLabels').parentElement)
  sidebar.settings(el)
+ relief.settings(el)
 }
 const sharedInfo=read('sharedInfo')
 function fillBackup(){

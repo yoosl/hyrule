@@ -1,4 +1,9 @@
 {
+ "地表三维地图": "3D surface map",
+ "在地表点击「3D」，可从任意方向查看山谷、河流与高低差。点位和地名随地形移动。": "Select 3D on the surface to view valleys, rivers and changes in elevation from any direction. Pins and labels follow the terrain.",
+ "海拉鲁城堡与下方地面分层显示，陡崖上的纹理不再拉成长条。跨越高低差时，镜头会平滑移动。": "Hyrule Castle floats above the ground below. Cliff textures follow the rock face, and the camera moves smoothly between elevations.",
+ "右键拖动调整视角，点击指南针恢复正北。可调节地形高度倍率和画质，也可记住上次视角。": "Drag with the right mouse button to change the view. Select the compass to face north. Adjust terrain height and quality or remember the last view.",
+ "首次开启三维地图时读取本机游戏地形数据。未找到兼容数据时，仍可使用二维地图。": "The 3D map reads terrain from your local game files on first use. The 2D map remains available if compatible data is missing.",
  "更新提示与下载进度": "Update notices and download progress",
  "每次升级后，成功提示只在首次打开「关于与更新」时显示。看过一次后，即使重启地图也不会重复显示。": "After each upgrade, the success message appears the first time you open About & updates. Once seen, it stays hidden even after restarting the map.",
  "简化了更新提示。下载时可查看进度、速度和预计剩余时间，暂停后「继续下载」按钮会显示剩余下载量。": "Update messages are simpler. During a download you can see progress, speed and time remaining. When paused, the Resume download button shows how much is left to download.",
