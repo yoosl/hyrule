@@ -11,7 +11,12 @@ def check():
  with tempfile.TemporaryDirectory(dir=BASE/'.build',prefix='languages-') as f:
     home=Path(f)
     app=Atlas(Resources(),home,lambda:(home/'empty',None,''))
-    app.updates=Updates(BASE/'.build/out',home,BASE/'.build/out',VERSION)
+    install=home/'install'
+    (install/'Update').mkdir(parents=True)
+    receipt=f'升级成功，已从 v1.3.3 更新到 {VERSION}。'
+    (install/'Update/result.txt').write_text(receipt,'utf8')
+    app.updates=Updates(install,home,BASE/'.build/out',VERSION)
+    app.updates.change(automatic=False)
     assert app.command('/language',None)=={'language':'zh-CN'}
     for payload in ({'language':'unknown'},{'language':[]},{'language':'en','x':1}):
         try:app.command('/language',payload)
@@ -42,6 +47,21 @@ def check():
             if '--detail' in sys.argv:print(target,words[:420])
         try:
             wait("desk.ready && viewReady && atlasWorld.loaded && $('settingsButton')")
+            wait("updateView.state?.phase==='idle'")
+            js("showSettings('save');showSettings('updates')")
+            assert js("$('updateResult').innerText")==receipt
+            js("updateTask('status')")
+            wait("$('releaseStatus').dataset.phase==='idle'")
+            assert js("!$('updateResult').hidden && $('updateResult').textContent")==receipt
+            capture('upgrade-first')
+            js("showSettings('appearance');showSettings('updates')")
+            assert js("$('updateResult').hidden && !$('updateResult').textContent")
+            js("$('cancel').click()")
+            wait("!$('modal').open")
+            js("showSettings('updates')")
+            assert js("$('updateResult').hidden")
+            capture('upgrade-again')
+            js("$('cancel').click()")
             def check_title(name):
                 from System import Action
                 titles=[]
@@ -142,12 +162,19 @@ def check():
                 assert js("$('settingsPage').scrollWidth<=$('settingsPage').clientWidth+1"),key
                 if key=='updates':
                     capture('updates')
-                    js('''paintUpdate({...updateView.state, phase:'available', latest:'v1.3.2', notes:[],
-                         done:0, total:4096, savedBytes:2097152, delta:true, count:1, reuse:23})''')
-                    assert js("$('updateStats').innerText.includes('Binary patch') && $('updateStats').innerText.includes('2.00 MiB')"),js("$('updateStats').innerText")
-                    js('''paintUpdate({...updateView.state, phase:'available', latest:'v1.3.2', notes:[],
-                         done:0, total:2101248, fallback:true, count:1, reuse:23})''')
-                    assert js("$('updateStats').innerText.includes('Using the full app download')")
+                    assert js("$('updateResult').hidden")
+                    js('''paintUpdate({...updateView.state, phase:'available', latest:'v1.4.0', notes:['Map'],
+                         message:'发现新版本，下载时可以继续使用地图。', done:0, total:4096,
+                         savedBytes:2097152, delta:true, count:1, reuse:23})''')
+                    assert js("$('updateGo').innerText.includes('4.0 KiB') && !$('updateStats').innerText")
+                    assert not re.search('patch|reuse|signature|savings|2.00 MiB|[一-鿿]',js("$('settingsPage').innerText"),re.I)
+                    js('''paintUpdate({...updateView.state, phase:'downloading', latest:'v1.4.0', notes:['Map'],
+                         message:'正在下载更新…',done:1024,total:4096,rate:1024,file:'程序差分补丁',fallback:true})''')
+                    assert js("$('updateStats').innerText.includes('25%') && $('updateStats').innerText.includes('1.0 KiB/s')")
+                    assert not re.search('patch|full app|signature|[一-鿿]',js("$('settingsPage').innerText"),re.I)
+                    js('''paintUpdate({...updateView.state, phase:'paused', latest:'v1.4.0', notes:['Map'],
+                         message:'已暂停，稍后可以继续。',done:1024,total:4096})''')
+                    assert js("$('updateGo').innerText.includes('Resume download · 3.0 KiB')")
                     js('paintUpdate(updateView.state)')
             js("$('cancel').click()")
             wait("$('wardrobeView').textContent==='Wardrobe'")

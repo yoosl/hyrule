@@ -345,8 +345,7 @@ def trial(nonce,diagnostic):
                     if verify_release((HOME/'atlas-release.json').read_bytes(),False)['version']==manifest_version(VERSION):
                         app.updates.block_install=False
                         if not diagnostic:
-                            app.updates.after_upgrade(lambda:win.run_js("updateTask('status')"))
-                        app.updates.change(result='更新成功，当前版本为 '+VERSION+'。')
+                            app.updates.after_upgrade(lambda:win.run_js("updateTask('status');showUpdateNotice()"))
                         if diagnostic:win.destroy()
                         else:win.run_js("updateTask('status');notify('更新成功 · '+changelog[0].version)")
                         return

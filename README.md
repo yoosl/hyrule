@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>《塞尔达传说 王国之泪》实时地图与收集助手</strong><br>
-  <sub>v1.3.3 · Windows x64 · 简体中文 / English / 日本語</sub>
+  <sub>v1.3.4 · Windows x64 · 简体中文 / English / 日本語</sub>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 
 ## 快速开始
 
-1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.3.3.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
+1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.3.4.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
 2. **双击根目录的 `hyrule.exe`**。轻量启动器会直接使用同级 `data` 中的地图，首次使用无需联网。移动时请一起复制整个文件夹。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。
 3. **选择存档**。首次启动可自动查找存档，也可指定目录、单个 `progress.sav` 或使用手动记录。只玩原版时，把服装范围设为「原版」即可。
 
@@ -168,7 +168,7 @@
 
 「版本与存储」可查看空间占用、清理过期版本和下载缓存。在有可用备份的便携版中，点击「回退上一版本」并确认即可恢复。若有资源损坏，可在「校验资源」里选择匹配的完整 ZIP 进行离线修复。
 
-离线升级时，在「设置 → 关于与更新 → 导入增量包」中选择原始 `-update.zip`，无需解压，也不要运行内部程序。各版本的完整包可从[历史发布](https://github.com/yoosl/hyrule/releases)下载。每个解压目录独立保留运行版本。移动已更新的副本时，连同 `data` 一起移动，或从「关于与更新」导出最新单文件版。附件中的 `latest.json` 和 `.bin` 由客户端读取，无需手动下载。
+离线升级时，在「设置 → 关于与更新 → 导入更新包」（旧版为「导入增量包」）中选择原始 `-update.zip`，无需解压，也不要运行内部程序。各版本的完整包可从[历史发布](https://github.com/yoosl/hyrule/releases)下载。每个解压目录独立保留运行版本。移动已更新的副本时，连同 `data` 一起移动，或从「关于与更新」导出最新单文件版。附件中的 `latest.json` 和 `.bin` 由客户端读取，无需手动下载。
 
 </details>
 
