@@ -11,7 +11,7 @@ function wheelZoom(e){
  const goal=clamp(base*Math.exp(delta),minK(),9)
  flight=null;closePop()
  if(!motionEnabled('wheel')){zoom(goal/k,x,y);return}
- const anchor=world(x,y)
+ const anchor=panAnchor(x,y)
  glide={type:'wheel',x,y,anchor,initial:k,goal,time:performance.now()}
  paint()
 }
@@ -56,8 +56,7 @@ function stepGlide(now){
  }else{
   if(!motionEnabled('inertia')||elapsed>150){stopGlide();return}
   const f=Math.exp(-elapsed/155),travel=155*(1-f)
-  const p=world(w/2-g.vx*travel,h/2-g.vy*travel)
-  cx=p.x;cy=p.y
+  panView(g.vx*travel,g.vy*travel)
   g.vx*=f;g.vy*=f;g.time+=elapsed
   if(Math.hypot(g.vx,g.vy)<.022)stopGlide()
  }

@@ -18,6 +18,10 @@ function reliefField(buffer){
  }
  repairSpikes(values)
  const platform=castleSurface(values,raw)
+ shoreUpMouths(values)
+ const focus=shaftFocus(values,platform)
+ const cameraHeight=(x,y)=>focus(x,y,height(x,y))
+ const field={values,range,height,cameraHeight,platform,detail:null}
  for(let j=0;j<100;j++)for(let i=0;i<120;i++){
   let lo=Infinity,hi=-Infinity
   for(let y=Math.max(0,10*j-2);y<=Math.min(999,10*j+11);y++)
@@ -40,22 +44,27 @@ function reliefField(buffer){
   const u=clamp((x+5995)/10,0,1199),v=clamp((4995-y)/10,0,999)
   if(platform&&altitude>=155){
    const roof=platform.roof(u,v)
-   if(roof!=null)return roof
+   if(roof!=null)return field.detail?.upper.length?platform.detailed(u,v,roof,field.detail.upper):roof
+  }
+  if(field.detail&&step===1){
+   const h=field.detail.sample(u,v)
+   if(h!=null)return h
   }
   const i=Math.floor(u/step)*step,j=Math.floor(v/step)*step
   const dx=Math.min(step,1199-i),dy=Math.min(step,999-j)
   const a=dx?(u-i)/dx:0,b=dy?(v-j)/dy:0,t=j*1200+i
   return triangleSample(values,1200,t,dx,dy,a,b)
  }
- return {values,range,height,platform}
+ return field
 }
 
 const relief=(()=>{
  const canvas=$('reliefCanvas'),toggle=$('reliefToggle'),tune=$('reliefTune'),panel=$('reliefPanel'),north=$('north')
  const initial={enabled:false,yaw:0,pitch:42}
- let state={...initial},options={quality:'auto',gain:1},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
- let cos=1,sin=0,up=1,tilt=0,blockMenu=false,reset=null
+ let state={...initial},options={quality:'auto',gain:1,detail:true,models:true,sharp:true,lines:true},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
+ let cos=1,sin=0,up=1,tilt=0,blockMenu=false,reset=null,manual=null
  try{Object.assign(options,prefs(null,'/relief'))}catch{}
+ landscape.options=options
  const surface=()=>state.enabled&&layer==='ground'&&!trail.open&&!desk.mini
  const active=()=>!!(surface()&&gpu)
  const wrap=v=>((v+540)%360+360)%360-180
@@ -65,18 +74,32 @@ const relief=(()=>{
   up=Math.sin(state.pitch*r);tilt=Math.cos(state.pitch*r)
  }
  angles()
+ // Test passive labels only. Selected destinations and interactive markers
+ // remain accessible even behind a ridge. March from the label to the viewer.
+ function obscured(x,y){
+  if(!active()||tilt<.06)return false
+  const slope=up/(tilt*options.gain),step=gpu.step
+  const start=field.height(x,y,step)+Math.max(5,4/k)
+  const end=Math.min(3600,(800-start)/slope)
+  for(let d=8;d<end;d+=Math.min(48,7+d*.055)){
+   const z=start+d*slope
+   if(field.height(x-sin*d,y-cos*d,step,z)>z)return true
+  }
+  return false
+ }
  function screenPoint(p){
   const x=p.x-cx,y=p.y-cy,z=field.height(p.x,p.y,gpu.step,p.h??Infinity)
   return [w/2+k*(cos*x-sin*y),h/2-k*((sin*x+cos*y)*up+(z-gpu.anchor)*options.gain*tilt)]
  }
  // Intersect a ray with the first visible terrain, starting above the highest
  // mountain. Refining the crossing avoids drift when zooming around the mouse.
- function pick(dx,dy,ox=cx,oy=cy,z0=gpu.anchor){
+ function pick(dx,dy){
+  const ox=cx,oy=cy,z0=gpu.anchor
   const f=options.gain*tilt/up
   const x0=ox+cos*dx+sin*dy/up,y0=oy-sin*dx+cos*dy/up
-  if(f<.0001||(!dx&&!dy))return {x:x0,y:y0}
+  if(f<.0001)return {x:x0,y:y0}
   const at=z=>({x:x0+sin*(z0-z)*f,y:y0+cos*(z0-z)*f})
-  const delta=Math.min(80,4/f)
+  const delta=Math.min(80,(field.detail?.level*.625||4)/f)
   let top=1001
   for(let z=top;z>=-501-delta;z-=delta){
    const p=at(z)
@@ -97,9 +120,24 @@ const relief=(()=>{
   return {x:x0,y:y0}
  }
  function worldPoint(x,y){return pick((x-w/2)/k,(h/2-y)/k)}
+ // Translate the orthographic projection on its own plane. Picking the
+ // reverse ray can hit a different cliff, even when the pointer did not move.
+ function panPoint(x,y){
+  const dx=(x-w/2)/k,dy=(h/2-y)/(k*up)
+  return {x:cx+cos*dx+sin*dy,y:cy-sin*dx+cos*dy,z:manual?.z??gpu.anchor}
+ }
  function centerAt(p,x,y){
-  const q=pick((w/2-x)/k,(y-h/2)/k,p.x,p.y,field.height(p.x,p.y,gpu.step,p.h??Infinity))
-  cx=q.x;cy=q.y
+  const dx=(x-w/2)/k,dy=(h/2-y)/(k*up),f=options.gain*tilt/up
+  const ox=p.x-cos*dx-sin*dy,oy=p.y+sin*dx-cos*dy
+  const z0=manual?.z??gpu.anchor,shift=(z0-p.z)*f
+  const tx=ox-sin*shift,ty=oy-cos*shift
+  // Rebase along the viewing ray only, with a bounded horizontal shift.
+  // The same feature stays exactly under the pointer, including after
+  // release and while the terrain window is being replaced.
+  const limit=.35*Math.hypot(tx-cx,ty-cy)/Math.max(1,f)
+  const dz=clamp(field.cameraHeight(tx,ty)-z0,-limit,limit)
+  cx=tx-sin*dz*f;cy=ty-cos*dz*f
+  manual={x:cx,y:cy,z:z0+dz}
  }
  function box(anchor){
   const dx=w/(2*k),dy=h/(2*k)
@@ -111,7 +149,7 @@ const relief=(()=>{
  }
  function frameScale(points,x,y){
   let halfW=0,halfH=0
-  const z=field.height(x,y)
+  const z=field.cameraHeight(x,y)
   for(const p of points){
    const dx=p.x-x,dy=p.y-y
    halfW=Math.max(halfW,Math.abs(cos*dx-sin*dy))
@@ -178,7 +216,7 @@ const relief=(()=>{
   }
  }
  function enable(on,announce=false){
-  state.enabled=on;reset=null
+  state.enabled=on;reset=null;manual=null
   if(on){
    if(announce)notify('右键拖动旋转和俯仰，单击右键添加图钉。')
    load()
@@ -200,9 +238,10 @@ const relief=(()=>{
  function render(){
   if(state.enabled&&!gpu&&!loading)load()
   syncUI()
-  if(!active())return false
+  if(!active()){manual=null;return false}
+  if(flight||forceFit||manual&&(manual.x!==cx||manual.y!==cy))manual=null
   try{
-   gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight})
+   gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual})
    return true
   }catch{fail('当前设备无法显示三维地形，已返回二维地图。');return false}
  }
@@ -287,12 +326,22 @@ const relief=(()=>{
   el.classList.add('reliefOptions')
   el.innerHTML='<label><span>地形高度倍率</span><output></output><input class="reliefGain" type="range" min="1" max="3" step=".1"></label>'+
    '<label><span>地形画质</span><select class="reliefQuality"><option value="auto">自动</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="ultra">极高</option></select></label>'
+  const toggles=[['sharp','清晰增强'],['lines','地表线条'],['detail','精细地形'],['models','立体建筑']]
+  const keys=previewAreas.length?toggles:toggles.filter(([key])=>key==='sharp'||(cityCells.length&&key==='models')||(groundCells.length&&key==='detail'))
+  el.insertAdjacentHTML('beforeend','<div class="detailFlags">'+keys.map(([key,label])=>
+     '<button type="button" data-land="'+key+'"><i></i><span>'+label+'</span></button>').join('')+'</div>')
   const slider=el.querySelector('input'),select=el.querySelector('select')
+  for(const b of el.querySelectorAll('[data-land]'))b.onclick=()=>{
+   const key=b.dataset.land
+   options[key]=!options[key]
+   landscape.options=options;reflect();saveOptions();paint()
+  }
   function reflect(){
    for(const node of all('.reliefOptions')){
     node.querySelector('input').value=options.gain
     node.querySelector('output').value=options.gain.toFixed(1)+'×'
     node.querySelector('select').value=options.quality
+    for(const b of node.querySelectorAll('[data-land]'))flip(b,options[b.dataset.land])
    }
   }
   reflect()
@@ -305,11 +354,45 @@ const relief=(()=>{
   }
  }
  config($('reliefPrefs'))
+ $('reliefSamples').hidden=!(previewAreas.length||cityCells.length)
+ $('townJump').hidden=!cityCells.length
+ const sampleViews={
+  castle:[-120,1120,.743,43,27],village:[3435,-2145,2.64,-162,42],peaks:[1270,-1850,.83,98,30],
+  zora:[3310,559,1.94,10,50],
+  rito:[-3620,1815,3.88,130,33],
+  kakariko:[1828,-1007,4.27,-102,47],
+  goron:[1655,2445,2.28,36,37],
+  gerudo:[-3851,-2945,2.86,-155,28],
+  tarrey:[3952,1620,5.3,41,33],
+  lurelin:[2940,-3420,2.95,15,32],
+  camp:[-251,130,2.78,29,27],
+  forest:[419,2272,1.47,4,29],
+  gatehouse:[-353,850,4.86,17,31],
+  fieldChasm:[-251,-301,7,-19,41],
+  crater:[2536,2604,1.6,18,78],
+  temple:[-809,-1962,3.6,24,31],
+  bridge:[-48,-2400,1.32,70,22],
+  stable:[1755,-1934,6,15,29],
+  oasis:[-3265,-2570,4.75,-54,32],
+  akkala:[3305,1510,1.9,37,31],
+  lab:[4515,3179,6.6,102,27]
+ }
+ function jump(key){
+  const [x,y,zoom,yaw,pitch]=sampleViews[key]
+  visit();pauseFollow();stopGlide();closePop();showPanel(false);reset=null
+  orient(yaw,pitch);flyTo(x,y,Math.min(zoom,zoom*w/790,zoom*h/520))
+ }
+ $('goTown').onclick=()=>jump($('townChoice').value)
+ for(const button of all('#reliefSamples [data-place]')){
+  const key=button.dataset.place
+  button.hidden=!(previewAreas.includes(key)||cityCells.length)
+  button.onclick=()=>jump(key)
+ }
  function settings(el){
   el.insertAdjacentHTML('beforeend','<h4 class="reliefHeading">三维地形</h4><div id="reliefSettings"></div><small class="reliefHelp">地表地图右侧可切换 3D。高度倍率为 1× 时显示真实高差。</small>')
   config($('reliefSettings'))
  }
- return {get active(){return active()},get surface(){return surface()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading},
-  get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...state}},
-  screenPoint,worldPoint,centerAt,fitScale,frameScale,restore,settings,render,step,down,move,end,showPanel}
+ return {get active(){return active()},get surface(){return surface()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||landscape.busy},
+  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...state}},
+  obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,render,step,down,move,end,showPanel}
 })()

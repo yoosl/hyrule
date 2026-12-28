@@ -70,6 +70,11 @@ class SurfaceTest(unittest.TestCase):
         for values in (dict(enabled=1),dict(yaw=181),dict(pitch=0),dict(yaw=float('nan'))):
             with self.assertRaises(ValueError):
                 nav.check_view(dict(payload, scene=dict(scene,relief=dict(scene['relief'],**values))))
+        nav.check_relief(dict(quality='medium',gain=1))
+        nav.check_relief(dict(quality='medium',gain=1,models=True,lines=False,sharp=True,detail=False))
+        for key in ('models','lines','sharp','detail','other'):
+            with self.assertRaises(ValueError):
+                nav.check_relief(dict(quality='auto',gain=2,**{key:1}))
         for gain, quality in [(False,'low'),(4,'auto'),(1,'other')]:
             with self.assertRaises(ValueError):
                 nav.check_relief(dict(gain=gain,quality=quality))
@@ -84,6 +89,19 @@ def check_ui(real):
         surface=assets.surface
         if not real:
             surface.data=test_grid()
+            # A machine with optional game caches must still exercise plain installs.
+            areas=json.dumps(list(assets.regions),separators=(',',':')).encode()
+            assets.page=assets.page.replace(b'const previewAreas='+areas,b'const previewAreas=[]')
+            cells=json.dumps(assets.buildings.cells,separators=(',',':')).encode()
+            assets.page=assets.page.replace(b'const cityCells='+cells,b'const cityCells=[]')
+            ground=json.dumps(assets.ground.cells,separators=(',',':')).encode()
+            mouths=json.dumps(assets.ground.mouths,separators=(',',':')).encode()
+            assets.page=assets.page.replace(b'const groundCells='+ground+b',openings='+mouths,b'const groundCells=[],openings=[]')
+            assets.ground.cells.clear()
+            assets.ground.mouths.clear()
+            assets.buildings.cells.clear()
+            assets.buildings.paths.clear()
+            assets.regions.clear()
         app=Atlas(assets,root,lambda:(root/'empty',None,''))
         results=[]
         def verify(win):
@@ -125,6 +143,20 @@ def check_ui(real):
                 settle()
                 assert js("cx===1300&&cy===-1810&&k===.53&&groups.length>0")
                 assert js("!$('reliefCanvas').hidden&&$('reliefCanvas').getContext('webgl2').getError()===0")
+                assert js("""(()=>{
+                  const data=new ArrayBuffer(48),v=new Int16Array(data,12,12)
+                  new Uint32Array(data,0,3).set([0x31524348,3,1])
+                  v.set([0,0,32,0,40,0,96,0,0,40,160,0])
+                  const idx=new Uint32Array(data,36,3)
+                  idx.set([0,1,3])
+                  if(cliffPage(data,0,0))return false
+                  idx[2]=2
+                  const page=cliffPage(data,0,0)
+                  const area={faces:[page],n:3,x0:-5995,z0:-4995}
+                  cliffCover(area)
+                  if(area.roof[0]!==4128||area.roof[4]!==4224||area.roof[8]!==0)return false
+                  return true
+                })()""")
                 # Buttons share one frame in both the vertical and horizontal layouts.
                 assert js("""['reliefToggle','reliefTune'].every(id=>{
                     const el=$(id),r=el.getBoundingClientRect(),style=getComputedStyle(el)
@@ -159,6 +191,46 @@ def check_ui(real):
                           $('reliefCanvas').getContext('webgl2').getError()===0
                     })()""")
                     shot('terrain-castle')
+                    if assets.ground.mouths:
+                        js("""window.shaftReport=null
+                          fetch('/terrain/surface',{headers:auth}).then(r=>r.arrayBuffer()).then(raw=>{
+                            const f=reliefField(raw)
+                            shaftReport=shafts.map(({name,x,z,max})=>{
+                              const middle=f.cameraHeight(x,-z)
+                              let swing=0,step=0
+                              for(let j=0;j<8;j++){
+                                let last
+                                const r=Math.ceil(max+70)
+                                for(let t=-r;t<=r;t++){
+                                  const h=f.cameraHeight(x+t*Math.cos(Math.PI*j/8),-z+t*Math.sin(Math.PI*j/8))
+                                  if(last!=null)step=Math.max(step,Math.abs(h-last))
+                                  if(Math.abs(t)<=max)swing=Math.max(swing,Math.abs(h-middle))
+                                  last=h
+                                }
+                              }
+                              return {name,swing,step}
+                            })
+                          })""")
+                        wait("shaftReport!==null")
+                        assert js("shaftReport.length===shafts.length&&shaftReport.every(t=>t.swing<.01&&t.step<6)"),js("shaftReport")
+                        print('PASS camera heights on eight transects across',len(assets.ground.mouths),'shafts.',flush=True)
+                    # Real terrain includes both the undercroft and floating castle.
+                    # Use a control point off the platform so a layer jump cannot
+                    # cancel itself out between the marker and the camera.
+                    js("flyTo(-470,1012,.87)")
+                    settle()
+                    assert js("""(()=>{
+                      const control={x:-552,y:953},[sx,sy]=screen(control)
+                      const start=panAnchor(w/2,h/2)
+                      for(const dx of [-40,-95,-180,-252,-305,-400,-190,-60,0]){
+                        placeAt(start,w/2+dx,h/2)
+                        if(!relief.render())return false
+                        const [x,y]=screen(control)
+                        if(Math.hypot(x-sx-dx,y-sy)>.01)return false
+                      }
+                      return true
+                    })()""")
+                    print('PASS stable horizontal pan across both edges of Hyrule Castle.',flush=True)
                     js("flyTo(1300,-1810,.53)")
                     settle()
                 print('PASS cliff outliers, split elevations, mesh and inset toolbar buttons.',flush=True)
@@ -255,6 +327,112 @@ def check_ui(real):
                 settle()
                 assert not js('relief.active')
                 print('PASS isolated reload, 2D/3D, history, layers and three languages.',flush=True)
+                if real and {'village','castle','peaks'}.issubset(assets.regions):
+                    js("$('reliefToggle').click()")
+                    wait("relief.active")
+                    settle()
+                    js("""window.regionCodes=null
+                      window.adjust=(name,value)=>{
+                        const control=document.querySelector('#reliefPrefs .'+name)
+                        control.value=value;control.onchange()
+                      }
+                      Promise.all([fetch('/terrain/region/castle'),
+                        fetch('/terrain/region/unknown',{headers:auth}),
+                        fetch('/terrain/region/peaks',{headers:auth}),
+                        fetch('/terrain/cell/124-1'),fetch('/terrain/cell/999-0',{headers:auth}),
+                        fetch('/terrain/ground/123'),fetch('/terrain/ground/750',{headers:auth})])
+                        .then(arr=>{regionCodes=arr.map(r=>r.status)})
+                      window.landButton=key=>document.querySelector('#reliefPrefs [data-land='+key+']')
+                      window.checkGL=()=>relief.active&&$('reliefCanvas').getContext('webgl2').getError()===0
+                    """)
+                    wait("regionCodes!==null")
+                    assert js('regionCodes')==[403,404,200,403,404,403,404]
+                    assert js("""(()=>{
+                      try{landscape.decode(new Uint8Array(12).buffer,'castle');return false}
+                      catch{return true}
+                    })()""")
+                    for key in ['castle','peaks','village']:
+                        js("$('reliefTune').click();document.querySelector('[data-place="+key+"]').click()")
+                        settle()
+                        assert js("checkGL()&&landscape.status[0]==='"+key+"'&&landscape.status[1]>0&&landscape.status[3]&&$('reliefPanel').hidden")
+                        assert js("landscape.area.values.every(Number.isFinite)")
+                        shot('sample-'+key)
+                    for quality in ('low','medium','auto'):
+                        js("adjust('reliefQuality','"+quality+"')")
+                        settle()
+                        assert js("checkGL()")
+                    for opt in ['models','detail','lines','sharp']:
+                        js("landButton('"+opt+"').click()")
+                        settle()
+                        assert js("checkGL()&&prefs(null,'/relief')."+opt+"===false")
+                    assert js("!landscape.area")
+                    for opt in ['sharp','lines','detail','models']:
+                        js("landButton('"+opt+"').click()")
+                        settle()
+                        assert js("checkGL()&&prefs(null,'/relief')."+opt+"===true")
+                    if assets.buildings.cells:
+                        locations=js("Array.from($('townChoice').options,o=>o.value)")
+                        assert len(set(locations))==18
+                        for name in locations:
+                            js("$('reliefTune').click();$('townChoice').value='"+name+"';$('goTown').click()")
+                            settle()
+                            assert js("checkGL()&&!relief.buildings.failed&&$('reliefPanel').hidden")
+                            if name in ('fieldChasm','crater'):
+                                if assets.ground.mouths:assert js("relief.mouths.length>0")
+                            else:
+                                assert js("relief.buildings.near>0&&relief.buildings.triangles>0"),(name,js('relief.buildings'))
+                            assert js('relief.buildings.bytes<=58*1048576')
+                            if name in assets.regions:
+                                assert js('landscape.area.id')==name
+                        js("landButton('models').click()")
+                        settle()
+                        assert js('checkGL()&&!relief.buildings.bytes&&!relief.buildings.visible')
+                        js("landButton('models').click()")
+                        settle()
+                        assert js('checkGL()&&relief.buildings.visible>0')
+                        print('PASS landmark jumps, building detail, cache budget and memory release.',flush=True)
+                    if assets.ground.cliffs:
+                        js("flyTo(-3620,1815,1.7)")
+                        wait("!flight&&!dirty")
+                        # Interrupt a page load while its terrain is being prepared.
+                        for x,y in ((1270,-1850),(3305,465)):
+                            js(f"flyTo({x},{y},2.6)")
+                            settle()
+                            assert js("checkGL()&&groundStream.background&&groundStream.triangles>10000&&!groundStream.status[2]")
+                        js("landButton('detail').click()")
+                        settle()
+                        assert js("checkGL()&&!groundStream.triangles")
+                        js("landButton('detail').click()")
+                        settle()
+                        assert js("checkGL()&&groundStream.triangles>10000")
+                        print('PASS Dueling Peaks and Zora rock faces, unload and reload.',flush=True)
+                    if assets.ground.cells:
+                        assert js("groundStream.status[1]<=16&&!groundStream.status[2]")
+                        js("flyTo(-251,-301,7)")
+                        settle()
+                        assert js("checkGL()&&groundStream.status[3]===16&&groundStream.status[4]===1")
+                        if assets.ground.mouths:
+                            assert js("relief.mouths.includes('CentralHyrule_0003')")
+                        js("landButton('detail').click()")
+                        settle()
+                        assert js("checkGL()&&groundStream.status[1]===0")
+                        js("landButton('detail').click();flyTo(4032,2174,6)")
+                        settle()
+                        assert js("checkGL()&&groundStream.status[3]===16")
+                        if assets.ground.mouths:
+                            assert js("relief.mouths.includes('Akkala_0013')")
+                        print('PASS detailed surface, shaft visibility, cache release and reload.',flush=True)
+                    js("$('reliefToggle').click();flyTo(3425,-2140,9)")
+                    settle()
+                    wait("!$('hdBadge').hidden&&landscape.area.draw.length>10")
+                    assert js("!relief.active&&landscape.area.draw.some(p=>p.kind===4)")
+                    shot('sample-plan')
+                    js("flyTo(-2300,1600,1.4)")
+                    settle()
+                    assert js("!landscape.area")
+                    print('PASS regional access, real buildings, switches, vector zoom and leaving preview areas.',flush=True)
+                elif not real:
+                    assert js("!previewAreas.length&&!cityCells.length&&!groundCells.length&&!shafts.length&&$('reliefSamples').hidden")
                 with patch.object(assets.surface,'get',return_value=None):
                     js("location.reload()")
                     time.sleep(.9)

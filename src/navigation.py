@@ -61,7 +61,11 @@ class Navigation:
                 len(set(filters))==len(filters))
 
     def check_relief(self,obj):
-        fields(obj,'quality gain')
+        require(type(obj) is dict)
+        switches=('sharp','detail','lines','models')
+        fields(obj,'quality gain '+' '.join(key for key in switches if key in obj))
+        for key in switches:
+            if key in obj:require(type(obj[key]) is bool)
         require(obj['quality'] in ('auto','low','medium','high','ultra'))
         number(obj['gain'],1,3)
 
