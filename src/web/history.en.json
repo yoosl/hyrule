@@ -1,4 +1,8 @@
 {
+ "二进制差分更新": "Binary patch",
+ "在线更新会优先下载适用且更小的程序补丁，并在本机合成和校验新版程序。": "Online updates prefer a smaller compatible patch. The new app is reconstructed and verified locally.",
+ "更新页面显示预计节省的流量。补丁不可用时自动下载完整主程序，地图资源仍可复用。": "See estimated download savings. If a patch fails, the full app downloads automatically and unchanged maps are reused.",
+ "从旧版升级到 v1.3.1 时仍需下载主程序，之后的在线更新才可使用差分补丁。": "Upgrading to v1.3.1 still downloads the app. Subsequent online updates can use patches.",
  "任务日志与神庙攻略": "Adventure log and shrine guides",
  "新增四类任务共 253 项，可按任务、地区、委托人或材料搜索，切换存档时同步进度。": "Search 253 quests across four categories by title, region, character or material. Progress follows the selected save.",
  "查看已知前置条件和相关任务，从任务步骤导航至地点或人物，按库存查找材料来源。": "Review known prerequisites and related quests, navigate to objectives and look for materials using your inventory.",

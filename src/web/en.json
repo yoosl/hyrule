@@ -1,4 +1,9 @@
 {
+ "预计节省": "Estimated savings",
+ "已切换到完整主程序": "Using the full app download",
+ "程序差分补丁": "App patch",
+ "正在合成并校验主程序": "Reconstructing and verifying the app",
+ "补丁不可用，已切换为下载完整主程序": "Patch unavailable. Downloading the full app",
  "神庙攻略": "Shrine guide",
  "版本与存储": "Version & storage",
  "回退上一版本": "Roll back",

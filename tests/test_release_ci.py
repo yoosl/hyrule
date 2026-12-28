@@ -1,4 +1,8 @@
 import base64
+import json
+import random
+import time
+import zipfile
 import hashlib
 import sys
 import tempfile
@@ -10,12 +14,66 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from ci_policy import advance, artifact_name, eligible, FLOW, merged, REPO, title, version, manifest_version
 from ci_build import changelog, plan_versions
-from ci_worker import Github, digest
+from ci_worker import Github, digest, package_build
+import binary_delta as codec
+from ci_policy import FILES, DOCS
 
 
 def pr(commit, text='地图修复'):
     return dict(number=1,title=text,merge_commit_sha=commit,merged_at='2026-12-01',
                 base=dict(ref='main',repo=dict(full_name=REPO)))
+
+
+class DeltaPublisher(unittest.TestCase):
+    def test_previous_asset_pinned_to_github(self):
+        blob=b'old'
+        item=dict(size=len(blob),sha256=codec.sha(blob))
+        body=dict(version='v1.3',product='totk-atlas-win-x64',files=dict(program=item))
+        raw=json.dumps(dict(payload=base64.b64encode(json.dumps(body).encode()).decode())).encode()
+        def asset(i,name,data):
+            return dict(id=i,name=name,state='uploaded',size=len(data),digest='sha256:'+codec.sha(data))
+        program=asset(2,item['sha256']+'.bin',blob)
+        worker=object.__new__(Github)
+        worker.api=Mock(return_value=dict(tag_name='v1.3.0',draft=False,prerelease=False,
+                                           assets=[asset(1,'latest.json',raw),program]))
+        def download(*args,out,timeout):
+            out.write(raw if args[-1].endswith('/1') else blob)
+        worker.call=download
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(worker.previous_program(Path(tmp),'v1.3.1'),blob)
+        program['digest']='sha256:'+'0'*64
+        with tempfile.TemporaryDirectory() as tmp,self.assertRaises(ValueError):
+            worker.previous_program(Path(tmp),'v1.3.1')
+
+    def test_public_and_offline_layouts(self):
+        prior=random.Random(30).randbytes(90000)
+        target=prior[:20000]+b'insert'+prior[20000:]
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            root=Path(tmp)
+            for key in FILES:
+                path=root/'data'/key
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_bytes(key.encode())
+            for name in DOCS:
+                (root/name).write_text(name,'utf8')
+            (root/'hyrule.exe').write_bytes(b'entry')
+            (root/'hyrule-v1.3.1.exe').write_bytes(target)
+            meta=dict(version='v1.3.1',program=codec.sha(target),pr=1,notes=['test'],
+                      resources={k:codec.sha(k.encode()) for k in FILES})
+            with patch('ci_worker.sign',side_effect=lambda data,*args:data):
+                dest=package_build(root,meta,FILES,int(time.time()),{},True,prior)
+            raw=(dest/'latest.json').read_bytes()
+            release=json.loads(raw)
+            self.assertEqual(set(release['files']),{'program',*FILES})
+            spec=codec.descriptor(release)
+            blob=(dest/(spec['sha256']+'.bin')).read_bytes()
+            self.assertEqual(codec.apply(prior,blob,spec,release['files']['program']),target)
+            self.assertEqual((dest/(codec.sha(target)+'.bin')).read_bytes(),target)
+            for suffix,prefix in (('','data/.hyrule/'),('-update','payload/')):
+                with zipfile.ZipFile(dest/('hyrule-v1.3.1'+suffix+'.zip')) as z:
+                    self.assertEqual(z.read(prefix+'atlas-release.json'),raw)
+                    self.assertEqual(z.read(prefix+'hyrule-v1.3.1.exe'),target)
+                    self.assertFalse(any(x.endswith('.bin') for x in z.namelist()))
 
 
 class Policy(unittest.TestCase):

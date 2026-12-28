@@ -140,7 +140,15 @@ def check():
                 report('#settingsPage')
                 assert not re.search('[一-鿿]',js("$('settingsPage').innerText")),key
                 assert js("$('settingsPage').scrollWidth<=$('settingsPage').clientWidth+1"),key
-                if key=='updates':capture('updates')
+                if key=='updates':
+                    capture('updates')
+                    js('''paintUpdate({...updateView.state, phase:'available', latest:'v1.3.2', notes:[],
+                         done:0, total:4096, savedBytes:2097152, delta:true, count:1, reuse:23})''')
+                    assert js("$('updateStats').innerText.includes('Binary patch') && $('updateStats').innerText.includes('2.00 MiB')"),js("$('updateStats').innerText")
+                    js('''paintUpdate({...updateView.state, phase:'available', latest:'v1.3.2', notes:[],
+                         done:0, total:2101248, fallback:true, count:1, reuse:23})''')
+                    assert js("$('updateStats').innerText.includes('Using the full app download')")
+                    js('paintUpdate(updateView.state)')
             js("$('cancel').click()")
             wait("$('wardrobeView').textContent==='Wardrobe'")
             report('#side')
