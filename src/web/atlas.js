@@ -4,6 +4,9 @@ const read=id=>{let el=$(id),d=JSON.parse(el.textContent);el.remove();return d}
 const items=read('dataset'),land=read('land'),tiles=read('tiles'),byId=new Map(items.map(a=>[a.id,a]))
 const changelog=read('changelog')
 const paths={
+ mountains:'M2 19L10 5L14 12L17 8L23 19ZM7 11L10 13L13 10M14 12L18 19',
+ panRelief:'M3 12H21M12 3V21M6 9L3 12L6 15M18 9L21 12L18 15M9 6L12 3L15 6M9 18L12 21L15 18',
+ tuneRelief:'M3 6H11M15 6H21M3 12H6M10 12H21M3 18H14M18 18H21M11 4H15V8H11ZM6 10H10V14H6ZM14 16H18V20H14Z',
  stop:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9h6v6H9Z',
  phone:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.8 7.2l-3 6.6-6.6 3 3-6.6 6.6-3Z',
@@ -347,12 +350,16 @@ function detail(keep=false){
  $('back').onclick=()=>back()
 }
 const mapTypeface=getComputedStyle(document.documentElement).getPropertyValue('--font').trim()
-const cv=$('terrain'),ctx=cv.getContext('2d',{alpha:false})
+const cv=$('terrain'),ctx=cv.getContext('2d',{alpha:true})
 let w=0,h=0,dpr=1,cx=0,cy=0,k=0,dirty=0,tileCache=new Map(),groups=[],pins=[],lastSignature='',forceFit=true,failedTiles=0
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b)
-const screen=p=>[w/2+(p.x-cx)*k,h/2+(cy-p.y)*k]
-const world=(x,y)=>({x:cx+(x-w/2)/k,y:cy-(y-h/2)/k})
-const minK=()=>$('trailPanel').hidden?
+const screen=p=>relief.active?relief.screenPoint(p):[w/2+(p.x-cx)*k,h/2+(cy-p.y)*k]
+const world=(x,y)=>relief.active?relief.worldPoint(x,y):({x:cx+(x-w/2)/k,y:cy-(y-h/2)/k})
+function placeAt(p,x,y){
+ if(relief.active){relief.centerAt(p,x,y);return}
+ cx=p.x-(x-w/2)/k;cy=p.y+(y-h/2)/k
+}
+const minK=()=>relief.surface?relief.fitScale():$('trailPanel').hidden?
  (mobile()?Math.max(.019,Math.min((w-40)/9950,(h-136)/7850)):Math.min((w-154)/9840,(h-142)/7890)):
  Math.max(.016,Math.min((w-110)/10000,(h-310)/8000))
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -368,7 +375,7 @@ function flyTo(x,y,scale,overview=false,player=false){
  }
  // Ease to the new point from the current frame, even if another flight was interrupted.
  forceFit=false
- flight={x,y,goal,overview,player,x0:cx,y0:cy,k0:k,dx,dy,logZoom,start:null,
+ flight={x,y,goal,overview,player,x0:cx,y0:cy,k0:k,dx,dy,logZoom,progress:0,start:null,
   pull:Math.max(0,Math.log(distance/1.6)),duration:motionTime(Math.min(840,360+distance*240+Math.abs(logZoom)*95))}
  warmDestination(x,y,goal)
  paint()
@@ -385,10 +392,16 @@ function advanceFlight(now){
  // Weight the pan by the changing world extent so the target stays in view while zooming.
  const q=Math.abs(f.logZoom)<.001?u:Math.expm1(-u*f.logZoom)/Math.expm1(-f.logZoom)
  k=f.k0*Math.exp(f.logZoom*u-f.pull*Math.sin(Math.PI*u)**2)
+ f.progress=q
  cx=f.x0+f.dx*q;cy=f.y0+f.dy*q
 }
 function bounds(){
  k=clamp(k,minK(),9)
+ if(relief.surface){
+  cx=clamp(cx,-5995,5995);cy=clamp(cy,-4995,4995)
+  if(forceFit){cx=cy=0;k=minK()}
+  return
+ }
  const hx=Math.max(0,6000-w/2/k),hy=Math.max(0,5000-h/2/k)
  const offset=$('trailPanel').hidden?0:115/k
  cx=clamp(cx,-hx,hx);cy=clamp(cy,-hy-offset,hy+offset)
@@ -407,7 +420,7 @@ function resize(){
 function frame(pts,minZoom=0){
  if(!pts.length)return
  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys)
- const scale=Math.min(Math.max(w-150,160)/Math.max(1,x2-x1),Math.max(h-150,130)/Math.max(1,y2-y1),1.45)
+ const scale=relief.active?relief.frameScale(pts,(x1+x2)/2,(y1+y2)/2):Math.min(Math.max(w-150,160)/Math.max(1,x2-x1),Math.max(h-150,130)/Math.max(1,y2-y1),1.45)
  closePop();flyTo((x1+x2)/2,(y1+y2)/2,Math.max(scale,minZoom))
 }
 function moveToPoint(p){
@@ -420,11 +433,17 @@ function moveToPoint(p){
  closePop();updateMap()
 }
 function zoom(c,x=w/2,y=h/2){
+ const prev=glide?.type==='wheel'?glide.goal:k
  stopGlide()
  if(motion.point&&tracking.follow&&!motion.paused){x=w/2;y=h/2}
  flight=null
- const a=world(x,y);k=clamp(k*c,minK(),9)
- cx=a.x-(x-w/2)/k;cy=a.y+(y-h/2)/k;forceFit=k===minK();closePop();paint()
+ const a=world(x,y)
+ if(relief.active&&motionEnabled('wheel')){
+  glide={type:'wheel',x,y,anchor:a,initial:k,goal:clamp(prev*c,minK(),9),time:performance.now()}
+  closePop();paint();return
+ }
+ k=clamp(k*c,minK(),9)
+ placeAt(a,x,y);forceFit=k===minK();closePop();paint()
 }
 const hdCache=new Map()
 function cached(cache,key,url,limit,load=true){
@@ -455,7 +474,7 @@ function hdTile(x,y,load){
  return cached(hdCache,url,url,144,load)
 }
 function warmDestination(x,y,goal){
- if(!wantHD(goal))return
+ if(relief.active||!wantHD(goal))return
  const col=Math.floor((x+6000)/200),row=Math.floor((5000-y)/200)
  for(let i=Math.max(0,col-1);i<=Math.min(59,col+1);i++)
   for(let j=Math.max(0,row-1);j<=Math.min(49,row+1);j++)hdTile(i,j,true)
@@ -617,8 +636,11 @@ function paint(){
  if(dirty)return
  dirty=requestAnimationFrame(now=>{
   dirty=0;if(!w||!h)return
-  advanceFlight(now);stepGlide(now)
-  bounds();ctx.setTransform(dpr,0,0,dpr,0,0);ground();drawTrail();drawButtons();drawLand();drawNavigation();drawGathering();drawOverview();projectGuidance()
+  advanceFlight(now);stepGlide(now);relief.step(now)
+  bounds();ctx.setTransform(dpr,0,0,dpr,0,0)
+  if(relief.render())ctx.clearRect(0,0,w,h)
+  else ground()
+  drawTrail();drawButtons();drawLand();drawNavigation();drawGathering();drawOverview();projectGuidance()
   positionPlayer()
   if(popAnchor){
    const [x,y]=screen(popAnchor)
@@ -629,7 +651,7 @@ function paint(){
   $('coords').textContent=fmt(cx)+' , '+fmt(cy)
   $('plus').disabled=k>=9;$('minus').disabled=k<=minK()+1e-6
   if(flight||glide)paint()
-  else if(!pointers.size&&!trail.open)queueView()
+  else if(!pointers.size&&!relief.orbiting&&!trail.open)queueView()
  })
 }
 function closePop(){popAnchor=null;$('pop').hidden=true;$('tooltip').hidden=true}
@@ -676,9 +698,11 @@ function track(){
  const pts=[...pointers.values()];if(!pts.length){start=null;return}
  const [[x,y],[u,v]=[x,y]]=pts
  start={x:(x+u)/2,y:(y+v)/2,cx,cy,k,dist:Math.hypot(x-u,y-v)}
+ if(relief.active)start.point=world(start.x,start.y)
 }
-cv.onpointerdown=e=>{if(e.button!==0)return;beginDrag(e);pauseFollow();flight=null;closePop();cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));track()}
+cv.onpointerdown=e=>{if(relief.down(e)||relief.orbiting||e.button!==0)return;beginDrag(e);pauseFollow();flight=null;closePop();cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));track()}
 cv.onpointermove=e=>{
+ if(relief.move(e))return
  const [x,y]=local(e)
  if(!pointers.has(e.pointerId)){const a=world(x,y);$('coords').textContent=fmt(a.x)+' , '+fmt(a.y);return}
  pointers.set(e.pointerId,[x,y])
@@ -686,15 +710,18 @@ cv.onpointermove=e=>{
  const [[a,b],[u,v]=[a,b]]=[...pointers.values()]
  forceFit=false
  if(start.dist)k=clamp(start.k*Math.hypot(a-u,b-v)/start.dist,minK(),9)
- cx=start.cx+(start.x-w/2)/start.k-((a+u)/2-w/2)/k
- cy=start.cy-(start.y-h/2)/start.k+((b+v)/2-h/2)/k
+ if(start.point)placeAt(start.point,(a+u)/2,(b+v)/2)
+ else{
+  cx=start.cx+(start.x-w/2)/start.k-((a+u)/2-w/2)/k
+  cy=start.cy-(start.y-h/2)/start.k+((b+v)/2-h/2)/k
+ }
  paint()
 }
-cv.onlostpointercapture=cv.onpointercancel=cv.onpointerup=e=>{if(!pointers.delete(e.pointerId))return;track();finishDrag(e)}
+cv.onlostpointercapture=cv.onpointercancel=cv.onpointerup=e=>{if(relief.end(e)||!pointers.delete(e.pointerId))return;track();finishDrag(e)}
 cv.onpointerleave=()=>{$('coords').textContent=fmt(cx)+' , '+fmt(cy)}
 cv.ondblclick=e=>{if(navState.tab!=='measure')zoom(2,...local(e))}
 $('map').addEventListener('wheel',e=>{
- if(e.target.closest('#pop,#navStack,#miniWrap'))return
+ if(e.target.closest('#pop,#navStack,#miniWrap,#reliefPanel'))return
  e.preventDefault();wheelZoom(e)
 },{passive:false})
 $('fit').onclick=()=>{pauseFollow();fit()};$('plus').onclick=()=>zoom(1.65);$('minus').onclick=()=>zoom(1/1.65)
@@ -838,6 +865,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if($('modal').open||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
  if(e.key==='Escape'){
+  if(!$('reliefPanel').hidden){relief.showPanel(false);$('reliefTune').focus();return}
   if(!$('pop').hidden){closePop();return}
    if(navState.tab){setNav('');return}
   if(trail.open){toggleTrail(false);return}
@@ -856,6 +884,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='-')zoom(1/1.6)
  if(e.key.startsWith('Arrow')&&$('map').contains(e.target)){
   e.preventDefault();visit('keys');stopGlide();pauseFollow();flight=null;closePop();forceFit=false
-  const s=90/k;cx+=({ArrowLeft:-s,ArrowRight:s}[e.key]||0);cy+=({ArrowUp:s,ArrowDown:-s}[e.key]||0);paint()
+  const p=world(w/2+({ArrowLeft:-90,ArrowRight:90}[e.key]||0),h/2+({ArrowUp:-90,ArrowDown:90}[e.key]||0))
+  cx=p.x;cy=p.y;paint()
  }
 })

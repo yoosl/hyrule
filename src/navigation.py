@@ -25,6 +25,7 @@ def position(p):
 class Navigation:
     def __init__(self,home,resources):
         self.files={'/navigation':home/'图钉与路线.json','/view':home/'上次视野.json','/guidance':home/'寻宝导航.json'}
+        self.files['/relief']=home/'立体地图.json'
         self.points={a['id']:len(a['points']) for a in resources.items if a['id'] in resources.wardrobe}
         self.categories=resources.categories
 
@@ -59,6 +60,11 @@ class Navigation:
                 all(t in ('outfit','box','shrine','korok','cave','tower') for t in filters) and
                 len(set(filters))==len(filters))
 
+    def check_relief(self,obj):
+        fields(obj,'quality gain')
+        require(obj['quality'] in ('auto','low','medium','high','ultra'))
+        number(obj['gain'],1,3)
+
     def check_view(self,obj):
         fields(obj,'remember mini scene')
         require(type(obj['remember']) is bool and type(obj['mini']) is bool)
@@ -66,7 +72,16 @@ class Navigation:
         if s is None:
             return
         require(obj['remember'])
-        fields(s,'x y l k fit mode library route source slot state onlyHere favs q exploring category worldQ here expanded page')
+        keys='x y l k fit mode library route source slot state onlyHere favs q exploring category worldQ here expanded page'
+        require(type(s) is dict)
+        if 'relief' in s:
+            keys+=' relief'
+            v=s['relief']
+            fields(v,'enabled yaw pitch')
+            require(type(v['enabled']) is bool)
+            number(v['yaw'],-180,180)
+            number(v['pitch'],12,90)
+        fields(s,keys)
         position(s)
         number(s['k'],.001,9)
         for flag in ('fit','onlyHere','favs','exploring','here'):
@@ -84,7 +99,8 @@ class Navigation:
 
     def handle(self,path,payload,write):
         dest=self.files[path]
-        validate={'/navigation':self.check_plan,'/view':self.check_view,'/guidance':self.check_guidance}[path]
+        validate={'/navigation':self.check_plan,'/view':self.check_view,'/guidance':self.check_guidance,
+                  '/relief':self.check_relief}[path]
         if payload is None:
             if not dest.exists():
                 return {}

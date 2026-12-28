@@ -6,6 +6,7 @@ import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
 
 from saves import Monitor,automatic
 from map_icons import local_icons
+from terrain import Surface
 import quests
 from realtime import LiveTracker
 from marker import MarkerFeed
@@ -117,6 +118,8 @@ class Resources:
                'trailjs':'trails.js','trailcss':'trails.css',
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
+        self.surface=Surface(HOME)
+        web_files.update(reliefsurface='relief-surface.js',reliefjs='relief.js',reliefgl='relief-gl.js',reliefcss='relief.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
         web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
         web_files.update(connectjs='connect.js',connectcss='connect.css')
@@ -583,6 +586,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(pack.read(entry),'image/webp')
         if not secrets.compare_digest(self.headers.get('X-Atlas-Session','').encode(),srv.secret.encode()):
             return self.send(status=403)
+        if not post and url.path=='/terrain/surface' and not url.query:
+            grid=app.assets.surface.get()
+            if grid is None:
+                return self.send(status=404)
+            return self.send(grid,'application/octet-stream')
         if not post and url.path=='/state':
             choice=parse_qs(url.query).get('slot',['auto'])[0]
             if not re.fullmatch(r'auto|p\d{1,2}u\d{1,3}(s\d{2})?',choice):
@@ -598,7 +606,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(app.assets.local_logs[lang])
         if not post and url.path=='/world' and not url.query:
             return self.send(app.assets.world)
-        if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop') and not url.query:
+        if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief') and not url.query:
             return self.send(app.command(url.path,None))
         if not post and url.path=='/prefs':
             return self.send(app.preferences())
@@ -614,7 +622,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/intro','/phone','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop') and not url.query:
+        if post and url.path in ('/intro','/phone','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

@@ -51,12 +51,13 @@ function stepGlide(now){
  if(g.type==='wheel'){
   const t=motionEnabled('wheel')?clamp(elapsed/motionTime(225),0,1):1
   k=t===1?g.goal:g.initial*Math.pow(g.goal/g.initial,1-(1-t)**3)
-  cx=g.anchor.x-(g.x-w/2)/k;cy=g.anchor.y+(g.y-h/2)/k
+  placeAt(g.anchor,g.x,g.y)
   if(t===1){forceFit=k===minK();stopGlide()}
  }else{
   if(!motionEnabled('inertia')||elapsed>150){stopGlide();return}
   const f=Math.exp(-elapsed/155),travel=155*(1-f)
-  cx-=g.vx*travel/k;cy+=g.vy*travel/k
+  const p=world(w/2-g.vx*travel,h/2-g.vy*travel)
+  cx=p.x;cy=p.y
   g.vx*=f;g.vy*=f;g.time+=elapsed
   if(Math.hypot(g.vx,g.vy)<.022)stopGlide()
  }
@@ -68,7 +69,7 @@ const visits={back:[],ahead:[],batch:'',time:0}
 let viewTimer=0,viewSent='',viewReady=false
 function sceneState(){
  const a=atlasWorld
- return {x:cx,y:cy,l:layer,k,fit:forceFit,mode:catalogMode,library,route,source,slot,state:$('state').value,
+ return {x:cx,y:cy,l:layer,k,fit:forceFit,relief:relief.camera,mode:catalogMode,library,route,source,slot,state:$('state').value,
   onlyHere,favs,q:$('search').value.slice(0,240),exploring,category:a.category,worldQ:$('worldSearch').value.slice(0,240),
   here:a.here,expanded:[...a.expanded],page:a.page}
 }
@@ -104,7 +105,7 @@ function restoreScene(s,record=null){
  if(navState.tab)setNav('')
  navState.link=null
  const a=atlasWorld
- layer=s.l;catalogMode=s.mode;library=s.library;source=s.source;slot=s.slot;route=s.route;onlyHere=s.onlyHere;favs=s.favs
+ layer=s.l;relief.restore(s.relief);catalogMode=s.mode;library=s.library;source=s.source;slot=s.slot;route=s.route;onlyHere=s.onlyHere;favs=s.favs
  $('search').value=s.q;$('state').value=s.state
  $('worldSearch').value=s.worldQ;a.category=s.category;a.here=s.here;a.expanded=new Set(s.expanded);a.page=s.page
  if(record){
@@ -216,8 +217,17 @@ function drawOverview(){
   if(img)c.drawImage(img,x*2048*f,y*2048*f,2048*f+.4,2048*f+.4)
  }
  const rw=w/k*f,rh=h/k*f
- c.fillStyle='#05161666';c.beginPath();c.rect(0,0,336,280);c.rect(dx-rw/2,dy-rh/2,rw,rh);c.fill('evenodd')
- c.strokeStyle='#ffffdf';c.lineWidth=3;c.strokeRect(dx-rw/2,dy-rh/2,rw,rh)
+ const viewport=new Path2D()
+ if(relief.active){
+  for(const [x,y] of [[0,0],[w,0],[w,h],[0,h]]){
+   const p=world(x,y)
+   viewport.lineTo((p.x+6000)*f,(5000-p.y)*f)
+  }
+  viewport.closePath()
+ }else viewport.rect(dx-rw/2,dy-rh/2,rw,rh)
+ const shade=new Path2D(viewport);shade.rect(0,0,336,280)
+ c.fillStyle='#05161666';c.fill(shade,'evenodd')
+ c.strokeStyle='#ffffdf';c.lineWidth=3;c.stroke(viewport)
  if(rw<15||rh<15){c.beginPath();c.arc(dx,dy,9,0,Math.PI*2);c.stroke()}
  const p=activePoint()
  if(p?.l===layer){

@@ -153,7 +153,7 @@ function positionPlayer(){
  dot.hidden=x<0||x>w||y<0||y>h
  if(!dot.hidden){
   dot.style.transform='translate('+x+'px,'+y+'px)'
-  if(p.yaw!=null)dot.style.setProperty('--yaw',p.yaw+'deg')
+  if(p.yaw!=null)dot.style.setProperty('--yaw',(p.yaw-(relief.active?relief.yaw:0))+'deg')
  }
 }
 function playerSummary(){

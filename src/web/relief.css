@@ -1,0 +1,74 @@
+#reliefCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#map.hasRelief{background:radial-gradient(ellipse at center,#344943,#152a2a 72%,#102123)}
+#map.hasRelief #north{pointer-events:auto;cursor:pointer;z-index:2;border-radius:50%}
+#map.hasRelief #north:hover{color:#8affdd}
+#north svg{transform-origin:32px 45px;display:block}
+#map:not(.hasRelief) #north svg{transform:none!important}
+#reliefToggle{font-size:16px;font-weight:700;letter-spacing:.02em;color:var(--gold)}
+/* The instrument frame belongs to the group. Inset the two states inside
+   it, without shrinking either button's hit area in compact layouts. */
+#map #tools #reliefTools button{
+ position:relative;isolation:isolate;border:0;background:transparent;box-shadow:none;
+ border-radius:0;gap:0;padding:0
+}
+#map #reliefTools button::before{
+ content:"";position:absolute;inset:5px;z-index:-1;border-radius:4px;
+ background:transparent;transition:background-color .14s
+}
+#map #reliefTools button:is(:hover,:focus-visible,[aria-expanded=true])::before{
+ background:var(--rune-tint)
+}
+#map #reliefTools #reliefToggle[aria-pressed=true]{color:var(--rune-ink)}
+#map #reliefTools #reliefToggle[aria-pressed=true]::before{background:var(--jade)}
+#map #reliefTools #reliefTune[aria-expanded=true]{color:var(--jade)}
+#map #reliefTools button:focus-visible{outline-offset:-4px}
+@media(max-height:590px),(max-width:780px){
+ #map #reliefTools button::before{inset:4px;border-radius:3px}
+ #map #reliefToggle{font-size:14px}
+ #map #reliefTune .ico{width:18px;height:18px}
+}
+@media(prefers-reduced-motion:reduce){#map #reliefTools button::before{transition:none}}
+#reliefPanel{
+ position:absolute;right:78px;top:50%;transform:translateY(-50%);z-index:10;
+ width:min(288px,100% - 94px);max-height:calc(100% - 28px);overflow:auto;
+ padding:12px 17px 16px;border-radius:12px;background:var(--bg);
+ border:1px solid var(--rune-edge);box-shadow:var(--rune-inlay),0 7px 22px #08131257;
+ color:var(--text);font-size:14px;overscroll-behavior:contain
+}
+#reliefPanel h3{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px}
+#reliefPanel h3 span{color:var(--jade);display:flex}
+#reliefPanel h3 .ico{width:23px;height:23px}
+#reliefPanel .spread{border-bottom:1px solid var(--rune-edge);padding-bottom:6px}
+#reliefPanel small,.reliefHelp{display:block;color:var(--mut);font-size:13px;line-height:1.5}
+.reliefActions{display:flex;gap:7px;margin:12px 0 8px}
+.reliefActions button{flex:1;border:1px solid var(--rune-rule);border-radius:7px;min-height:35px;gap:6px}
+.reliefActions [aria-pressed=true]{color:var(--rune-ink);background:var(--jade);border-color:var(--jade);font-weight:650}
+#map.orbitMode #terrain{cursor:move}
+#reliefPanel label,#reliefSettings label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;margin:12px 0 0}
+#reliefPanel input,#reliefSettings input{grid-column:1/-1;width:100%;margin:0}
+#reliefPanel output,#reliefSettings output{color:var(--jade);font-variant-numeric:tabular-nums;font-weight:650}
+.reliefOptions select{width:auto;min-width:92px;max-width:100%;font-size:14px}
+#reliefReset{margin-top:15px;width:100%;gap:7px;min-height:36px}
+.reliefHeading{margin:20px 0 4px;color:var(--jade)}
+#reliefSettings{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center}
+.reliefHelp{margin-top:10px}
+@container (max-width:620px){
+ #reliefPanel{right:56px;width:min(270px,100% - 65px);padding:10px 13px 14px}
+ #reliefPanel label{margin-top:9px}
+}
+@media(max-width:870px){#reliefSettings{grid-template-columns:1fr;gap:0}}
+@media(min-width:781px) and (max-height:590px){
+ #map #tools{gap:4px;bottom:45%}
+ #tools .block button{width:31px;height:31px}
+}
+@media(max-width:780px) and (max-height:690px){
+ #map #tools{align-items:flex-end}
+ #map #tools #reliefTools,#map #tools #overlayTools{flex-direction:row}
+ #map #tools #reliefTools{align-self:flex-end}
+ #map #tools .block button+button{border-top:0;border-left:1px solid var(--rune-rule)}
+ #map #reliefPanel{top:8px;max-height:calc(100% - 22px);transform:none}
+}
+@media(max-width:780px) and (min-height:691px){
+ #side:not(.fold)+#map:not(.tracing) #tools{flex-direction:row;align-items:flex-end}
+ #side:not(.fold)+#map:not(.tracing) #tools .block{flex-direction:row}
+}

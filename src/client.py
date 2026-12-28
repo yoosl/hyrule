@@ -290,6 +290,17 @@ def smoke(app):
                 win.run_js('flyTo(135,175,2.5)')
                 wait_js(win,"!flight && cx===135 && cy===175 && !$('hdBadge').hidden && hdCache.get('/hd/'+layer+'/30_24.webp')?.naturalWidth===600")
                 status['layers'].append(layer)
+            # Check the optional local terrain using the codecs and shaders
+            # bundled in this build. A 2D-only installation must still start.
+            win.run_js("$('reliefToggle').click()")
+            wait_js(win,"!relief.busy && !dirty && (!relief.enabled || relief.active)",25)
+            status['surface3D']=win.run_js("relief.active")
+            if status['surface3D']:
+                win.run_js("$('reliefTune').click();$('reliefYaw').value=30;$('reliefYaw').oninput()")
+                wait_js(win,"!dirty && relief.yaw===30 && !$('reliefCanvas').hidden && !relief.busy")
+                status['surfaceHD']=win.run_js("!$('hdBadge').hidden")
+                win.run_js("$('reliefToggle').click()")
+                wait_js(win,"!dirty && !relief.active && $('reliefCanvas').hidden")
             status['hdTiles']=len(app.assets.hd)
             status['tilesFailed']=win.run_js('failedTiles')
             win.run_js("document.querySelector('#syncBar').click()")
