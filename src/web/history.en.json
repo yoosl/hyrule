@@ -1,4 +1,8 @@
 {
+ "游戏内导航与地图标注": "In-game navigation and map labels",
+ "转动镜头时，导航标记更快跟上画面。": "The navigation marker follows camera turns more quickly.",
+ "打开背包、地图、快捷菜单或对话时自动隐藏标记，回到大世界后恢复。": "The marker hides during dialogue and in the inventory, map and quick menus. It returns when you resume exploring.",
+ "桌面和手机地图默认隐藏神庙名称，仍可点选神庙查看详情。": "Desktop and mobile maps hide shrine names by default. Select a shrine to see its details.",
  "二进制差分更新": "Binary patch",
  "在线更新会优先下载适用且更小的程序补丁，并在本机合成和校验新版程序。": "Online updates prefer a smaller compatible patch. The new app is reconstructed and verified locally.",
  "更新页面显示预计节省的流量。补丁不可用时自动下载完整主程序，地图资源仍可复用。": "See estimated download savings. If a patch fails, the full app downloads automatically and unchanged maps are reused.",

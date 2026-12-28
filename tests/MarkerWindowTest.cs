@@ -27,6 +27,28 @@ namespace AtlasDesktop {
                     window.Enable(false);
                     Check(!window.EnabledForGame && window.Current==null);
                 }
+                // Exercise the real cross-thread dispatch path. PID 0 never
+                // owns the foreground window, so no test marker is displayed.
+                using(var font=new Font(family,14))
+                using(var window=new GameMarker(font,false)) {
+                    window.Enable(true);
+                    Check(window.IsHandleCreated);
+                    var queued=typeof(GameMarker).GetField("queued",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+                    var worker=new System.Threading.Thread(delegate() {
+                        for(int i=0;i<100;i++)window.Current=new GameMarker.Frame(0,0,0,0,"pin",i,1.77,"test");
+                    });
+                    worker.Start();
+                    Check(worker.Join(2000));
+                    Check((int)queued.GetValue(window)==1 && window.Current.distance==99);
+                    window.Current=null;
+                    System.Windows.Forms.Application.DoEvents();
+                    Check((int)queued.GetValue(window)==0 && window.Current==null && !window.Visible);
+                    window.Current=new GameMarker.Frame(0,0,0,0,"edge",42,1.77,"test");
+                    System.Windows.Forms.Application.DoEvents();
+                    Check((int)queued.GetValue(window)==0 && !window.Visible);
+                    window.Enable(false);
+                    Check(window.Current==null);
+                }
                 using(var output=new Bitmap(1168,376))
                 using(var g=Graphics.FromImage(output)) {
                     g.Clear(Color.FromArgb(63,91,84));

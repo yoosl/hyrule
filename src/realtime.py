@@ -17,6 +17,18 @@ import time
 MAIN=0x7000000000
 SCENE_SLOT=0x3ADD238
 GDM_SLOT=0x3AD66B0
+SCREEN_MGR_SLOT=0x3ACF960
+# 1.4.3 ScreenMgr layouts that can coexist with exploration. AppMap is also
+# the small HUD map. Full-screen maps open additional app layouts.
+PLAYER_HUD={b'PlayerStatus_00',b'PlayerStatus3D_00'}
+FIELD_HUD=PLAYER_HUD | {
+    b'AppMap_00',b'BalloonMessage_00',b'EnemyInfo_00',b'EnvironmentInfo_00',
+    b'AttentionBalloon_00',b'AttentionLockOn_00',b'ModorecoGauge_00',
+    b'HorseGauge_00',b'PickUpWin_00',b'Location_00',b'SaveLoadIcon_00',
+    b'InstantTipsWithPict_00',b'InstantTips_00',b'Challenge_00',b'BossLife_00',
+    b'CtrlGuide_00',b'DoCommand_00',b'MiniGameTimer_00',b'ReadyGo_00',
+    b'NumDisplay_00',b'NumDisplaySecond_00',
+}
 GUARD=(0x787554,0x7875A4,0x61FDE4,0x61FE90,0x282964,0x282970,0x2097688,0x209768C)
 V143='0a2d05de9f11934c5e775c1d61b344fe609fdb9336a8e64ebd38fd706ec6b8cb'
 
@@ -200,6 +212,33 @@ class Game:
         self.base=int(base[1],16)
         if self.base!=MAIN or not self.guard():
             raise Unavailable('version')
+
+    def require_gameplay(self):
+        # MainField is still loaded behind inventory, dialogue and map screens.
+        # Only the overlay needs this check. Keep map tracking independent.
+        manager=self.ptr(self.base+SCREEN_MGR_SLOT)
+        count,entries=struct.unpack('<i4xQ',self.read(manager+8,16))
+        if not 0<count<=1024:
+            raise Unavailable('loading')
+        players=set()
+        for start in range(0,count,128):
+            block=self.read(entries+8*start,8*min(count-start,128))
+            for screen, in struct.iter_unpack('<Q',block):
+                if not screen:
+                    continue
+                state=self.read(screen+0x16e,1)[0]
+                if not state:
+                    continue
+                layout=self.ptr(screen+0x28)
+                name=self.read(self.ptr(layout+0x30),48).split(b'\0',1)[0]
+                # Include opening/closing menus. Require the player HUD fully
+                # open before showing a marker again after a transition.
+                if state>3 or name not in FIELD_HUD:
+                    raise Unavailable('interface')
+                if state==2 and name in PLAYER_HUD:
+                    players.add(name)
+        if players!=PLAYER_HUD:
+            raise Unavailable('interface')
 
     def field(self):
         # Typed GameData String64 table, same scene key as progress.sav. The game keeps

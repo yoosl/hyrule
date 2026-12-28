@@ -355,6 +355,7 @@ function syncMarkerControls(){
  const hint=!desk.marker?'在游戏画面中跟随当前导航目标':
   !tracking.realtime?'请先开启实时定位':!guideRun.target?'请先选择导航目标':
   !isLinked()||!sync.last||sync.error?'等待存档联动':!motion.point?(locationMessages[motion.status]||'等待实时定位'):
+  markerLink.status==='interface'?'返回大世界后显示':
   markerLink.status==='camera'?'等待游戏镜头':currentGoal()?.h==null?'仅方位 · 切回游戏查看':'已开启 · 切回游戏查看'
  for(const b of all('[data-marker]')){
   if(b.getAttribute('aria-pressed')!==String(desk.marker))flip(b,desk.marker)

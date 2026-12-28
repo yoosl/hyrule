@@ -57,6 +57,16 @@ def check():
                 assert js("Object.keys(kinds).every(id=>MapSymbols.kind(id)===id)")
                 assert js("new Set(kinds.shop.rows.map(p=>MapSymbols.kind('shop',p.info))).size===5")
                 capture('clothes')
+                # Empty icon layer: passive labels must not reveal shrine locations.
+                js("exploreMode(true);$('offWorld').click();flyTo(344,-1009,1.4)")
+                wait("!flight && labels && !groups.length && !selected && !atlasWorld.focus")
+                names=js("""(()=>{
+                    const fill=ctx.fillText,labels=[]
+                    try{ctx.fillText=name=>labels.push(name);drawLand()}
+                    finally{ctx.fillText=fill}
+                    return labels
+                })()""")
+                assert '河畔驿站' in names and '塔吉卡兹神庙' not in names,names
                 js("""exploreMode(true);atlasWorld.expanded=new Set(families.keys())
                    atlasWorld.enabled=new Set(['shrine','tower','root','stable','town','cave','well','device','tear'])
                    worldRefresh(true);flyTo(0,0,.225)""")
@@ -69,6 +79,7 @@ def check():
                    atlasWorld.category='shrine';worldRefresh(true);inspectPlace(sample)""")
                 wait("!flight && document.querySelector('.worldMark.target.complete [data-glyph=shrine]')?.naturalWidth")
                 assert js("""getComputedStyle(document.querySelector('.worldMark.target'),':after').content!=='none'""")
+                assert js("!$('pop').hidden && $('pop').querySelector('h3').textContent.includes(sample.name)")
                 capture('focus')
                 js("atlasWorld.hide=true;worldRefresh(true)")
                 wait("!atlasWorld.pins.includes(sample) && !document.querySelector('.worldMark.target')")

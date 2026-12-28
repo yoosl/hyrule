@@ -1,4 +1,4 @@
-// A small, per-pixel alpha window. The sampling thread only exchanges immutable frames.
+// A small, per-pixel alpha window. At most one paint request waits on the UI thread.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -18,9 +18,28 @@ namespace AtlasDesktop {
                 pid=process;x=u;y=v;angle=rotation;mode=kind;distance=meters;aspect=ratio;name=title;
             }
         }
-        internal volatile Frame Current;
+        volatile Frame latest;
+        int queued;
         internal volatile bool EnabledForGame;
-        readonly Timer render=new Timer {Interval=16};
+        internal Frame Current {
+            get {return latest;}
+            set {
+                if(!EnabledForGame)value=null;
+                if(value==null && latest==null)return;
+                latest=value;
+                if(testing || !EnabledForGame || !IsHandleCreated)return;
+                // Coalesce pending samples, including a clear. Never replay a backlog
+                // of camera positions after the desktop UI thread has been busy.
+                if(System.Threading.Interlocked.Exchange(ref queued,1)!=0)return;
+                try {BeginInvoke(new Action(Flush));}
+                catch(InvalidOperationException){System.Threading.Interlocked.Exchange(ref queued,0);}
+            }
+        }
+        void Flush() {
+            System.Threading.Interlocked.Exchange(ref queued,0);
+            if(!IsDisposed && !Disposing && EnabledForGame)TickFrame();
+        }
+        readonly Timer watchdog=new Timer {Interval=40};
         readonly FontFamily face;
         readonly bool testing;
         string cache;
@@ -43,12 +62,17 @@ namespace AtlasDesktop {
             testing=test;face=font.FontFamily;
             FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
             StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;
-            render.Tick+=delegate { TickFrame(); };
+            // The timer only removes stale overlays. Normal paints never wait for it.
+            watchdog.Tick+=delegate {
+                var frame=Current;
+                if(Expired(frame)||Foreground(frame.pid)==IntPtr.Zero)Conceal();
+            };
         }
         internal void Enable(bool on) {
+            // The window must have an HWND on the UI thread before the first sample.
+            if(on&&!testing&&!IsHandleCreated)CreateHandle();
             EnabledForGame=on;
-            if(!on){Current=null;Conceal();}
-            render.Enabled=on&&!testing;
+            if(!on){latest=null;Conceal();}
         }
         internal static IntPtr Foreground(int pid) {
             IntPtr handle=GetForegroundWindow();
@@ -70,10 +94,14 @@ namespace AtlasDesktop {
             base.WndProc(ref msg);
         }
         protected override void Dispose(bool disposing) {
-            if(disposing){EnabledForGame=false;Current=null;render.Dispose();}
+            if(disposing){EnabledForGame=false;latest=null;watchdog.Dispose();}
             base.Dispose(disposing);
         }
+        static bool Expired(Frame frame) {
+            return frame==null || Stopwatch.GetTimestamp()-frame.time>Stopwatch.Frequency/10;
+        }
         void Conceal() {
+            watchdog.Stop();
             if(Visible)Hide();
             cache=null;
         }
@@ -85,8 +113,7 @@ namespace AtlasDesktop {
         static int Clamp(int v,int lo,int hi) {return Math.Max(lo,Math.Min(hi,v));}
         void TickFrame() {
             var f=Current;
-            render.Interval=f==null?100:16;
-            if(f==null || Stopwatch.GetTimestamp()-f.time>Stopwatch.Frequency/4){Conceal();return;}
+            if(Expired(f)){Conceal();return;}
             IntPtr target=Foreground(f.pid);
             Rect client;
             var origin=new Point();
@@ -111,8 +138,10 @@ namespace AtlasDesktop {
                 }
                 cache=key;
             }
+            if(Current==null || !EnabledForGame){Conceal();return;}
             if(!Visible) {
                 Show();
+                watchdog.Start();
                 SetWindowPos(Handle,new IntPtr(-1),left,top,width,height,0x10);
             } else if(last!=pos)SetWindowPos(Handle,new IntPtr(-1),left,top,0,0,0x11);
             last=pos;

@@ -192,7 +192,7 @@ function draw(){
   drawn.push({a,b,p})
   drawPlace(p.type,a,b,main?24:21)
   if(k>.16||main||filter!=='all'){
-   if(goal===p)continue
+   if(goal===p||(p.type==='shrine'&&filter==='all'))continue
    const text=t(...p.names)
    const labelWidth=Math.min(ctx.measureText(text).width,145)
    if(a<labelWidth/2+3||a>w-labelWidth/2-3||b<30)continue
