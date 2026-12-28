@@ -598,6 +598,8 @@ function drawLand(){
  const rank=k<.145?1:k<.275?2:k<.6?3:4
  const seen=new Set()
  for(const [x,y,l,n,r,t] of land){
+  // Shrine names belong to interactive markers, not the always-on place labels.
+  if(t==='Shrine')continue
   if(l!==layer||seen.has(n)||r>rank||r===0&&k>.38||selected&&p?.near?.[2]===n)continue
   const [u,v]=screen({x,y})
   if(u<0||u>w||v<0||v>h)continue

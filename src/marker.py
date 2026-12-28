@@ -121,6 +121,7 @@ class MarkerFeed:
             if not app.desktop.MarkerForeground(game.pid):
                 raise Unavailable('background')
             game.field()
+            game.require_gameplay()
             transform, camera = game.view()
             player = project(transform, saved)
         x, y, angle, mode, distance = screen_point(camera, player, goal)
@@ -139,7 +140,7 @@ class MarkerFeed:
                 if not goal:
                     self.worker = None
                     return
-            start = time.monotonic()
+            start = time.perf_counter()
             try:
                 frame = self.frame(goal)
                 status = 'live'
@@ -148,12 +149,18 @@ class MarkerFeed:
             except (OSError, ArithmeticError, ValueError):
                 frame, status = None, 'camera'
             with self.lock:
-                if goal is not self.goal or self.closed:
+                if goal is not self.goal or self.closed or time.monotonic() >= self.until:
                     continue
                 self.status = status
                 if frame:
                     self.app.desktop.SetMarker(*frame)
                 else:
                     self.app.desktop.ClearMarker()
-            interval = 1/55 if frame else .10 if status in ('camera', 'background', 'loading') else .45
-            self.changed.wait(max(.002, interval - (time.monotonic() - start)))
+            if frame:
+                # Python 3.12 sleep uses a high-resolution timer on Windows.
+                # The UI receives only the newest frame, without a second polling cycle.
+                time.sleep(max(.001, 1/120 - (time.perf_counter() - start)))
+            else:
+                interval = .025 if status == 'interface' else .05 if status in (
+                    'camera', 'background', 'loading') else .45
+                self.changed.wait(interval)

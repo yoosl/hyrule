@@ -183,6 +183,24 @@ def run_ui(res,tmp):
             })()""")
             wait("drawn.length>0")
             capture('mobile')
+            # Keep the icon in the default view, draw its name on explicit selection.
+            assert js("""(()=>{
+                const shrine=places.find(p=>p.names[0]==='塔吉卡兹神庙')
+                const name=t(...shrine.names),fill=ctx.fillText,old=[x,y,k,floor,goal,filter]
+                const names=[]
+                try{
+                    x=shrine.x;y=shrine.y;floor=shrine.floor;k=2
+                    ctx.fillText=s=>names.push(s)
+                    draw()
+                    if(!drawn.some(d=>d.p===shrine)||names.includes(name))return false
+                    goal=shrine;draw()
+                    if(names.filter(s=>s===name).length!==1)return false
+                    names.length=0;goal=null;filter='shrine';draw()
+                    return names.includes(name)
+                }finally{
+                    ctx.fillText=fill;[x,y,k,floor,goal,filter]=old;draw()
+                }
+            })()"""),'Unexpected shrine label visibility on the mobile map'
             click('[data-floor="2"]')
             assert js("floor===2&&!following")
             click('#lookup')
