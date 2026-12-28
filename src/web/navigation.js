@@ -238,7 +238,7 @@ function renderNav(){
   hint='右键地图添加图钉，点击图钉可编辑。'
   body=n.pins.map((p,i)=>'<div class="navEntry"><button data-gopin="'+i+'"><i class="pinDot" style="--pin:'+pinColors[p.color]+'">'+MapSymbols.stamp(p.icon)+'</i>'+
    '<span><b translate="no">'+esc(p.title)+'</b><small>'+layers[p.l]+' · '+coords(p)+'</small>'+(p.note?'<em translate="no">'+esc(p.note)+'</em>':'')+'</span></button>'+
-   '<button class="ic" title="导航到图钉" data-guidepin="'+i+'">'+ico('compass')+'</button><button class="ic" data-pinwarp="'+i+'" title="查看附近传送点" aria-label="查看附近传送点">'+ico('temple')+'</button><button class="editPin" data-pinidx="'+i+'">编辑</button></div>').join('')
+   '<button class="ic" title="导航到图钉" aria-label="导航到图钉" data-guidepin="'+i+'">'+ico('compass')+'</button><button class="ic" data-pinwarp="'+i+'" title="查看附近传送点" aria-label="查看附近传送点">'+ico('temple')+'</button><button class="editPin" data-pinidx="'+i+'">编辑</button></div>').join('')
   actions=navButton('pinCenter','在地图中心添加','plus',false,true)
  }else if(tab==='measure'){
   const ar=n.measure
@@ -260,7 +260,7 @@ function renderNav(){
    body=n.legs.map((r,i)=>{
     const a=r.a,v=displayGear(a)
     const step=(r.cross?'换层 · ':'')+(r.travel?'从'+r.from.name+'出发 · ':!r.from?'起点待定':'')+(r.from?meters(r.dist):'')
-    return '<div class="navEntry"><button data-gostop="'+i+'"><i>'+(i+1)+'</i><img src="'+v.image+'" alt=""><span><b>'+esc(v.name)+(hasMark(a)?' ✓':'')+'</b><small>'+layers[r.p.l]+' · '+esc(step)+'</small></span></button><button class="ic" title="从此站导航" data-guideleg="'+i+'">'+ico('compass')+'</button><button class="ic" aria-label="移出路线" data-dropstop="'+i+'">'+ico('x')+'</button></div>'
+    return '<div class="navEntry"><button data-gostop="'+i+'"><i>'+(i+1)+'</i><img src="'+v.image+'" alt=""><span><b>'+esc(v.name)+(hasMark(a)?' ✓':'')+'</b><small>'+layers[r.p.l]+' · '+esc(step)+'</small></span></button><button class="ic" title="从此站导航" aria-label="从此站导航" data-guideleg="'+i+'">'+ico('compass')+'</button><button class="ic" aria-label="移出路线" title="移出路线" data-dropstop="'+i+'">'+ico('x')+'</button></div>'
    }).join('')
    actions=navButton('clearRoute','清空','')+[...new Set(n.legs.map(r=>r.p.l))].map(l=>'<button class="navSecondary" data-fitplan="'+l+'">'+layers[l]+'</button>').join('')+navButton('fitPlan','总览','fit',false,true)
   }

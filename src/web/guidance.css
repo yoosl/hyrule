@@ -1,6 +1,6 @@
 /* Navigation surfaces share the map palette and stay independent of the catalog. */
 .beginGuide{width:100%;gap:7px;font-size:14px;height:36px;border-radius:8px;margin-top:9px}
-#navPanel[data-tab=guide]{width:min(348px,100cqw - 74px);gap:11px;padding:14px;overscroll-behavior:contain}
+#navPanel[data-tab=guide]{background:var(--bg);width:min(348px,100cqw - 74px);gap:11px;padding:14px;overscroll-behavior:contain}
 #navPanel[data-tab=guide]>*{flex:none}
 #guidePrefs{margin-left:auto}
 #guidePrefs+#navClose{margin-left:0}
@@ -20,14 +20,32 @@
 .aimHead strong,#compactCompass strong{font-size:17px}
 .bearing{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--jade);border:1px solid currentColor;flex:none;outline:2px dotted var(--line);outline-offset:2px}
 .bearing svg{width:34px;height:34px}
-.aimSub{padding:8px 0;overflow-wrap:anywhere}
-.aimActions,.scanSet,.radarHeader h4,.radarRow,.radarBar button,.radarPages,.tuneRows label{display:flex;align-items:center;gap:6px}
-.aimActions{border-top:1px solid var(--line);padding-top:6px;flex-wrap:wrap;gap:3px}
-.aimActions button,.scanSet button,.radarBar button{min-height:27px;border-radius:6px;font-size:12px;padding:2px 6px}
-.aimActions svg.ico,.radarBar button svg.ico{width:15px;height:15px}
-.aimActions button:hover,.radarRow:hover{background:var(--hover,#22433e)}
-.aimActions button:last-child{color:var(--gold);margin-left:auto}
-.aimActions small{font-size:12px;font-variant-numeric:tabular-nums}
+.aimActive .aimText b{display:-webkit-box;white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+.aimReading{text-align:right}
+.aimReading small{display:block;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.aimActive .aimHead:hover .aimText b{text-decoration:underline;text-underline-offset:3px}
+.aimSub{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding:7px 0;overflow-wrap:anywhere}
+#aimReason{margin-left:auto}
+.aimOptions,.aimSteps,.scanSet,.radarHeader h4,.radarRow,.radarBar button,.radarPages,.tuneRows label{display:flex;align-items:center;gap:6px}
+.aimOptions:empty{display:none}
+.aimOptions{flex-wrap:wrap;justify-content:space-between;margin:0 0 8px}
+.aimSteps{gap:9px;font-size:14px;font-variant-numeric:tabular-nums}
+.aimOptions button{color:var(--jade);font-size:13px}
+.aimOptions svg.ico{width:16px;height:16px}
+#gateStep{flex:1;min-width:0;overflow-wrap:anywhere}
+.aimActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.aimActions button{min-height:38px;padding:6px 4px;gap:6px;border-radius:8px;font-size:14px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.aimActions svg.ico{width:17px;height:17px;stroke-width:2}
+.aimActions [data-aim=rebase]{background:var(--jade);color:var(--accentInk,#102322);border:1px solid var(--jade)}
+.aimActions [data-aim=rebase]:hover:enabled{color:var(--accentInk,#102322);background:var(--accentHover,#acffe0)}
+.aimActions [data-aim=rebase]:disabled{opacity:1;color:var(--mut);background:var(--bg);border-color:color-mix(in srgb,var(--mut) 58%,var(--bg))}
+.aimActions [data-aim=stop]{color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 76%,var(--bg));background:color-mix(in srgb,var(--gold) 9%,var(--bg))}
+.aimActions [data-aim=stop]:hover:enabled{background:color-mix(in srgb,var(--gold) 20%,var(--bg));border-color:currentColor}
+.aimActions button:focus-visible{outline-offset:2px}
+.aimActions button:enabled:active{box-shadow:inset 0 0 0 2px currentColor}
+.scanSet button,.radarBar button{min-height:27px;border-radius:6px;font-size:12px;padding:2px 6px}
+.radarBar button svg.ico{width:15px;height:15px}
+.radarRow:hover{background:var(--hover,#22433e)}
 .guideEmpty{font-size:13px;color:var(--mut);padding:7px 0;line-height:1.6;margin:0}
 .guideTools button[aria-pressed=true],.scanSet button[aria-pressed=true],.radarBar button[aria-pressed=true],#settingsFields .scanSet button[aria-pressed=true]{color:var(--jade);border-color:var(--jade);background:var(--bg2)}
 .gameCue small{overflow-wrap:anywhere}
@@ -51,10 +69,20 @@ body.miniMode.passing:has(#compactCompass:not([hidden])) #toast{bottom:110px}
 .radarRow>button:first-child{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding:8px 0;text-align:left}
 .radarRow>button>span:nth-child(2){min-width:0;flex:1}
 .radarRow b{line-height:1.6;font-size:13px}
-.radarRow .ic{width:28px;height:32px;color:var(--mut);flex:none}
+.radarGo{display:grid;justify-items:end;gap:1px}
+.radarGo>span{display:flex;align-items:center;gap:3px;color:var(--jade);font-size:12px}
+.radarGo svg.ico{width:13px;height:13px}
+.radarRow [data-radar]:hover .radarGo>span{text-decoration:underline;text-underline-offset:2px}
+#compassCard .aimHead>svg.ico{width:15px;color:var(--jade)}
+.radarRow .ic{width:30px;height:30px;color:var(--jade);flex:none}
 .radarRow .ic:hover{color:var(--jade)}
 .radarRow .ic svg.ico{height:16px}
-.radarPages{justify-content:center;gap:12px}
+.radarPages{justify-content:center;gap:14px;margin-top:5px}
+.radarPages .ic{width:32px;height:30px}
+#navPanel .scanSet button{height:100%}
+#navPanel .guideTools button{white-space:normal;min-height:34px;height:auto;line-height:1.25;padding:5px 6px}
+:is(:lang(en),:lang(ja)) .aimActions button{font-size:13px;gap:4px}
+:is(:lang(en),:lang(ja)) #navPanel .scanSet button{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
 #compactCompass{display:none}
 .miniMode #compactCompass{display:flex;position:absolute;bottom:15px;left:50%;transform:translateX(-50%);width:min(350px,100% - 44px);z-index:5;padding:7px 10px}
 .miniMode #compactCompass .bearing{width:32px;height:32px}

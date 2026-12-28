@@ -18,7 +18,8 @@
 #dialogBody .forgeNote,#forgeBody .forgeNote{margin:10px 0}
 .forgeMeter{height:4px;border-radius:4px;margin-top:8px;background:var(--line);overflow:hidden}
 .forgeMeter i{display:block;height:100%;background:var(--jade)}
-.forgeTitle{margin:16px 0 8px;gap:6px}
+.forgeTitle{margin:16px 0 8px;gap:6px;flex-wrap:wrap}
+.forgeTitle :is(#clearWork,#dropGather){color:var(--danger,#ffb4a9)}
 .forgeTitle button,.stockRow i,.forgeEdit b,.forgePiece[aria-pressed=true] .ico,.forgePiece>.ico,.bagItem .ico,.fieldStop>.ico,.hotspot>.ico{color:var(--jade);font-style:normal}
 .forgeTitle button{font-size:13px;min-height:26px}
 .forgeTitle .ico,.forgePiece>.ico,.fieldStop>.ico,.forgeEdit>.ico,.hotspot>.ico,.forgeActions .ico,.bagItem>.ico{height:16px;width:16px}

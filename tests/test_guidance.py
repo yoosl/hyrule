@@ -49,6 +49,13 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     assert js("new Set(guideRun.rows.map(r=>r.key)).size===guideRun.rows.length")
     js("flyTo(-404,660,1.22)")
     wait("!flight && !$('guideHalo').hidden")
+    assert js("""(()=>{
+        const card=$('guideCard'),a=card.querySelector('[data-aim=rebase]'),b=card.querySelector('[data-aim=stop]')
+        const button=el=>el && el.clientHeight>=32 && el.clientWidth>=100 && el.querySelector('svg') &&
+          getComputedStyle(el).borderTopStyle!=='none' && el.scrollWidth<=el.clientWidth+1
+        return button(a)&&button(b)&&!a.disabled&&a.offsetTop===b.offsetTop&&b.offsetLeft>a.offsetLeft+a.offsetWidth&&
+          a.innerText.includes('重算参考线')&&b.innerText.includes('结束导航')&&$('gateStep').offsetTop<a.offsetTop
+    })()""")
     # Drive the real bridge with a synthetic, non-visible camera frame.
     app.marker.frame=lambda goal:(1,.2,-.4,0.,'pin',100,16/9,goal['name'])
     assert js("!desk.marker && !desk.beacon")
@@ -99,6 +106,12 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     wait("guideRun.rows.length>1 && $('radarRows').querySelector('button')")
     click('[data-radar]')
     wait("guideRun.target?.context?.at===0")
+    js("document.querySelectorAll('.aimSteps button')[1].focus()")
+    click('[data-step="1"]')
+    wait("guideRun.target.context.at===1")
+    assert js("document.activeElement.dataset.step==='1'")
+    click('[data-step="-1"]')
+    wait("guideRun.target.context.at===0")
     hotkey(4)
     wait("guideRun.target.context.at===1")
     hotkey(3)
@@ -108,7 +121,9 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     click('#back')
     js("startGuide({l:'ground',x:0,y:500,h:20})")
     pose(0,0,20)
+    js("window.rebaseButton=document.querySelector('[data-aim=rebase]');rebaseButton.focus()")
     pose(95,0,20)
+    assert js("rebaseButton.isConnected && document.activeElement===rebaseButton && !rebaseButton.disabled")
     pose(185,0,20)
     wait("guideRun.off && guideRun.notice.includes('偏离')")
     click('[data-aim=rebase]')
@@ -145,7 +160,10 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     app.live.point=None
     wait("!motion.point && $('compassCard').innerText.includes('存档')")
     js("setNav('guide')")
+    wait("document.querySelector('[data-aim=rebase]')?.disabled && $('aimReason')?.innerText.includes('实时定位')")
+    assert js("!document.querySelector('[data-aim=stop]').disabled")
     assert js("!guideErrors.length"),js("guideErrors")
+    print("PASS navigation controls, keyboard focus during movement and saved-position feedback.")
     click('[data-aim=stop]')
     js("setNav('');exploreMode(true);inspectPlace(kinds.shrine.rows[0])")
     click('[data-aim=world]')

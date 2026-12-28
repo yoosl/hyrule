@@ -20,7 +20,8 @@
 #trailSpeed{height:31px;width:43px;border:1px solid var(--border,#5d7f72a6);border-radius:8px;font-weight:600;font-size:14px}
 .trailInfo,#trailConfirm{border-top:1px solid var(--border,#385049);margin-top:9px;padding:8px 2px 0;gap:12px;min-height:33px;font-size:12px;color:var(--secondary,#b8cec6)}
 #trailMessage,#trailConfirm span{margin-right:auto;min-width:0}
-.trailInfo button,#trailConfirm button{height:26px;white-space:nowrap;color:var(--jade)}
+.trailInfo,#trailConfirm{flex-wrap:wrap}
+.trailInfo button,#trailConfirm button{height:30px;white-space:nowrap;color:var(--jade)}
 #trailRecord.active:before{content:"";width:6px;height:6px;background:var(--jade);border-radius:50%}
 #trailClear,#trailDelete{color:var(--danger,#f3b4a0)}
 #trailPanel:has(#trailConfirm:not([hidden])) .trailInfo{display:none}

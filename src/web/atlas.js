@@ -4,6 +4,7 @@ const read=id=>{let el=$(id),d=JSON.parse(el.textContent);el.remove();return d}
 const items=read('dataset'),land=read('land'),tiles=read('tiles'),byId=new Map(items.map(a=>[a.id,a]))
 const changelog=read('changelog')
 const paths={
+ stop:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9h6v6H9Z',
  phone:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.8 7.2l-3 6.6-6.6 3 3-6.6 6.6-3Z',
  radar:'M19 5a10 10 0 1 0 3 7M15 7a6 6 0 1 0 3 5M12 12l9-9M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0',

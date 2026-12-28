@@ -26,8 +26,12 @@
 .navSecondary,.planControl button,.pinFormActions button{background:var(--bg2);border:1px solid var(--line);color:var(--text)}
 button.navPrimary,.pinFormActions .navPrimary{color:var(--accentInk,#12352c);background:var(--jade);font-weight:650}
 button.navPrimary:hover:not(:disabled){color:var(--accentInk,#12352c);filter:brightness(1.08)}
-.planOptions{justify-content:space-between}
-.planOptions button{gap:4px;color:var(--mut)}
+.planOptions{flex-wrap:wrap}
+.planOptions button{flex:auto;gap:4px;color:var(--mut);line-height:1.3}
+.planOptions button[aria-pressed=true]{border-color:var(--selectedLine,var(--jade));background:var(--selected,#24493f)}
+#navPanel .navActions{flex-wrap:wrap}
+#navPanel .navActions button{min-width:0}
+#navPanel .navActions [data-fitplan]{padding-inline:5px}
 .planOptions [aria-pressed=true],.planControl [aria-pressed=true],.navEntry .editPin,.travelCard>.ico:first-child,.gearPeek .mint{color:var(--jade)}
 .planOptions .ico{width:15px;height:15px}
 .legStats{font-variant-numeric:tabular-nums;margin-top:10px;color:var(--text)}
@@ -35,7 +39,9 @@ button.navPrimary:hover:not(:disabled){color:var(--accentInk,#12352c);filter:bri
 #navList{overflow:auto;overscroll-behavior:contain;max-height:330px;min-height:62px;margin:0 -5px}
 .navEntry{border-top:1px solid var(--line);display:flex;align-items:center;gap:4px}
 .navEntry>button:first-child{flex:1;min-width:0;text-align:left;padding:9px 4px;justify-content:flex-start;border-radius:6px}
-.navEntry .ic,.navEntry .editPin{width:34px;height:34px;flex:none}
+.navEntry .ic,.navEntry .editPin{width:30px;height:30px;flex:none}
+.navEntry .editPin{width:auto;padding-inline:6px}
+.navEntry [data-dropstop]{color:var(--danger,#ffb4a9)}
 .navEntry i,.pinDot,.measureNode,.travelStart,.planNumber{display:flex;align-items:center;justify-content:center;width:23px;height:23px;flex:none;border-radius:50%;background:var(--gold);color:var(--accentInk,#142d29);font:700 12px var(--font)}
 .navEntry i.pinDot{background:var(--pin);color:#172727;width:28px;height:28px}
 .navEntry .ico{width:16px;height:16px}

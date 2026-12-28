@@ -116,7 +116,7 @@ class Resources:
                'worldjs':'world.js','worldcss':'world.css',
                'trailjs':'trails.js','trailcss':'trails.css',
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
-        web_files.update(questjs='quests.js',questcss='quests.css')
+        web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
         web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
         web_files.update(connectjs='connect.js',connectcss='connect.css')

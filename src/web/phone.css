@@ -60,3 +60,25 @@ input{flex:1;padding:12px;font-size:16px;background:#ffffff10;border-radius:11px
  #guide{padding:7px}
 }
 @media(max-width:359px){.bar button{padding-inline:6px}#lookup{font-size:14px}#signal{font-size:12px}#guide button{padding:0 6px}}
+
+/* Keep the companion map's larger touch targets and the desktop instrument rim. */
+.bar,nav,aside,#guide,#coords,dialog,#notice{
+ border-radius:9px;border-color:#c6b57d99;background-color:#102523;
+ box-shadow:inset 0 0 0 2px #102523,inset 0 0 0 3px #ffe5952e,0 3px 18px #0005
+}
+button,#types button,input{border-radius:5px}
+body button[aria-pressed=true]{
+ background-image:linear-gradient(180deg,#fff1,transparent 55%,#0000000a);
+ box-shadow:inset 0 0 0 1px var(--aqua),inset 0 0 0 2px #285b4b70
+}
+#floors button{position:relative}
+#floors button[aria-pressed=true]:after{
+ content:"";pointer-events:none;position:absolute;bottom:0;left:50%;width:6px;height:6px;
+ background:var(--gold);border:2px solid #102523;transform:translate(-50%,50%) rotate(45deg)
+}
+#signal b{border-radius:1px;transform:rotate(45deg);box-shadow:0 0 0 2px #102523,0 0 0 3px currentColor}
+#guide :is(#focus,#dismiss){border:1px solid #ffdc9066;background:#ffdc900c;color:var(--gold)}
+#guide #dismiss{color:#ffc0a6;border-color:#ffc0a666}
+#matches button{border-radius:0}
+input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button:active{box-shadow:inset 0 0 0 2px currentColor}

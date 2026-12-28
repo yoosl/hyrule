@@ -1,4 +1,8 @@
 {
+ "重算参考线": "Recalculate",
+ "结束导航": "End guidance",
+ "重算需实时定位": "Live tracking required to recalculate",
+ "到达目标图层后可重算": "Recalculate on the target layer",
  "返回大世界后显示": "Shown when you return to the world",
  "预计节省": "Estimated savings",
  "已切换到完整主程序": "Using the full app download",
