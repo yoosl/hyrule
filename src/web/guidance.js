@@ -252,13 +252,13 @@ function renderRadar(){
  const first=6*g.tabPage
  for(let i=first;i<Math.min(first+6,end);i++){
   const {p,d}=rows[i]
-  html+='<div class="radarRow"><button data-radar="'+p.id+'" title="导航至'+esc(radarName(p))+'">'+worldIcon(p.t,p)+'<span><b>'+esc(radarName(p))+'</b><small>'+esc(p.t.label)+' · '+guideReading(guidePlayer(),p).height+'</small></span><strong>'+meters(d)+'</strong></button><button data-scout="'+p.id+'" class="ic" title="在地图上查看">'+ico('player')+'</button></div>'
+  html+='<div class="radarRow"><button data-radar="'+p.id+'" title="导航至'+esc(radarName(p))+'">'+worldIcon(p.t,p)+'<span><b>'+esc(radarName(p))+'</b><small>'+esc(p.t.label)+' · '+guideReading(guidePlayer(),p).height+'</small></span><span class="radarGo"><strong>'+meters(d)+'</strong><span>'+ico('compass')+'导航</span></span></button><button data-scout="'+p.id+'" class="ic" title="在地图上查看" aria-label="在地图上查看">'+ico('player')+'</button></div>'
  }
- if(end>6)html+='<div class="radarPages"><button class="ic" id="radarPrev" '+(!first?'disabled':'')+'>'+ico('left')+'</button><span>'+(g.tabPage+1)+' / '+Math.ceil(end/6)+(rows.length>end?' · 最近 100 处':'')+'</span><button class="ic" id="radarNext" '+(first+6>=end?'disabled':'')+'>'+ico('right')+'</button></div>'
+ if(end>6)html+='<div class="radarPages"><button class="ic" id="radarPrev" aria-label="上一页" '+(!first?'disabled':'')+'>'+ico('left')+'</button><span>'+(g.tabPage+1)+' / '+Math.ceil(end/6)+(rows.length>end?' · 最近 100 处':'')+'</span><button class="ic" id="radarNext" aria-label="下一页" '+(first+6>=end?'disabled':'')+'>'+ico('right')+'</button></div>'
  if(el._key!==html&&!el.matches(':active')){el._key=html;el.innerHTML=html}
 }
 function renderGuidancePanel(target){
- target.innerHTML='<div class="navHeading"><h3>寻宝导航</h3><button id="guidePrefs" class="ic" title="导航设置">'+ico('settings')+'</button><button class="ic" id="navClose" aria-label="收起导航">'+ico('x')+'</button></div>'+
+ target.innerHTML='<div class="navHeading"><h3>寻宝导航</h3><button id="guidePrefs" class="ic" aria-label="导航设置" title="导航设置">'+ico('settings')+'</button><button class="ic" id="navClose" aria-label="收起导航">'+ico('x')+'</button></div>'+
   '<div id="guideCard"></div><div class="navActions guideTools"><button class="navSecondary" data-strip>'+ico('mini')+'独立悬浮条</button><button class="navSecondary" data-nav="route">'+ico('itinerary')+'路线 · '+navState.legs.length+'</button></div>'+
   '<div class="trackOptions gameCue">'+markerToggle()+'</div>'+
   '<div class="spread radarHeader"><h4>'+ico('radar')+'附近未完成</h4><small id="radarCount"></small></div>'+
@@ -334,17 +334,43 @@ function updateGuideCard(r){
  const state=!t?'':!p?'等待定位':!live?'存档位置':p.l!==q.l?'换层至'+layers[q.l]:g.off?'偏离路线':g.arrived?'目标附近':'实时'
  const hint=t?[state,r?.heading,r?.height].filter(Boolean).join(' · '):'从地图、图鉴或下方清单选择目标'
  const dial='<span class="bearing">'+(angle<0?ico('player'):'<svg viewBox="0 0 36 36" style="transform:rotate('+angle+'deg)"><path d="M18 3 29 31 18 25 7 31Z" fill="currentColor"/><path d="M18 4V24L8 29Z" fill="#145449" opacity=".45"/></svg>')+'</span>'
- const head=dial+'<span class="aimText"><b>'+esc(phase)+'</b><small>'+esc(hint)+'</small></span><strong>'+d+'</strong>'
- const linked=t?.route||t?.context
- const item=linked?'<button data-step="-1" title="上一个目标">'+ico('left')+'</button><small>'+step+'</small><button data-step="1" title="下一个目标">'+ico('right')+'</button>':''
- const gate=t?.gate?'<button id="gateStep">'+(t.via?'跳过入口':'先去'+(t.gate.reference?'参考':'')+t.gate.kind)+'</button>':''
- const full=t?'<div class="aimActive"><button class="aimHead" data-aim="look" title="在地图上查看目标">'+head+'</button>'+
-  '<div class="aimSub">'+esc(sub)+(t.via?' → '+esc(t.name):'')+'</div>'+
-  '<div class="aimActions">'+item+gate+'<button data-aim="rebase" title="从当前位置重新计算参考线">重算</button><button data-aim="stop">结束</button></div></div>':
-  '<p class="guideEmpty">'+(msg?esc(msg):hint)+'</p>'
- const replace=(el,key)=>{if(el&&el._key!==key&&!el.matches(':active')){el._key=key;el.innerHTML=key}}
- if(large)replace(large,full)
- if(!compact.hidden)replace(compact,'<button class="aimHead" data-nav="guide">'+head+'</button>')
+ const heading=details=>dial+'<span class="aimText"><b>'+esc(phase)+'</b><small>'+esc(details)+'</small></span>'
+ const head=heading(hint)+'<strong>'+d+'</strong>'
+ const replace=(el,key)=>{
+  if(!el||el._key===key||el.matches(':active'))return
+  const focused=document.activeElement
+  const restore=el.contains(focused)&&focused.matches('[data-step],#gateStep')
+  el._key=key;el.innerHTML=key
+  if(restore)el.querySelector(focused.id==='gateStep'?'#gateStep':'[data-step="'+focused.dataset.step+'"]')?.focus({preventScroll:true})
+ }
+ if(large&&t){
+  // Moving the camera changes the readout frequently. Keep the actions mounted
+  // so focus and a pointer-down survive the next position sample.
+  if(!large.querySelector('.aimActive')){
+   replace(large,'<div class="aimActive"><button class="aimHead" data-aim="look" title="在地图上查看目标"></button>'+
+    '<div class="aimSub"></div><div class="aimOptions"></div>'+
+    '<div class="aimActions"><button data-aim="rebase">'+ico('reset')+'重算参考线</button>'+
+    '<button data-aim="stop">'+ico('stop')+'结束导航</button></div></div>')
+  }
+  const direction=[state,r?.heading].filter(Boolean).join(' · ')
+  replace(large.querySelector('.aimHead'),heading(direction)+'<span class="aimReading"><strong>'+d+'</strong>'+
+   (r?.height?'<small>'+esc(r.height)+'</small>':'')+'</span>')
+  const reason=!live?'重算需实时定位':p.l!==q.l?'到达目标图层后可重算':''
+  replace(large.querySelector('.aimSub'),'<span>'+esc(sub)+(t.via?' → '+esc(t.name):'')+'</span>'+
+   (reason?'<span id="aimReason">'+reason+'</span>':''))
+  const rebase=large.querySelector('[data-aim=rebase]')
+  if(rebase&&rebase.dataset.reason!==reason){
+   rebase.dataset.reason=reason
+   rebase.disabled=!!reason
+   rebase.title=reason||'从当前位置重新计算参考线'
+   if(reason)rebase.setAttribute('aria-describedby','aimReason')
+   else rebase.removeAttribute('aria-describedby')
+  }
+  const item=step?'<div class="aimSteps"><button data-step="-1" aria-label="上一个目标" title="上一个目标">'+ico('left')+'</button><small>'+step+'</small><button data-step="1" aria-label="下一个目标" title="下一个目标">'+ico('right')+'</button></div>':''
+  const gate=t.gate?'<button id="gateStep">'+ico('itinerary')+(t.via?'跳过入口':'先去'+(t.gate.reference?'参考':'')+t.gate.kind)+'</button>':''
+  replace(large.querySelector('.aimOptions'),item+gate)
+ }else if(large)replace(large,'<p class="guideEmpty">'+(msg?esc(msg):hint)+'</p>')
+ if(!compact.hidden)replace(compact,'<button class="aimHead" data-nav="guide" title="寻宝导航">'+head+ico('right')+'</button>')
  if(desk.mini&&t)replace(mini,head)
  const barHint=msg||[step,hint].filter(Boolean).join(' · ')
  sendStrip([phase,d,barHint,angle])
@@ -432,7 +458,8 @@ document.addEventListener('click',e=>{
  if(d.aim==='route')legAt(Math.max(0,nextMissing()))
  if(d.aim==='stop')stopGuide('已结束导航')
  if(d.aim==='rebase'){
-  if(!motion.point||guidePlayer()!==motion.point){notify('实时定位连接后可重算参考线');return}
+  if(!t||!motion.point||guidePlayer()!==motion.point){notify('实时定位连接后可重算参考线');return}
+  if(motion.point.l!==currentGoal().l){notify('到达目标图层后可重算');return}
   resetSegment();guidanceTick();paint();guideAlert('已从当前位置重算参考线')
  }
  if(d.aim==='look'&&t){setNav('');goPoint(currentGoal())}

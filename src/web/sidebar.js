@@ -49,10 +49,17 @@ const sidebar=(()=>{
   resize()
   saveLayout()
  }
+ function commitWidth(){
+  // Match the canvas to the final split even if the settings dialog closes
+  // before WebView delivers its next ResizeObserver notification.
+  sync()
+  resize()
+  saveLayout()
+ }
  function setWidth(px,commit=true){
   layout.width=px===null?null:clamp(px)
   size()
-  if(commit){sync();saveLayout()}
+  if(commit)commitWidth()
  }
  function stop(cancel){
   if(!drag)return
@@ -60,8 +67,8 @@ const sidebar=(()=>{
   drag=null
   edge.classList.remove('dragging')
   if(handle.hasPointerCapture(id))handle.releasePointerCapture(id)
-  if(cancel){layout.width=previous;size();sync()}
-  else if(previous!==layout.width)saveLayout()
+  if(cancel){layout.width=previous;size();sync();resize()}
+  else if(previous!==layout.width)commitWidth()
  }
  handle.onpointerdown=e=>{
   if(e.button!==0||drag||layout.hidden||!desktop())return
@@ -103,7 +110,7 @@ const sidebar=(()=>{
    '<button class="link" id="sidebarAuto">自动宽度</button></div><input type="range" id="sidebarWidth" min="'+min+'"></div></div>')
   $('sidebarVisible').onclick=toggle.onclick
   $('sidebarWidth').oninput=e=>{setWidth(e.target.valueAsNumber,false);sync()}
-  $('sidebarWidth').onchange=saveLayout
+  $('sidebarWidth').onchange=commitWidth
   $('sidebarAuto').onclick=()=>setWidth(null)
   sync()
  }

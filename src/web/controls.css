@@ -1,0 +1,271 @@
+/* The map is the subject. Keep the ornament on the frames and on controls,
+   never over marker artwork, map labels, or the text of a command. */
+:root{
+ --rune-ink:var(--accentInk,#102c26);
+ --rune-edge:color-mix(in srgb,var(--gold) 46%,var(--bg2));
+ --rune-dim:color-mix(in srgb,var(--gold) 23%,var(--bg));
+ --rune-rule:color-mix(in srgb,var(--text) 31%,var(--bg));
+ --rune-surface:color-mix(in srgb,var(--bg2) 65%,var(--bg));
+ --rune-tint:color-mix(in srgb,var(--jade) 12%,var(--bg));
+ --rune-line:color-mix(in srgb,var(--jade) 58%,var(--bg));
+ --rune-bevel:linear-gradient(180deg,#fff1,transparent 50%,#00000009);
+ --rune-inlay:inset 0 0 0 2px var(--bg),inset 0 0 0 3px var(--rune-dim);
+ --rune-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 12'%3E%3Cpath fill='none' stroke='black' d='M0 6h48l4-4h16l4 4H56l4 4h9m91-4h-48l-4-4H92l-4 4h16l-4 4h-9M74 6l6-5 6 5-6 5z'/%3E%3Cpath d='M77 6l3-2.5L83 6l-3 2.5zM39 6l4-2 4 2-4 2zm74 0 4-2 4 2-4 2z'/%3E%3C/svg%3E");
+ --rune-orbit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200' fill='none' stroke='black'%3E%3Ccircle r='97'/%3E%3Ccircle r='91' stroke-dasharray='26 5 2 5' stroke-width='2'/%3E%3Ccircle r='84' stroke-dasharray='1 4' stroke-width='5'/%3E%3Ccircle r='78'/%3E%3Cpath d='M-69 0a69 69 0 0 1 138 0H49L38 11H25L14 0 0 14-14 0l-11 11h-13l-11-11H-59A59 59 0 0 1 59 0M69 0A69 69 0 0 1-69 0h27l11-11h9L0 11l22-22h9L42 0h17A59 59 0 0 1-59 0M0-51l51 51L0 51-51 0zM0-41l41 41L0 41-41 0z'/%3E%3C/svg%3E");
+}
+/* The notched rule repeats under major headings. The centre motif scales
+   independently of the flanking lines at narrow window sizes. */
+#side>header,#dialogHead,.navHeading{position:relative}
+#side>header,#dialogHead{
+ background:linear-gradient(110deg,color-mix(in srgb,var(--jade) 7%,var(--bg)),transparent 72%)
+}
+#side>header:before,#dialogHead:before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:var(--jade);opacity:.095;
+ mask:var(--rune-orbit) no-repeat 86% 43% / 192px 192px
+}
+#side>header:after,#dialogHead:after,.navHeading:after{
+ content:"";position:absolute;inset:auto 12px 4px;height:10px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,var(--rune-edge) 20%,var(--gold) 50%,var(--rune-edge) 80%,transparent);
+ mask:var(--rune-crest) center/133px 10px no-repeat,
+  linear-gradient(black,black) left center/calc(50% - 65px) 1px no-repeat,
+  linear-gradient(black,black) right center/calc(50% - 65px) 1px no-repeat
+}
+#dialogHead{border-color:var(--rune-dim)}
+#dialogHead:after{bottom:-5px;z-index:1}
+#side>header:after{bottom:4px}
+#side #release{border-radius:4px;border-color:var(--rune-edge)}
+#side #syncBar{border-radius:5px}
+#syncBar i,#playerDock #followPlayer i{border-radius:1px;transform:rotate(45deg);outline:1px solid currentColor;outline-offset:2px}
+#syncBar i{margin-inline:2px 3px}
+#playerDock #followPlayer i{outline:none}
+#playerDock #followPlayer.active i{outline:1px solid currentColor;box-shadow:none}
+#side footer{background:linear-gradient(0deg,var(--rune-surface),var(--bg));border-color:var(--rune-dim)}
+#progress,.forgeMeter,.qMeter{border-radius:1px}
+#progress i,.forgeMeter i{background:linear-gradient(90deg,var(--rune-edge),var(--gold))}
+#side footer button:hover b{color:var(--jade)}
+
+/* Framed instrument groups share a thin metal rim. */
+#map :is(#layers,#playerDock,#settingsButton,#trailToggle,.block,.navCluster,#legend,#pop,#compassCard,#compactCompass,#trailPanel,#warpInfo,#miniBar),
+#navPanel,#navPanel[data-tab=guide],#modal,#modal:has(#settingsCenter),#gainCard{
+ border-radius:8px;border-color:var(--rune-edge);
+ box-shadow:var(--rune-inlay),0 3px 13px #071a1b54;
+ background-color:var(--bg)
+}
+#modal,#modal:has(#settingsCenter){box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--rune-edge),0 14px 42px #03171480}
+#map #settingsButton.hasRelease{box-shadow:inset 0 0 0 2px var(--gold),0 3px 13px #071a1b54}
+#map :is(#settingsButton,#trailToggle.active):hover{border-color:var(--gold)}
+#map #trailToggle.active{background:var(--jade);color:var(--rune-ink);box-shadow:inset 0 0 0 2px var(--bg)}
+#map .block button{border-radius:4px}
+#map .block button[aria-pressed=true]{background:var(--rune-tint);box-shadow:inset 3px 0 var(--jade);color:var(--jade)}
+.navHeading{padding-bottom:9px}
+.navHeading:after{inset:auto 0 -3px}
+.navHeading h3,#dialogTitle{letter-spacing:.025em}
+#navPanel .aimActive{
+ position:relative;background:linear-gradient(125deg,var(--rune-tint),var(--bg2) 70%);
+ border:1px solid var(--rune-edge);border-radius:6px;box-shadow:var(--rune-inlay)
+}
+.aimHead .bearing,#compactCompass .bearing{
+ background:var(--bg);border:1px solid var(--rune-line);
+ outline:1px dashed var(--rune-edge);outline-offset:2px;
+ box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 4px var(--rune-dim)
+}
+.aimHead .bearing svg{width:29px;height:29px}
+#navPanel .aimReading strong{letter-spacing:.02em}
+#navPanel .gameCue button{border-radius:5px}
+#navPanel .gameCue button[aria-pressed=true]{background:var(--rune-tint);border-color:var(--rune-line)}
+#navPanel .radarHeader{border-color:var(--rune-dim)}
+
+/* One diamond marks a selected page. Secondary filters keep their icons. */
+#views button,.qTabs button,.hbTabs button{position:relative}
+#views button[aria-pressed=true],#journal .qTabs button[aria-pressed=true],#handbook .hbTabs button[aria-pressed=true]{
+ color:var(--jade);border-bottom-color:transparent;
+ background:linear-gradient(0deg,var(--rune-tint),transparent 90%)
+}
+#views button[aria-pressed=true]:after,
+:is(#journal .qTabs,#handbook .hbTabs) button[aria-pressed=true]:after{
+ content:"";position:absolute;left:5%;right:5%;bottom:-1px;height:2px;
+ background:linear-gradient(90deg,transparent,currentColor 23% 77%,transparent)
+}
+:is(#views,#journal .qTabs,#handbook .hbTabs) button[aria-pressed=true]:before{
+ content:"";position:absolute;left:50%;bottom:0;z-index:1;
+ width:6px;height:6px;background:var(--gold);border:2px solid var(--bg);
+ transform:translate(-50%,50%) rotate(45deg);box-sizing:content-box
+}
+#settingsNav button[data-settings]{position:relative;border-radius:4px}
+#settingsNav button[aria-current]{
+ background:linear-gradient(90deg,var(--rune-tint) 60%,transparent);
+ box-shadow:inset 2px 0 var(--jade);color:var(--jade)
+}
+#settingsNav button[aria-current]:before{
+ content:"";position:absolute;width:6px;height:6px;left:-2px;top:50%;
+ transform:translateY(-50%) rotate(45deg);background:var(--gold);outline:2px solid var(--bg)
+}
+#settingsNav button[aria-current] svg{color:var(--gold)}
+#settingsFields>h4{display:flex;align-items:center;gap:10px;color:var(--gold)}
+#settingsFields>h4:after{
+ content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--rune-edge),transparent)
+}
+#settingsFields>p+h4{margin-top:16px}
+:is(.tabs,#catalogModes,.trailTabs){border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)}
+:is(.tabs,#layers,#catalogModes,.trailTabs,.navCluster,#playerDock,#miniBar) button,
+:is(#routes,#zgwFilters,#qFilters,.scanSet,.hbToggle,.radarBar) button{border-radius:4px}
+#map #layers button[aria-pressed=true],.tabs button[aria-pressed=true],
+#catalogModes button.active,#trailPanel .trailTabs button.active{
+ color:var(--rune-ink);background-color:var(--jade);background-image:var(--rune-bevel);
+ box-shadow:inset 0 0 0 1px var(--jade),inset 0 0 0 2px color-mix(in srgb,var(--rune-ink) 30%,var(--jade))
+}
+.navCluster button.active,#playerDock #followPlayer.active,#trailPanel #trailPins.active,
+#journal #qFilters [aria-pressed=true],#handbook .hbToggle [aria-pressed=true]{
+ background:var(--rune-tint);color:var(--jade);box-shadow:inset 0 0 0 1px var(--rune-line)
+}
+#navPanel .scanSet button,#settingsFields .scanSet button,#routes button,#zgwFilters button{
+ border-radius:4px;position:relative
+}
+#navPanel .scanSet [aria-pressed=true],#settingsFields .scanSet [aria-pressed=true],
+#routes button[aria-pressed=true],#zgwFilters button.active{
+ border-color:var(--rune-line);color:var(--jade);background:var(--rune-tint);
+ box-shadow:inset 0 -2px 0 var(--jade)
+}
+#routes [data-route=box][aria-pressed=true]{color:var(--gold);border-color:var(--rune-edge);background:var(--goldSurface,#403c29);box-shadow:inset 0 -2px 0 var(--gold)}
+
+/* Commands use the existing palette: solid for an action, outlined for an
+   alternative. Never change dimensions between normal, hover and pressed. */
+button:is(.ts-button,.navPrimary,.navSecondary,.border,.introNext,.hbPrimary,.hbAction,.hbLink,.qLink,.qDest),
+#navPanel .aimActions button,#settingsFields :is(.link,.navPrimary,.border),
+:is(.planControl,.pinFormActions,.pinChoices,.aimOptions,.radarPages,.placeFoot,.trailInfo,#trailConfirm,.navEntry,.radarRow,.worldPages,.forgeActions,.forgeTitle,.gateActions,.deskActions,#legend,.maintainActions) button:not(:where(.radarRow,.navEntry)>button:first-child){
+ border-radius:5px
+}
+button.navPrimary,button.ts-button:not(.active),button.introNext,button.hbPrimary,#navPanel .aimActions [data-aim=rebase]:enabled{
+ background-color:var(--jade);color:var(--rune-ink);background-image:var(--rune-bevel);
+ box-shadow:inset 0 0 0 2px var(--jade),inset 0 0 0 3px color-mix(in srgb,var(--rune-ink) 38%,var(--jade));
+ font-weight:650
+}
+#navPanel .aimActions [data-aim=stop]{
+ background-image:linear-gradient(180deg,transparent,color-mix(in srgb,var(--gold) 6%,transparent));
+ box-shadow:inset 0 0 0 2px var(--bg),inset 0 0 0 3px var(--rune-dim)
+}
+#navPanel .aimActions [data-aim=rebase]:disabled{border-style:dashed}
+#navPanel .aimActions [data-aim=stop] svg{stroke-width:1.8}
+#navPanel .aimActions [data-aim=stop]:hover:enabled{color:var(--gold)}
+button.beginGuide,.aimActions button,#jump .ts-button{position:relative}
+button.beginGuide:before,button.beginGuide:after,.aimActions button:enabled:before,.aimActions button:enabled:after,
+#jump .ts-button:before,#jump .ts-button:after{
+ content:"";position:absolute;top:50%;width:5px;height:5px;pointer-events:none;
+ background:currentColor;transform:translateY(-50%) rotate(45deg);opacity:.68
+}
+button.beginGuide:before,.aimActions button:before,#jump .ts-button:before{left:9px}
+button.beginGuide:after,.aimActions button:after,#jump .ts-button:after{right:9px}
+:is(:lang(en),:lang(ja)) .aimActions button:before,:is(:lang(en),:lang(ja)) .aimActions button:after{display:none}
+#map .navSecondary,#settingsFields .border,.ctrls .border,.gateActions button,.planControl button,
+#navPanel .radarBar button:not([aria-pressed=true]),#navPanel .scanSet button:not([aria-pressed=true]){
+ border-color:var(--rune-rule)
+}
+#map .navSecondary[aria-pressed=true]{border-color:var(--rune-line);background-color:var(--rune-tint)}
+#map #navPanel :is(#clearRoute,#measureClear):enabled,
+#settingsFields :is(#forgetFeed,#doClean),#removePin{color:var(--danger,#ffb4a9)}
+#modal .themeChoice,.where,.gearCard>button:first-child,.thumb,.identity .thumb,.introCard,
+#settingsFields :is(.saveFacts,.liveInfo,.miniPromo),.kindRow,.forgeBudget,.qStep,.hbRow{border-radius:6px}
+#modal .themeChoice.active{outline:1px solid var(--rune-edge);outline-offset:2px}
+#side .where.current,.kindRow:has(.kindBox[aria-pressed=true]),.item.hot,
+#journal .qRow[aria-pressed=true]{background-color:var(--rune-tint)}
+#side .thumb:not(.gearCard .thumb){border-color:var(--rune-dim)}
+#side .item.hot,.kindRow:has(.kindBox[aria-pressed=true]){box-shadow:inset 2px 0 var(--gold)}
+
+/* Fields: preserve native input, selection, scroll and arrow-key behaviour. */
+#side .search,.filterbar .select,#stars,#settingsNav .settingsSearch,#journal .qSearch,
+#modal :is(#hbSearch,input:not([type]),input[type=text],input[type=number],input[type=url],textarea),
+:is(#modal,#side) .forgeSearch input,
+#modal select:not(.select select),#side select:not(.select select),#navPanel select,.forgeActions select{
+ border-radius:5px;border-color:var(--rune-rule);box-shadow:inset 0 2px 3px #07120e10
+}
+#side .search>span,#journal .qSearch>svg,#settingsNav .settingsSearch>svg,.filterbar .select span{color:var(--jade)}
+#side .search:focus-within,.filterbar .select:focus-within,#settingsNav .settingsSearch:focus-within,#journal .qSearch:focus-within,
+#modal :is(#hbSearch,input:not([type]),input[type=text],input[type=number],input[type=url],textarea):focus,
+:is(#modal,#side) .forgeSearch input:focus{
+ border-color:var(--jade);box-shadow:0 0 0 2px var(--rune-tint),inset 3px 0 var(--jade)
+}
+.filterbar .select select:focus-visible{outline:none}
+#side input::placeholder,#modal :is(input,textarea)::placeholder{color:var(--mut);opacity:1}
+kbd{background:var(--bg);color:var(--mut);border-color:var(--rune-rule);border-radius:3px;box-shadow:0 1px 0 var(--rune-rule)}
+#here:before,#worldBar i,.kindBox svg{border-radius:2px}
+#here[aria-pressed=true]:before{background:var(--jade);box-shadow:inset 0 0 0 2px var(--bg);border-color:var(--jade)}
+
+/* A faceted thumb and a tick distinguish a switch from an ordinary filter.
+   The whole labelled row remains the native button and the hit target. */
+:is(.trackOptions button,.introToggle)>i{
+ position:relative;display:block;flex:none;width:40px;height:21px;border-radius:6px;
+ background:var(--bg);padding:0;border:1px solid var(--rune-rule);box-shadow:inset 0 0 0 2px var(--rune-surface)
+}
+:root body :is(.trackOptions button,.introToggle)[aria-pressed]>i:before{
+ content:"";position:absolute;left:4px;top:3px;width:13px;height:13px;border-radius:2px;
+ background:var(--mut);transform:rotate(45deg);transition:transform .16s ease-out,background-color .16s
+}
+:is(.trackOptions button,.introToggle)>i:after{
+ content:"";position:absolute;left:7px;top:9px;width:7px;height:2px;
+ background:var(--bg);transition:transform .16s ease-out
+}
+:is(.trackOptions button,.introToggle)[aria-pressed=true]>i{
+ background:var(--jade);border-color:var(--jade);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rune-ink) 24%,var(--jade))
+}
+:root body :is(.trackOptions button,.introToggle)[aria-pressed=true]>i:before{
+ transform:translateX(17px) rotate(45deg);background:var(--rune-ink)
+}
+:is(.trackOptions button,.introToggle)[aria-pressed=true]>i:after{
+ width:7px;height:4px;top:6px;background:none;color:var(--jade);
+ border-left:2px solid;border-bottom:2px solid;transform:translateX(16px) rotate(-45deg)
+}
+:is(.trackOptions button,.introToggle):enabled:hover>i{outline:1px solid var(--gold);outline-offset:2px}
+input[type=range]{accent-color:var(--jade);cursor:pointer}
+input[type=range]:disabled{cursor:default;opacity:.48}
+@media (forced-colors:none){
+ input[type=range]{appearance:none;background:transparent;min-height:22px}
+ input[type=range]::-webkit-slider-runnable-track{
+  height:5px;border:1px solid var(--rune-rule);border-radius:1px;
+  background:linear-gradient(90deg,var(--rune-edge),var(--rune-line))
+ }
+ input[type=range]::-webkit-slider-thumb{
+  appearance:none;margin-top:-6px;width:15px;height:15px;transform:rotate(45deg);
+  border-radius:2px;border:2px solid var(--bg);background:var(--jade);
+  box-shadow:0 0 0 1px var(--rune-line),inset 0 0 0 1px var(--rune-ink)
+ }
+ input[type=range]:enabled:hover::-webkit-slider-thumb{background:var(--gold)}
+}
+
+/* A stationary ring works for tab navigation even with animation off. */
+:where(#map,#side,#modal) :is(button,select,summary,input[type=range]):focus-visible{
+ outline:2px solid var(--gold);outline-offset:-2px
+}
+:is(#navPanel,#side,#settingsFields,#modal) :is(.navPrimary,.ts-button,.aimActions button,.introNext,.hbPrimary):focus-visible{
+ outline:2px solid var(--text);outline-offset:2px
+}
+#map #layers button:focus-visible,.tabs button:focus-visible,#catalogModes button:focus-visible{
+ outline-color:var(--text);outline-offset:1px
+}
+@media (hover:hover){
+ :is(#side,#map,#modal) :is(.navPrimary,.ts-button:not(.active),.introNext,.hbPrimary):hover:enabled,
+ #map #navPanel .aimActions [data-aim=rebase]:enabled:hover{
+  background-color:var(--accentHover,#aeefd9);color:var(--rune-ink);filter:none
+ }
+ :is(#map,#modal,#side) :is(.navSecondary,.border,.scanSet button,.planControl button,.gateActions button,.navCluster button,.hbAction,.hbLink,.qDest,.qLink,.introCard):enabled:hover{
+  color:var(--gold);border-color:var(--gold);background-color:var(--goldSurface,#36372a)
+ }
+ :is(#layers,.tabs,#catalogModes,.trailTabs) button:hover:not([aria-pressed=true]):enabled{background-color:var(--rune-tint);color:var(--jade)}
+ #map :is(.block button,#playerDock button,#settingsButton,#trailToggle:not(.active)):enabled:hover{background-color:var(--rune-tint);color:var(--gold)}
+ :is(#settingsNav,.qTabs,.hbTabs,#views) button:enabled:hover{color:var(--gold)}
+}
+:is(#map,#side,#modal) :is(.navPrimary,.navSecondary,.ts-button,.hbPrimary,.introNext,.aimActions button,.border,.block button,.scanSet button,.tabs button,#layers button,.ic):enabled:active{
+ box-shadow:inset 0 0 0 2px currentColor,inset 0 3px 6px #061c1833
+}
+@container (max-width:360px){
+ .aimActions button:before,.aimActions button:after{display:none}
+}
+@media(max-height:600px),(max-width:780px){
+ #side>header:after,#dialogHead:after{display:none}
+}
+@media(forced-colors:active){
+ :is(.trackOptions button,.introToggle)>i{border-color:ButtonText}
+ :root body :is(.trackOptions button,.introToggle)[aria-pressed]>i:before{background:ButtonText}
+ :is(.trackOptions button,.introToggle)[aria-pressed=true]>i:after{color:ButtonFace}
+ button[aria-pressed=true],button[aria-current]{outline:2px solid Highlight;outline-offset:-2px}
+}

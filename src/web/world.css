@@ -7,7 +7,7 @@
 #worldPanel{display:flex;flex-direction:column;min-height:0;flex:1;font-variant-numeric:tabular-nums}
 #worldPanel .search{margin:0 var(--pad);flex:none}
 #worldHead{padding:11px var(--pad);font-size:13px;color:var(--mut);min-height:46px;gap:6px}
-#worldHead .link{padding:0;font-size:13px;white-space:nowrap;gap:2px;color:var(--jade)}
+#worldHead .link{padding:3px 6px;font-size:13px;white-space:nowrap;gap:2px;color:var(--jade)}
 #worldHead b{font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #worldList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 calc(var(--pad) - 6px) 10px var(--pad)}
 .family{border-top:1px solid var(--line);padding:3px 0}
@@ -40,6 +40,7 @@
 .worldRow .tick{color:var(--jade)}
 #pop .worldRow{padding:7px 0;font-size:13px}
 .worldPages,.placeFoot{justify-content:space-between;gap:8px;margin:8px 0 0;font-size:13px}
+.worldPages,.placeFoot{flex-wrap:wrap}
 .worldPages button,.placeFoot button{color:var(--jade);height:32px;font-size:13px;white-space:nowrap}
 #pop h3{gap:9px;min-width:0}
 #pop .placeMeta{color:var(--mut);margin-top:4px}

@@ -166,6 +166,7 @@ def check():
             js("$('settingsPage').scrollTop=$('settingsPage').scrollHeight")
             capture('settings')
             click('sidebarAuto')
+            assert js("w===$('map').clientWidth"),'Canvas width still reflects the manual split'
             assert stored()==default
             click('cancel')
             layout(start)
