@@ -1,10 +1,11 @@
 // Coordinates stay in the atlas frame (east, north, metres above the map datum).
 // Both picking and the upright UI overlay use the same triangles as the GPU.
-function reliefField(buffer){
+function reliefField(buffer,deep=false,version='',rocks=true,catalog=null,structures=true){
  if(buffer.byteLength!==2400000)throw Error('Surface dimensions')
  const raw=new Int16Array(buffer),values=new Float32Array(raw.length)
  const range=new Float32Array(120*100*2)
- for(let i=0;i<raw.length;i++){
+ const survey=deep?prepareDepths(raw,values):null
+ if(!deep)for(let i=0;i<raw.length;i++){
   if(raw[i]===-32768){
    // Fill the occasional missing sample from its nearest valid neighbours.
    let n=0,total=0
@@ -16,12 +17,15 @@ function reliefField(buffer){
    values[i]=n?total/(4*n):0
   }else values[i]=raw[i]/4
  }
- repairSpikes(values)
- const platform=castleSurface(values,raw)
- shoreUpMouths(values)
- const focus=shaftFocus(values,platform)
- const cameraHeight=(x,y)=>focus(x,y,height(x,y))
- const field={values,range,height,cameraHeight,platform,detail:null}
+ if(!deep)repairSpikes(values)
+ const platform=deep?null:castleSurface(values,raw)
+ if(!deep)shoreUpMouths(values)
+ const focus=deep?null:shaftFocus(values,platform)
+ const cameraHeight=deep?survey.cameraHeight:(x,y)=>focus(x,y,height(x,y))
+ const field={deep,version,catalog,source:deep?buffer:null,values,range,height,cameraHeight,platform,detail:null,
+  valid:survey?.valid,coverage:survey?.coverage,min:deep?-1500:-500,max:deep?-120:1000}
+ if(deep&&version&&rocks)rockRims(field)
+ if(deep&&catalog&&structures)seatDepths(values,1200,1000,-5995,-4995,10,catalog[2])
  for(let j=0;j<100;j++)for(let i=0;i<120;i++){
   let lo=Infinity,hi=-Infinity
   for(let y=Math.max(0,10*j-2);y<=Math.min(999,10*j+11);y++)
@@ -41,6 +45,7 @@ function reliefField(buffer){
   }
  }
  function height(x,y,step=1,altitude=Infinity){
+  if(deep&&!survey.valid(x,y))return survey.cameraHeight(x,y)
   const u=clamp((x+5995)/10,0,1199),v=clamp((4995-y)/10,0,999)
   if(platform&&altitude>=155){
    const roof=platform.roof(u,v)
@@ -62,12 +67,53 @@ const relief=(()=>{
  const canvas=$('reliefCanvas'),toggle=$('reliefToggle'),tune=$('reliefTune'),panel=$('reliefPanel'),north=$('north')
  const initial={enabled:false,yaw:0,pitch:42}
  const lights=makeLightCycle()
- let state={...initial},options={quality:'auto',gain:1,detail:true,models:true,sharp:true,lines:true},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
+ const views={ground:{...initial},depths:{...initial}},centers={}
+ let plane='ground',epoch=0
+ let state=views.ground,options={depthDetail:true,depthBuildings:true,depthRocks:true,brightness:100,quality:'auto',gain:1,detail:true,models:true,sharp:true,lines:true},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
  let cos=1,sin=0,up=1,tilt=0,blockMenu=false,reset=null,manual=null
  try{Object.assign(options,prefs(null,'/relief'))}catch{}
  landscape.options=options
- const surface=()=>state.enabled&&layer==='ground'&&!trail.open&&!desk.mini
- const active=()=>!!(surface()&&gpu)
+ const depthJob=depthControls(options,saveOptions)
+ function refreshDepth(){
+  if(plane!=='depths'||!field?.source)return
+  field=reliefField(field.source,true,field.version,options.depthRocks,field.catalog,options.depthBuildings)
+  if(gpu)makeGPU()
+  paint()
+ }
+ const spatial=()=>!!views[layer]?.enabled&&!trail.open&&!desk.mini
+ const surface=()=>layer==='ground'&&spatial()
+ const active=()=>!!(plane===layer&&spatial()&&gpu)
+ function unload(){
+  epoch++;loading=false;reset=null;manual=null;orbit=null;lights.settle()
+  if(flight)delete flight.reliefStart
+  gpu?.release();gpu=null;field=null
+  showPanel(false);setMode(false)
+  panel.classList.remove('setupOnly')
+ }
+ function syncLayer(){
+  if(plane===layer)return
+  unload()
+  plane=layer;state=views[layer]||{...initial}
+  angles()
+  panel.classList.toggle('depthMode',plane==='depths')
+  syncUI()
+ }
+ function remember(){
+  if(plane===layer&&state.enabled&&!trail.open&&!desk.mini&&k>=.001&&k<=9)centers[layer]={x:cx,y:cy,k,fit:forceFit}
+ }
+ function recall(){
+  syncLayer()
+  const saved=centers[layer]
+  if(!saved||!state.enabled)return false
+  stopGlide();flight=null;closePop()
+  cx=saved.x;cy=saved.y;forceFit=saved.fit;k=forceFit?minK():saved.k
+  paint();return true
+ }
+ function snapshots(){
+  remember()
+  return Object.fromEntries(Object.entries(views).map(([key,v])=>
+   [key,{...v,...(centers[key]?{center:{...centers[key]}}:{})}]))
+ }
  const wrap=v=>((v+540)%360+360)%360-180
  function angles(){
   const r=Math.PI/180
@@ -78,13 +124,16 @@ const relief=(()=>{
  // Test passive labels only. Selected destinations and interactive markers
  // remain accessible even behind a ridge. March from the label to the viewer.
  function obscured(x,y){
-  if(!active()||tilt<.06)return false
+  if(!active())return false
+  if(field.deep&&!field.valid(x,y))return true
+  if(tilt<.06)return false
   const slope=up/(tilt*options.gain),step=gpu.step
   const start=field.height(x,y,step)+Math.max(5,4/k)
-  const end=Math.min(3600,(800-start)/slope)
+  const end=Math.min(3600,(field.max-start)/slope)
   for(let d=8;d<end;d+=Math.min(48,7+d*.055)){
    const z=start+d*slope
-   if(field.height(x-sin*d,y-cos*d,step,z)>z)return true
+   const px=x-sin*d,py=y-cos*d
+   if(field.height(px,py,step,z)>z&&(!field.deep||field.valid(px,py)))return true
   }
   return false
  }
@@ -101,14 +150,14 @@ const relief=(()=>{
   if(f<.0001)return {x:x0,y:y0}
   const at=z=>({x:x0+sin*(z0-z)*f,y:y0+cos*(z0-z)*f})
   const delta=Math.min(80,(field.detail?.level*.625||4)/f)
-  let top=1001
-  for(let z=top;z>=-501-delta;z-=delta){
+  let top=field.max+1
+  for(let z=top;z>=field.min-1-delta;z-=delta){
    const p=at(z)
-   if(z<=field.height(p.x,p.y,gpu.step,z)){
+   if(z<=field.height(p.x,p.y,gpu.step,z)&&(!field.deep||field.valid(p.x,p.y))){
     let bottom=z
     for(let i=0;i<13;i++){
      const mid=(bottom+top)/2,q=at(mid)
-     if(mid>field.height(q.x,q.y,gpu.step,mid))top=mid
+     if(mid>field.height(q.x,q.y,gpu.step,mid)||field.deep&&!field.valid(q.x,q.y))top=mid
      else bottom=mid
     }
     const hit=at((bottom+top)/2)
@@ -142,7 +191,7 @@ const relief=(()=>{
  }
  function box(anchor){
   const dx=w/(2*k),dy=h/(2*k)
-  const near=(-dy-(1000-anchor)*options.gain*tilt)/up,far=(dy+(500+anchor)*options.gain*tilt)/up
+  const near=(-dy-(field.max-anchor)*options.gain*tilt)/up,far=(dy+(anchor-field.min)*options.gain*tilt)/up
   const left=cx-Math.abs(cos)*dx+Math.min(sin*near,sin*far),right=cx+Math.abs(cos)*dx+Math.max(sin*near,sin*far)
   const bottom=cy-Math.abs(sin)*dx+Math.min(cos*near,cos*far),top=cy+Math.abs(sin)*dx+Math.max(cos*near,cos*far)
   return {x0:clamp(Math.floor((left+6000)/10)-2,0,1198),x1:clamp(Math.ceil((right+6000)/10)+2,1,1199),
@@ -160,11 +209,13 @@ const relief=(()=>{
  }
  function fitScale(){
   const c=Math.abs(cos),s=Math.abs(sin)
+  if(layer==='depths')return Math.max(.008,Math.min((w-58)/(10000*c+8000*s),(h-106)/((8000*c+10000*s)*up+1500*tilt*options.gain)))
   return Math.max(.008,Math.min((w-58)/(12000*c+10000*s),(h-106)/((10000*c+12000*s)*up+1900*tilt*options.gain)))
  }
  function syncUI(){
   const on=active(),busy=loading&&state.enabled
-  $('reliefTools').hidden=layer!=='ground'||trail.open
+  $('reliefTools').hidden=!views[layer]||trail.open||desk.mini
+  $('map').classList.toggle('deepRelief',on&&plane==='depths')
   if(canvas.hidden===on){
    canvas.hidden=!on
    $('map').classList.toggle('hasRelief',on)
@@ -190,7 +241,7 @@ const relief=(()=>{
  }
  function fail(msg){
   state.enabled=false
-  gpu?.release();gpu=null
+  unload()
   syncUI();notify(msg);paint()
  }
  function makeGPU(){
@@ -199,30 +250,42 @@ const relief=(()=>{
   catch{fail('当前设备无法显示三维地形，已返回二维地图。')}
  }
  async function load(){
-  if(loading||gpu||!state.enabled||layer!=='ground'||trail.open||desk.mini)return
+  if(loading||gpu||!spatial()||plane!==layer)return
+  const ticket=++epoch,deep=plane==='depths'
   loading=true;syncUI()
   try{
    if(!field){
-    const response=await fetch('/terrain/surface',{headers:auth})
+    let version='',catalog=null
+    if(deep){
+     const status=await depthJob.open()
+     if(ticket!==epoch)return
+     if(!status.ready)throw Error('No local Depths survey')
+     if(status.issue)notify(depthJob.message())
+     const detail=await loadDepthDetails()
+     if(detail){version=detail.version;catalog=detail.catalog}
+     if(ticket!==epoch)return
+    }
+    const response=await fetch(deep?'/terrain/depths':'/terrain/surface',{headers:auth})
     if(!response.ok)throw Error('Missing height grid')
-    field=reliefField(await response.arrayBuffer())
+    const data=await response.arrayBuffer()
+    if(ticket!==epoch||plane!==layer)return
+    field=reliefField(data,deep,version,options.depthRocks,catalog,options.depthBuildings)
    }
-   if(state.enabled)makeGPU()
+   if(spatial())makeGPU()
   }catch{
-   if(state.enabled){
-    fail('未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
+   if(ticket===epoch&&plane===layer&&state.enabled){
+    fail(deep?depthJob.message():'未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
     panel.classList.add('setupOnly')
     showPanel(true)
    }
   }finally{
+   if(ticket!==epoch)return
    loading=false
    if(active()){
     panel.classList.remove('setupOnly')
+    syncOptions()
     if(forceFit)k=fitScale()
-    if(landJob.needed||sessionStorage.getItem('openLandscape')){
-     sessionStorage.removeItem('openLandscape')
-     showPanel(true)
-    }
+    if(!deep&&!groundCells.length&&!cityCells.length)showPanel(true)
    }
    syncUI();paint()
   }
@@ -230,16 +293,29 @@ const relief=(()=>{
  function enable(on,announce=false){
   state.enabled=on;reset=null;manual=null
   if(on){
+   panel.classList.remove('setupOnly')
    if(announce)notify('右键拖动旋转和俯仰，单击右键添加图钉。')
    load()
   }else{
+   epoch++;loading=false
    gpu?.release();gpu=null
    if(forceFit)k=minK()
   }
   syncUI();paint()
  }
- function restore(v){
-  state={...initial,...v}
+ function restore(v,saved){
+  syncLayer()
+  if(saved){
+   for(const key of Object.keys(views)){
+    const {center,...view}=saved[key]
+    Object.assign(views[key],view)
+    centers[key]=center&&{...center}
+   }
+  }else if(v){
+   // Older scenes always stored the surface camera, even on a 2D layer.
+   Object.assign(views.ground,v)
+   if(layer!=='ground')Object.assign(views.depths,initial)
+  }
   angles();enable(state.enabled)
  }
  canvas.addEventListener('webglcontextlost',e=>{
@@ -258,18 +334,20 @@ const relief=(()=>{
   })
  }
  function setLighting(next,instant){
-  const moving=active()&&!instant&&!document.hidden&&motionEnabled('smooth')
-  if(lights.change(next,performance.now(),moving?360:0))requestLight()
+  const moving=active()&&plane==='ground'&&!instant&&!document.hidden&&motionEnabled('smooth')
+  if(lights.change(next,performance.now(),moving?360:0)&&plane==='ground')requestLight()
  }
  function render(now=performance.now()){
+  syncLayer()
   if(state.enabled&&!gpu&&!loading)load()
   syncUI()
   if(!active()){manual=null;lights.settle();return false}
   if(flight||forceFit||manual&&(manual.x!==cx||manual.y!==cy))manual=null
   try{
-   const light=lights.value(now)
+   const light=field.deep?{key:'depths@'+options.brightness,slope:[.72,.48],tone:[0,0,0,.37]}:lights.value(now)
    gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual,light})
-   if(lights.moving)requestLight()
+   if(!field.deep&&lights.moving)requestLight()
+   if(!flight)remember()
    return true
   }catch{fail('当前设备无法显示三维地形，已返回二维地图。');return false}
  }
@@ -285,6 +363,7 @@ const relief=(()=>{
   paint()
  }
  function step(now){
+  syncLayer()
   if(!reset)return false
   if(!active()){reset=null;return false}
   const t=motionEnabled('flight')?clamp((now-reset.t)/motionTime(350),0,1):1
@@ -297,7 +376,7 @@ const relief=(()=>{
   if(!on)floatingPanels.reset(panel)
   panel.hidden=!on
   tune.setAttribute('aria-expanded',String(on))
-  if(on){landJob.draw();syncUI()}
+  if(on){syncOptions();syncUI()}
  }
  function setMode(on){
   orbitMode=on;flip($('reliefOrbit'),on);flip($('reliefPan'),!on)
@@ -328,6 +407,7 @@ const relief=(()=>{
   if(blockMenu||orbit?.moved){e.preventDefault();e.stopPropagation();blockMenu=false}
  })
  toggle.onclick=()=>{
+  syncLayer()
   visit();stopGlide();flight=null
   enable(!state.enabled,true)
  }
@@ -356,38 +436,68 @@ const relief=(()=>{
   el.classList.add('reliefOptions')
   el.innerHTML='<label><span>地形高度倍率</span><output></output><input class="reliefGain" type="range" min="1" max="3" step=".1"></label>'+
    '<label><span>地形画质</span><select class="reliefQuality"><option value="auto">自动</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="ultra">极高</option></select></label>'
-  const toggles=[['sharp','清晰增强'],['lines','地表线条'],['detail','精细地形'],['models','立体建筑']]
-  const keys=previewAreas.length?toggles:toggles.filter(([key])=>key==='sharp'||(cityCells.length&&key==='models')||(groundCells.length&&key==='detail'))
-  el.insertAdjacentHTML('beforeend','<div class="detailFlags">'+keys.map(([key,label])=>
-     '<button type="button" data-land="'+key+'"><i></i><span>'+label+'</span></button>').join('')+'</div>')
+  el.insertAdjacentHTML('beforeend','<div class="detailFlags"></div>')
   const slider=el.querySelector('input'),select=el.querySelector('select')
-  for(const b of el.querySelectorAll('[data-land]'))b.onclick=()=>{
-   const key=b.dataset.land
-   options[key]=!options[key]
-   landscape.options=options;reflect();saveOptions();paint()
-  }
-  function reflect(){
-   for(const node of all('.reliefOptions')){
-    node.querySelector('input').value=options.gain
-    node.querySelector('output').value=options.gain.toFixed(1)+'×'
-    node.querySelector('select').value=options.quality
-    for(const b of node.querySelectorAll('[data-land]'))flip(b,options[b.dataset.land])
-   }
-  }
-  reflect()
-  slider.oninput=()=>{options.gain=+slider.value;reflect();if(active()&&forceFit)k=fitScale();paint()}
+  syncOptions()
+  slider.oninput=()=>{options.gain=+slider.value;syncOptions();if(active()&&forceFit)k=fitScale();paint()}
   slider.onchange=saveOptions
   select.onchange=()=>{
-   options.quality=select.value;reflect();saveOptions()
+   options.quality=select.value;syncOptions();saveOptions()
    if(gpu)makeGPU()
    paint()
   }
  }
- landJob.mount($('reliefBuild'))
+ function syncOptions(){
+  const ground=[['sharp','清晰增强'],['lines','地表线条'],['detail','精细地形'],['models','立体建筑']]
+  const deep=[['sharp','清晰增强'],['depthRocks','岩壁与石柱'],['depthDetail','精细地形'],['depthBuildings','地底建筑']]
+  for(const el of all('.reliefOptions')){
+   el.querySelector('input').value=options.gain
+   el.querySelector('output').value=options.gain.toFixed(1)+'×'
+   el.querySelector('select').value=options.quality
+   const isDeep=el.id==='reliefPrefs'&&plane==='depths'
+   const keys=isDeep?(field?.version?deep:deep.slice(0,1)):
+    ground.filter(([key])=>key==='sharp'||previewAreas.length||(key==='models'&&cityCells.length)||(key==='detail'&&groundCells.length))
+   const group=el.querySelector('.detailFlags'),stamp=keys.map(([k])=>k).join()
+   if(group.dataset.layout!==stamp){
+    group.dataset.layout=stamp
+    group.innerHTML=keys.map(([key,label])=>'<button type="button" data-land="'+key+'"><i></i><span>'+label+'</span></button>').join('')
+    group.onclick=e=>{
+     const key=e.target.closest('[data-land]')?.dataset.land
+     if(!key)return
+     options[key]=!options[key];landscape.options=options
+     syncOptions();saveOptions()
+     if(key.startsWith('depth'))refreshDepth()
+     else paint()
+    }
+   }
+   for(const b of group.children)flip(b,options[b.dataset.land])
+  }
+ }
+ function landmarks(){
+  $('reliefSamples').hidden=!(previewAreas.length||cityCells.length)
+  $('townJump').hidden=!cityCells.length
+  for(const b of all('#reliefSamples [data-place]'))b.hidden=!(previewAreas.includes(b.dataset.place)||cityCells.length)
+ }
+ function modelsChanged(target,ready,index){
+  if(index){landscape.reindex(index);landmarks()}
+  const view=target==='base'?'depths':target
+  if(target==='base'&&!ready)views.depths.enabled=false
+  if(view===plane){
+   const resume=state.enabled
+   unload()
+   enable(resume)
+  }
+  syncOptions();paint()
+ }
+ $('modelManage').onclick=()=>{showPanel(false);showSettings('models')}
+ depthJob.mount($('depthBuild'))
  config($('reliefPrefs'))
- $('reliefSamples').hidden=!(previewAreas.length||cityCells.length)
- $('townJump').hidden=!cityCells.length
+ landmarks()
  const sampleViews={
+  root:[343,-1008,4.25,32,34],yiga:[-4500,-1009,3.45,40,33],
+  bargainer:[880,-2383,2.8,-12,40],colosseum:[-1152,-1263,3.1,16,48],
+  spirit:[1398,-3228,2.45,-153,48],factory:[869,-2174,2.3,32,41],
+  mine:[-809,-1962,1.65,24,37],fire:[1320,2850,.83,-67,37],
   castle:[-120,1120,.743,43,27],village:[3435,-2145,2.64,-162,42],peaks:[1270,-1850,.83,98,30],
   zora:[3310,559,1.94,10,50],
   rito:[-3620,1815,3.88,130,33],
@@ -413,20 +523,23 @@ const relief=(()=>{
   visit();pauseFollow();stopGlide();closePop();showPanel(false);reset=null
   orient(yaw,pitch);flyTo(x,y,Math.min(zoom,zoom*w/790,zoom*h/520))
  }
+ for(const button of all('#depthSamples [data-place]'))button.onclick=()=>jump(button.dataset.place)
+ $('goDeep').onclick=()=>jump($('deepChoice').value)
  $('goTown').onclick=()=>jump($('townChoice').value)
  for(const button of all('#reliefSamples [data-place]')){
   const key=button.dataset.place
-  button.hidden=!(previewAreas.includes(key)||cityCells.length)
   button.onclick=()=>jump(key)
  }
  function settings(el){
-  el.insertAdjacentHTML('beforeend','<h4 class="reliefHeading">三维地形</h4><div id="reliefSettings"></div><small class="reliefHelp">地表地图右侧可切换 3D。高度倍率为 1× 时显示真实高差。</small>')
+  el.insertAdjacentHTML('beforeend','<h4 class="reliefHeading">三维地形</h4><div id="reliefSettings"></div><small class="reliefHelp">地表和地底可分别开启 3D。高度倍率为 1× 时显示真实高差。</small>')
   config($('reliefSettings'))
-  const task=document.createElement('div')
-  el.append(task);landJob.mount(task)
+  const depth=document.createElement('div')
+  depth.id='depthSettings';el.append(depth);depthJob.mount(depth)
+  el.insertAdjacentHTML('beforeend','<button class="link" id="manageMaps">'+ico('stack')+'地图模型'+ico('right')+'</button>')
+  $('manageMaps').onclick=()=>showSettings('models')
  }
- return {get active(){return active()},get surface(){return surface()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||landscape.busy},
-  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...state}},
-  get lighting(){return lights.key},get fading(){return !!lightFrame||lights.moving},
-  obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
+ return {modelsChanged,get active(){return active()},get surface(){return surface()},get spatial(){return spatial()},get views(){return snapshots()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||(plane==='ground'&&landscape.busy)},
+  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...(views[layer]||initial)}},
+  get lighting(){return active()&&field.deep?'depths@'+options.brightness:lights.key},get fading(){return !!lightFrame||lights.moving},
+  remember,recall,obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
 })()

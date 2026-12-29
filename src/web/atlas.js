@@ -35,6 +35,7 @@ const paths={
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  upload:'M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5',
  palette:'M12 2a10 10 0 1 0 0 20c1.6 0 2.2-1.5 1.6-2.6-.9-1.8.1-3.5 2.2-3.5H18c2.6 0 4-2.1 4-4.8C22 6.1 17.6 2 12 2ZM6.8 12a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Zm2.8-4.6a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Zm5.3-.7a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Zm3.7 3.7a.7.7 0 1 1-1.4 0 .7.7 0 1 1 1.4 0Z',
+ trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
  stack:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
  book:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
  route:'M8 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm0 0h9a3 3 0 0 0 0-6H7a3 3 0 1 1 0-6h9m6 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
@@ -364,7 +365,7 @@ function placeAt(p,x,y){
  if(relief.active){relief.centerAt(p,x,y);return}
  cx=p.x-(x-w/2)/k;cy=p.y+(y-h/2)/k
 }
-const minK=()=>relief.surface?relief.fitScale():$('trailPanel').hidden?
+const minK=()=>relief.spatial?relief.fitScale():$('trailPanel').hidden?
  (mobile()?Math.max(.019,Math.min((w-40)/9950,(h-136)/7850)):Math.min((w-154)/9840,(h-142)/7890)):
  Math.max(.016,Math.min((w-110)/10000,(h-310)/8000))
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -402,7 +403,7 @@ function advanceFlight(now){
 }
 function bounds(){
  k=clamp(k,minK(),9)
- if(relief.surface){
+ if(relief.spatial){
   cx=clamp(cx,-5995,5995);cy=clamp(cy,-4995,4995)
   if(forceFit){cx=cy=0;k=minK()}
   return
@@ -737,11 +738,11 @@ $('fit').onclick=()=>{pauseFollow();fit()};$('plus').onclick=()=>zoom(1.65);$('m
 $('names').onclick=()=>{labels=!labels;save();flip($('names'),labels);paint()}
 $('layers').onclick=e=>{
  const l=clicked(e,'layer');if(!l||l===layer)return
- pauseFollow()
+ pauseFollow();relief.remember()
  layer=l
  if(activeGuide()&&(l===selected.l||l==='ground')){focusGuide(l===selected.l?'both':'entry');return}
  if(chosen)back(true)
- layer=l;if(custom)custom.l=l;fit();updateList(false)
+ layer=l;if(custom)custom.l=l;if(!relief.recall())fit();updateList(false)
 }
 function showModal(title,body){
  floatingPanels.reset($('modal'))

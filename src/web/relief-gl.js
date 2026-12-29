@@ -1,6 +1,7 @@
 // Coarse and regional height grids, instanced strips and bounded texture caches.
 // Level 3 stays resident under the detailed tiles, even while the camera moves.
 function makeReliefRenderer(canvas,field,quality){
+ const deep=field.deep,plane=deep?'depths':'ground'
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:false})
  if(!gl||gl.isContextLost())throw Error('WebGL2')
  const preset={
@@ -106,7 +107,7 @@ function makeReliefRenderer(canvas,field,quality){
  uniform highp usampler2D slots;
  uniform int detailLevel;
  uniform bool sharpen,contours;
- ${sunShadow}
+ ${deep?'':sunShadow}
  in vec2 mapUV;
  in float light;
  in float altitude;
@@ -146,6 +147,7 @@ function makeReliefRenderer(canvas,field,quality){
  // Rock grain is anchored to the world in three dimensions. Contours,
  // river edges and chasm ink belong to the horizontal paper, never to a wall.
  float grain(vec3 p){return textureLod(strata,p/64.,0.).r-.5;}
+ `+(deep?depthFragment:`
  ${shaftShader}
  vec3 stone(vec3 p,vec3 n,float side,float exposure){
    float warp=grain(p/34.)*9.+grain(p/12.)*2.6;
@@ -233,7 +235,7 @@ function makeReliefRenderer(canvas,field,quality){
    float shadow=daylight(vec3(mapUV.x-6000.,altitude,mapUV.y-5000.));
    result=skyTint(result*shadow,max(0.,facing)*shadow);
    color=vec4(result,1.);
- }`)
+ }`))
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
@@ -274,8 +276,9 @@ function makeReliefRenderer(canvas,field,quality){
  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,64,64,64,0,gl.RED,gl.UNSIGNED_BYTE,noise)
  const island=field.platform,floating=loc('floating')
  const mesh=island?gl.createBuffer():null
- texture(5,'footprint',flat,gl.LINEAR)
- if(island){
+ texture(5,deep?'coverage':'footprint',flat,gl.LINEAR)
+ if(deep)gl.texImage2D(flat,0,gl.R8,1200,1000,0,gl.RED,gl.UNSIGNED_BYTE,field.coverage)
+ else if(island){
   const {width,height,x0,y0,depth,vertices}=island
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
   gl.texImage2D(flat,0,gl.R8,width,height,0,gl.RED,gl.UNSIGNED_BYTE,depth.map(v=>Math.min(255,v*38)))
@@ -287,9 +290,9 @@ function makeReliefRenderer(canvas,field,quality){
  }else gl.texImage2D(flat,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,null)
  const samples=texture(6,'samples',flat,gl.NEAREST)
  gl.texImage2D(flat,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,null)
- const cliffs=makeCliffFaces(gl,program)
- const chasms=makeShafts(gl,program,texture,field)
- const buildings=makeArchitecture(gl,quality)
+ const cliffs=deep?null:makeCliffFaces(gl,program)
+ const chasms=deep?null:makeShafts(gl,program,texture,field)
+ const buildings=deep?(field.version?depthStream(gl,field,quality):null):makeArchitecture(gl,quality)
  let resident=null,capSource=null,islandVertices=island?.vertices,restTimer=0
  gl.enable(gl.DEPTH_TEST)
  gl.clearColor(0,0,0,0)
@@ -298,7 +301,7 @@ function makeReliefRenderer(canvas,field,quality){
  let wanted=new Set(),changed=true,last='',lastLight='',queued=[],stamp='',level=1,focusHeight=0
  let lastFrame=0,slow=0,fast=0,budgetScale=1
  function release(){
-  live=false;clearTimeout(restTimer);buildings.release();chasms.release();cliffs.release()
+  live=false;clearTimeout(restTimer);buildings?.release();chasms?.release();cliffs?.release()
   field.detail=null;resident=null;capSource=null
   for(const t of resources)gl.deleteTexture(t)
   if(mesh)gl.deleteBuffer(mesh)
@@ -340,7 +343,7 @@ function makeReliefRenderer(canvas,field,quality){
   const span=z===7?200:256*2**(6-z)
   const dx=(x+.5)*span-(6000+cx),dy=(y+.5)*span-(5000-cy)
   return {cache:z===7?hd:base,id:(row[z-3]+y)*60+x,dist:dx*dx+dy*dy,
-    url:z===7?'/hd/ground/'+x+'_'+y+'.webp':tiles['ground/'+z+'/'+x+'_'+y]}
+    url:z===7?'/hd/'+plane+'/'+x+'_'+y+'.webp':tiles[plane+'/'+z+'/'+x+'_'+y]}
  }
  const coarse=[]
  for(let x=0;x<6;x++)for(let y=0;y<5;y++)coarse.push(candidate(3,x,y))
@@ -403,25 +406,40 @@ function makeReliefRenderer(canvas,field,quality){
   const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
   const {c,s,a,b,gain}=cam,res=k*ratio
   level=res*10>=preset[4]?1:res*20>=preset[4]?2:res*40>=preset[4]?4:8
+  if(deep)level=Math.min(level,2)
   const prefs=landscape.options
-  const area=level===1&&k>=.24?landscape.area:null
+  const area=!deep&&level===1&&k>=.24?landscape.area:null
   const legacy=area?landscape.prepare(field):null
-  const detail=field.detail=level===1&&prefs.detail?groundStream.combine(field,legacy,prefs.models):legacy
+  const detail=field.detail=deep?(buildings?.combine(cam)||null):
+    level===1&&prefs.detail?groundStream.combine(field,legacy,prefs.models):legacy
+  // Coarse strips beside a detail window always use stride one. Picking
+  // must follow that same surface even on low-resolution viewports.
+  if(deep&&detail)level=1
   const factor=detail?.factor||8
-  const lod=detail?(factor===16&&res>=3?1:(res>=1.48?1:res>=.72?2:4)*factor/8):0
+  const lod=detail&&deep?(res>=2.7?1:res>=1.3?2:res>=.72?4:8):detail?(factor===16&&res>=3?1:(res>=1.48?1:res>=.72?2:4)*factor/8):0
   if(detail)detail.level=lod
   // Pan across the gap in one continuous flight, including interrupted flights.
   // Sampling the highest surface every frame would snap up at the first ledge.
   const f=cam.flight
+  // A smoothed datum can be hundreds of metres from the target at a
+  // vertical shaft. Reserve the middle of the viewport for the target.
+  // A manual pan keeps its own ray anchor, even when crossing this seam.
+  function focus(x,y,zoom){
+   const ref=field.cameraHeight(x,y)
+   if(!deep||!field.valid(x,y))return ref
+   const z=field.height(x,y,level),gap=h*.16/Math.max(.001,b*gain*zoom)
+   return clamp(ref,z-gap,z+gap)
+  }
   if(f){
-   f.reliefStart??=last?focusHeight:field.cameraHeight(f.x0,f.y0)
-   focusHeight=f.reliefStart+(field.cameraHeight(f.x,f.y)-f.reliefStart)*f.progress
-  }else focusHeight=cam.manual?.z??field.cameraHeight(cx,cy)
+   f.reliefStart??=last?focusHeight:focus(f.x0,f.y0,f.k0)
+   focusHeight=f.reliefStart+(focus(f.x,f.y,f.goal)-f.reliefStart)*f.progress
+  }else focusHeight=cam.manual?.z??focus(cx,cy,k)
   cam.anchor=focusHeight
-  const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight,landscape.revision,lod,buildings.revision,!!f].join()
+  const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight,deep?0:landscape.revision,lod,buildings?.revision,!!f].join()
   if(key===last&&cam.light.key===lastLight&&!changed)return
   if(cam.light.key!==lastLight){
    lighting(cam.light)
+   if(deep)gl.uniform1f(loc('brightness'),prefs.brightness/100)
    lastLight=cam.light.key
   }
   if(detail!==resident||detail&&detail.uploaded!==detail.values){
@@ -445,8 +463,8 @@ function makeReliefRenderer(canvas,field,quality){
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh)
    gl.bufferData(gl.ARRAY_BUFFER,islandVertices,gl.STATIC_DRAW)
   }
-  buildings.prepare(prefs.models?area:null,program,cam,prefs.models&&k>=.18,key!==last)
-  chasms.prepare(cam,level)
+  buildings?.prepare(prefs.models?area:null,program,cam,prefs.models&&k>=.18,key!==last)
+  chasms?.prepare(cam,level)
   gl.uniform1i(loc('sharpen'),prefs.sharp?1:0)
   gl.uniform1i(loc('contours'),prefs.lines&&res>2.5&&detail?1:0)
   const box=cam.box(focusHeight)
@@ -479,7 +497,9 @@ function makeReliefRenderer(canvas,field,quality){
    strip(x0,y0,x1,Math.min(y1,t),1);strip(x0,Math.max(y0,b),x1,y1,1)
    strip(x0,t,Math.min(x1,l),b,1);strip(Math.max(x0,r),t,x1,b,1)
    gl.uniform1i(loc('fine'),1)
-   strip((l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,lod)
+   if(deep)depthStrips(detail,cam,{x:cx,y:cy,dx:w/(2*k),dy:h/(2*k)},
+    (l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,strip)
+   else strip((l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,lod)
    gl.uniform1i(loc('fine'),0)
   }else strip(x0,y0,x1,y1,level)
   if(island&&box.x1>=island.x0&&box.x0<island.x0+island.width&&
@@ -488,10 +508,10 @@ function makeReliefRenderer(canvas,field,quality){
    gl.drawArrays(gl.TRIANGLES,0,islandVertices.length/4)
    gl.disableVertexAttribArray(0);gl.uniform1i(floating,0)
   }
-  cliffs.draw(detail,cam)
-  chasms.draw()
-  buildings.draw(cam,program)
+  cliffs?.draw(detail,cam)
+  chasms?.draw()
+  buildings?.draw(cam,program)
   if(check&&gl.getError()!==gl.NO_ERROR)throw Error('Terrain draw')
  }
- return {draw,release,get step(){return level},get anchor(){return focusHeight},get loading(){return pending.size||buildings.loading},get mouths(){return chasms.visible},get buildings(){return buildings.stats}}
+ return {draw,release,get step(){return level},get anchor(){return focusHeight},get loading(){return pending.size||buildings?.loading||0},get mouths(){return chasms?.visible||[]},get buildings(){return buildings?.stats}}
 }

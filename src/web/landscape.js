@@ -60,7 +60,7 @@ function inkRenderer(){
 const landscape=(()=>{
  const areas={...districts,castle:[-255,-995,520],village:[3415,2155,480],peaks:[1355,1755,600]}
  const failed=new Set(),enhanced=new Map(),jobs=new Map()
- let current=null,fetching=null,settings={},scheduled=false,epoch=0
+ let current=null,fetching=null,settings={},scheduled=false,epoch=0,generation=0
  function decode(bytes,id){
   const check=v=>{if(!v)throw Error('Invalid landscape cache')}
   check(bytes.byteLength>=8&&bytes.byteLength<=24*1024*1024)
@@ -115,13 +115,15 @@ const landscape=(()=>{
   if(id===current?.id)return
   if(!id){current=null;epoch++;return}
   if(fetching||failed.has(id))return
+  const revision=generation
   fetching=id
   fetch('/terrain/region/'+id,{headers:auth}).then(r=>{
    if(!r.ok)throw Error('Region unavailable')
    return r.arrayBuffer()
   }).then(buf=>{
-   current=decode(buf,id);epoch++
+   if(revision===generation){current=decode(buf,id);epoch++}
   }).catch(()=>{
+   if(revision!==generation)return
    failed.add(id);current=null;epoch++
    notify('本区域精细数据不可用，已保留基础地图。')
   }).finally(()=>{fetching=null;paint()})
@@ -306,7 +308,17 @@ const landscape=(()=>{
   }
   return img
  }
- return {locate,lines,prepare,tile,decode,
+ // Replace the atlas indices together. Old fetches and worker results must
+ // never repopulate the map after its files have been removed or replaced.
+ function reindex([regions,cities,ground,mouths]){
+  generation++;current=null;failed.clear()
+  for(const [dest,src] of [[previewAreas,regions],[cityCells,cities],[groundCells,ground],[openings,mouths]]){
+   dest.splice(0,dest.length,...src)
+  }
+  shafts.splice(0,shafts.length,...indexShafts())
+  groundStream.reindex();epoch++
+ }
+ return {reindex,locate,lines,prepare,tile,decode,
   set options(o){settings=o;epoch++},
   get options(){return settings},
   get revision(){return epoch+groundStream.revision},

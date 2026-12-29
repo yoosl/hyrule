@@ -220,11 +220,11 @@ class LandscapeJob:
         with self.lock:
             self.stage, self.percent = stage, percent
 
-    def tools(self, tmp, offline):
+    def obtain(self, tmp, offline, *, force=False):
         archive = self.store/PACKAGE
         if not plain(archive):
             raise Problem('disk')
-        if offline or not archive.is_file() or archive.stat().st_size != SIZE or fingerprint(archive) != SHA256:
+        if force or offline or not archive.is_file() or archive.stat().st_size != SIZE or fingerprint(archive) != SHA256:
             part = tmp/'download'
             if offline:
                 with offline.open('rb') as src:
@@ -246,6 +246,10 @@ class LandscapeJob:
                     raise Problem('network') from exc
             self.check()
             part.replace(archive)
+        return archive
+
+    def tools(self, tmp, offline):
+        archive = self.obtain(tmp, offline)
         self.tick('unpack', 9)
         tools = tmp/'tools'
         unpack(archive, tools, self.check)

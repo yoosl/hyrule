@@ -200,6 +200,7 @@ function setTracking(key){
 }
 function alignPlane(p){
  if(layer===p.l)return
+ relief.remember()
  layer=p.l
  if(custom)custom=null
  updateList(false)

@@ -3,7 +3,7 @@
 const groundStream=(()=>{
  const available=new Set(groundCells),cache=new Map(),errors=new Set()
  const SIDE=641,STEP=16
- let active=null,target=-1,epoch=0,busy=false,assembled=null
+ let active=null,target=-1,epoch=0,busy=false,assembled=null,generation=0
  function decode(bytes){
   if(bytes.byteLength!==2*SIDE*SIDE)throw Error('Invalid height tile')
   const words=new Uint16Array(bytes)
@@ -14,6 +14,7 @@ const groundStream=(()=>{
   return words
  }
  async function read(id){
+  const revision=generation
   if(errors.has(id)||!available.has(id))return
   if(cache.has(id)){
    const data=cache.get(id)
@@ -25,16 +26,19 @@ const groundStream=(()=>{
    if(!res.ok)throw Error('No local tile')
    const buf=await res.arrayBuffer(),bytes=2*SIDE*SIDE
    const words=decode(buf.byteLength===bytes?buf:buf.slice(0,bytes))
+   if(revision!==generation)return
    cache.set(id,{words,face:cliffPage(buf,bytes+2,id)})
-  }catch{errors.add(id)}
+  }catch{if(revision===generation)errors.add(id)}
  }
  async function fill(id){
+  const revision=generation
   busy=true
   try{
    const list=[0,-1,1,-30,30,-31,-29,29,31].map(delta=>id+delta)
-   for(let i=0;i<list.length&&target===id;i+=3){
+   for(let i=0;i<list.length&&target===id&&revision===generation;i+=3){
     await Promise.all(list.slice(i,i+3).map(read))
    }
+   if(revision!==generation)return
    if(target===id){
     active=cache.has(id)?id:null
     if(active===null)assembled=null
@@ -44,7 +48,7 @@ const groundStream=(()=>{
   }finally{
    busy=false
    if(target<0)cache.clear()
-   else if(target!==id)fill(target)
+   else if(target!==id||revision!==generation)fill(target)
    paint()
   }
  }
@@ -127,7 +131,13 @@ const groundStream=(()=>{
    return bottom+Math.max(0,top-bottom)*edge*edge*(3-2*edge)
   }
  }
- return {locate,combine,decode,get busy(){return busy||!!pending},get revision(){return epoch},
+ function reindex(){
+  generation++;cancelBuild();target=-1;active=assembled=null
+  cache.clear();available.clear();errors.clear()
+  for(const id of groundCells)available.add(id)
+  epoch++
+ }
+ return {reindex,locate,combine,decode,get busy(){return busy||!!pending},get revision(){return epoch},
   get background(){return !!worker},
   get triangles(){return assembled?.faces.reduce((n,f)=>n+f.indices.length/3,0)||0},
   get status(){return [active,cache.size,errors.size,assembled?.factor||0,assembled?.level||0]}}

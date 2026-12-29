@@ -80,7 +80,7 @@ const environment=(()=>{
  function editor(el,full){
   const toggle=([k,name,hint])=>'<button data-env="'+k+'"><span>'+name+
     (full?'<small>'+hint+'</small>':'')+'</span><i></i></button>'
-  const lightControls=full||relief.active?'<div class="trackOptions envControls envIllumination">'+
+  const lightControls=full||(relief.active&&layer==='ground')?'<div class="trackOptions envControls envIllumination">'+
     toggle(optionsList[0])+'</div><div id="envPower"><div class="envEditHead">'+
     '<label for="envStrength">昼夜效果强度</label><output for="envStrength" id="envAmount"></output></div>'+
     '<input id="envStrength" type="range" min="10" max="100" step="1"></div>':''

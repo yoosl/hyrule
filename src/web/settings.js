@@ -5,6 +5,7 @@ const settingsSections={
  phone:['手机地图','phone',phoneSettings],
  guidance:['寻宝导航','compass',guidanceSettings],
  appearance:['外观与显示','palette',appearanceSettings],
+ models:['地图模型','stack',el=>modelManager.mount(el)],
  environment:['时间与天气','daylight',el=>environment.settings(el)],
  window:['窗口与悬浮','window',windowSettings],
  motion:['动画效果','motion',motionSettings],

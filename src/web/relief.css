@@ -1,5 +1,6 @@
 #reliefCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #map.hasRelief{background:radial-gradient(ellipse at center,#344943,#152a2a 72%,#102123)}
+#map.hasRelief.deepRelief{background:radial-gradient(ellipse at center,#252131,#120f1c 75%,#0d0c14)}
 #map.hasRelief #north{pointer-events:auto;cursor:pointer;z-index:2;border-radius:50%}
 #map.hasRelief #north:hover{color:#8affdd}
 #north svg{transform-origin:32px 45px;display:block}
@@ -44,9 +45,9 @@
 .reliefActions button{flex:1;border:1px solid var(--rune-rule);border-radius:7px;min-height:35px;gap:6px}
 .reliefActions [aria-pressed=true]{color:var(--rune-ink);background:var(--jade);border-color:var(--jade);font-weight:650}
 #map.orbitMode #terrain{cursor:move}
-#reliefPanel label,#reliefSettings label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;margin:12px 0 0}
-#reliefPanel input,#reliefSettings input{grid-column:1/-1;width:100%;margin:0}
-#reliefPanel output,#reliefSettings output{color:var(--jade);font-variant-numeric:tabular-nums;font-weight:650}
+#reliefPanel label,#reliefSettings label,#depthSettings label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;margin:12px 0 0}
+#reliefPanel input,#reliefSettings input,#depthSettings input{grid-column:1/-1;width:100%;margin:0}
+#reliefPanel output,#reliefSettings output,#depthSettings output{color:var(--jade);font-variant-numeric:tabular-nums;font-weight:650}
 .reliefOptions select{width:auto;min-width:92px;max-width:100%;font-size:14px}
 #reliefPanel .reliefActions{margin-top:8px}
 #reliefPanel .reliefOptions label{margin:9px 0}
@@ -56,19 +57,19 @@
 .detailFlags button[aria-pressed=true]{border-color:var(--rune-edge);color:var(--jade);background:var(--rune-tint)}
 .detailFlags i{width:9px;height:9px;transform:rotate(45deg);border:1px solid currentColor;flex:none}
 .detailFlags .active i{background:currentColor;box-shadow:inset 0 0 0 1px var(--bg)}
-#reliefSamples{border-block:1px solid var(--rune-edge);margin-top:8px;padding-block:7px 9px}
-#reliefSamples h4{margin:0 0 4px;color:var(--gold);font-size:15px}
-#townJump{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:7px 0 0}
-#townChoice{min-width:0;width:100%;font-size:14px;text-overflow:ellipsis}
-#goTown{min-height:34px;padding:0 12px;border-radius:7px;background:var(--jade);color:var(--rune-ink);font-size:14px;font-weight:700}
-#goTown:hover{box-shadow:inset 0 0 0 2px var(--rune-ink)}
+:is(#reliefSamples,#depthSamples){border-block:1px solid var(--rune-edge);margin-top:8px;padding-block:7px 9px}
+:is(#reliefSamples,#depthSamples) h4{margin:0 0 4px;color:var(--gold);font-size:15px}
+:is(#townJump,#deepJump){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:7px 0 0}
+:is(#townChoice,#deepChoice){min-width:0;width:100%;font-size:14px;text-overflow:ellipsis}
+:is(#goTown,#goDeep){min-height:34px;padding:0 12px;border-radius:7px;background:var(--jade);color:var(--rune-ink);font-size:14px;font-weight:700}
+:is(#goTown,#goDeep):hover{box-shadow:inset 0 0 0 2px var(--rune-ink)}
 .samplePlaces{grid-template-columns:1.25fr 1fr .85fr;margin-top:9px}
 .samplePlaces button{color:var(--text);background:var(--rune-tint);white-space:normal;overflow-wrap:anywhere}
 html[lang="en"] .samplePlaces{grid-template-columns:repeat(3,1fr)}
 html[lang="en"] .detailFlags button{white-space:normal;overflow-wrap:anywhere}
 @container (max-width:220px){.samplePlaces{grid-template-columns:1fr}}
 .samplePlaces button:hover,.detailFlags button:hover{border-color:var(--jade);color:var(--jade)}
-#reliefTime,#reliefReset{margin-top:10px;width:100%;gap:7px;min-height:36px}
+#reliefTime{margin-top:10px;width:100%;gap:7px;min-height:36px}
 .reliefHeading{margin:20px 0 4px;color:var(--jade)}
 #reliefSettings{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center}
 .reliefHelp{margin-top:10px}
@@ -93,23 +94,65 @@ html[lang="en"] .detailFlags button{white-space:normal;overflow-wrap:anywhere}
  #side:not(.fold)+#map:not(.tracing) #tools .block{flex-direction:row}
 }
 
-#reliefPanel.setupOnly>:not(.spread,#reliefBuild){display:none}
-.landJob{
- margin:12px 0 6px;padding:12px;display:grid;gap:8px;min-width:0;
- background:var(--rune-tint);border:1px solid var(--rune-edge);border-radius:9px
-}
-.landJob strong{font-size:15px;color:var(--jade);line-height:1.4}
-.landJob small{display:block;line-height:1.55;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
-.landJob.jobWarning small,#reliefPanel .landJob.jobWarning small{color:var(--gold)}
-.jobTrack{display:flex;gap:10px;align-items:center;font-variant-numeric:tabular-nums;color:var(--jade)}
+#reliefPanel.setupOnly>:not(.spread,#reliefBuild,#depthBuild,.reliefFooter),
+#reliefPanel:not(.depthMode) :is(#depthBuild,#depthSamples),
+#reliefPanel.depthMode :is(#reliefBuild,#reliefSamples,#reliefTime),
+#reliefPanel.setupOnly :is(.depthLight,#reliefReset),
+#reliefPanel:not(.setupOnly) :is(#reliefBuild,#depthBuild small){display:none}
+#reliefPanel.setupOnly :is(#reliefBuild,#depthBuild){margin-top:12px}
+#depthSamples .samplePlaces{grid-template-columns:1.22fr 1fr}
+#reliefPrefs .detailFlags button:only-child{grid-column:1/-1}
+.reliefFooter{display:flex;gap:7px;margin-top:9px}
+.reliefFooter button{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:36px;padding:6px 4px;gap:5px;font-size:13px;line-height:1.3}
+.reliefFooter .ico{width:16px;height:16px;flex:none}
+#modelManage{color:var(--jade)}
+#manageMaps{margin-top:12px;gap:8px}
+#manageMaps .ico{width:18px;height:18px}
+#depthSettings{margin-top:9px}
+#modelSummary{font-variant-numeric:tabular-nums;white-space:nowrap}
+#modelBytes{color:var(--jade);font-size:14px;margin-left:4px}
+#settingsPage[data-page=models] .settingsHeading{margin-bottom:7px;flex-wrap:wrap;gap:4px 12px}
+#settingsFields #mapLibrary>p{margin:0 0 10px;font-size:13px}
+#mapLibrary{container-type:inline-size}
+#modelSummary[hidden],#mapLibrary [hidden]{display:none}
+.modelRow{display:grid;grid-template-columns:33px minmax(0,1fr);gap:12px;
+ padding:13px 0;border-top:1px solid var(--rune-dim)}
+.modelSymbol{display:flex;align-items:center;justify-content:center;color:var(--jade);
+ width:33px;height:33px;background:var(--rune-tint);border-radius:50%}
+.modelSymbol .ico{width:20px;height:20px}
+.modelTop{display:flex;align-items:center;flex-wrap:wrap;gap:3px 11px;min-height:23px}
+#mapLibrary .modelTop h4{font-size:15px;line-height:1.3}
+.modelTop b{margin-left:auto;color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.modelState{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.modelState:before{content:"";width:6px;height:6px;transform:rotate(45deg);border:1px solid currentColor}
+.installed .modelState{color:var(--jade)}
+.installed .modelState:before{background:currentColor}
+.working .modelState,.jobWarning .modelNote,#modelsRetry{color:var(--gold)}
+.modelNote,.modelConfirm small,#modelsLoading{display:block;color:var(--mut);font-size:13px;line-height:1.55;margin-top:5px}
+.modelActions{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin-top:8px}
+.modelActions button{display:inline-flex;gap:6px;padding:5px 11px;min-height:33px;
+ font-size:13px;font-weight:600;color:var(--text);line-height:1.3;white-space:normal;
+ background:var(--bg2);border:1px solid var(--rune-rule);border-radius:6px}
+.modelActions button .ico{width:16px;height:16px;flex:none}
+.modelActions button span{overflow-wrap:anywhere}
+.modelActions button:is(:hover,:focus-visible):not(:disabled){border-color:var(--jade);color:var(--jade);background:var(--rune-tint)}
+.modelActions button[data-model-action=start]{color:var(--jade);background:var(--rune-tint);border-color:var(--rune-line)}
+.modelRow:not(.installed) button[data-model-action=start]{background:var(--jade);color:var(--rune-ink);box-shadow:var(--rune-inlay)}
+.modelActions button:is([data-model-action=remove],[data-model-action=clear]){color:var(--gold);margin-left:auto;border-color:var(--rune-edge);background:transparent}
+.modelActions button:is([data-model-action=remove],[data-model-action=clear]):hover:not(:disabled){color:var(--gold);border-color:var(--gold);background:var(--rune-dim)}
+.modelActions button:disabled{opacity:.52}
+.modelConfirm{border-left:2px solid var(--gold);padding:3px 12px 10px;margin-top:8px;background:color-mix(in srgb,var(--gold) 6%,transparent)}
+.modelConfirm small{color:var(--text)}
+.jobTrack{display:flex;align-items:center;gap:10px;margin-top:6px;font-variant-numeric:tabular-nums;color:var(--jade)}
 .jobTrack progress{min-width:0;width:100%;height:7px;border:0;flex:1;accent-color:var(--jade)}
 .jobTrack progress::-webkit-progress-bar{background:var(--rune-rule);border-radius:5px}
 .jobTrack progress::-webkit-progress-value{background:var(--jade);border-radius:5px}
-.jobActions{display:flex;flex-wrap:wrap;gap:7px}
-.jobActions button{min-height:36px;padding:6px 12px;border:1px solid var(--rune-edge);color:var(--text);border-radius:7px;
- font-size:14px;font-weight:650;white-space:normal;overflow-wrap:anywhere}
-.jobActions button[data-job=start]{background:var(--jade);color:var(--rune-ink);box-shadow:var(--rune-inlay)}
-.jobActions button:hover{border-color:var(--jade);filter:brightness(1.07)}
-.jobActions button[data-job=cancel]{color:var(--gold)}
-#reliefBuild .jobActions button{flex:1 0 100%}
-#reliefPanel.setupOnly #reliefBuild{margin-bottom:0}
+@container (max-width:435px){
+ .modelRow{grid-template-columns:minmax(0,1fr)}
+ .modelSymbol{display:none}
+ .modelActions button{padding:6px 9px}
+}
+@container (max-width:355px){
+ .modelActions button{flex:1 1 auto}
+ .modelTop b{font-size:13px}
+}

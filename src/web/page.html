@@ -126,7 +126,7 @@
 </div>
 <div id="tools">
 <div class="block" id="reliefTools">
- <button id="reliefToggle" aria-pressed="false" title="切换地表立体地图" aria-label="切换地表立体地图">3D</button>
+ <button id="reliefToggle" aria-pressed="false" title="切换当前图层的三维地图" aria-label="切换当前图层的三维地图">3D</button>
  <button id="reliefTune" data-icon="tuneRelief" title="调整三维视角" aria-label="调整三维视角" aria-expanded="false" aria-controls="reliefPanel" hidden></button>
 </div>
 <div class="block" id="overlayTools">
@@ -139,12 +139,22 @@
 </div>
 <section id="reliefPanel" aria-label="三维地形" hidden>
  <div class="spread"><h3><span data-icon="mountains"></span>三维地形</h3><button id="reliefClose" class="ic" data-icon="x" aria-label="关闭"></button></div>
- <div id="reliefBuild"></div>
+ <small id="reliefBuild">未找到地表地形。请在「地图模型」中选择游戏目录。</small>
  <div class="reliefActions">
   <button id="reliefPan" aria-pressed="true" data-icon="panRelief">平移</button>
   <button id="reliefOrbit" aria-pressed="false" data-icon="compass">旋转</button>
  </div>
  <small>右键拖动旋转和俯仰，单击右键添加图钉。</small>
+ <div id="depthSamples">
+  <h4>地标巡览</h4>
+  <div id="deepJump"><select id="deepChoice" aria-label="地底地标">
+   <option value="root">破魔之根</option><option value="yiga">依盖队基地</option>
+   <option value="bargainer">魔人像</option><option value="colosseum">水上竞技场</option>
+   <option value="spirit">魂之神殿</option><option value="factory">魔像制造房</option>
+   <option value="mine">中央大废矿</option><option value="fire">火之神殿</option>
+  </select><button id="goDeep">前往</button></div>
+  <div class="samplePlaces"><button data-place="mine">中央大废矿</button><button data-place="fire">火之神殿</button></div>
+ </div>
  <div id="reliefSamples" hidden>
   <h4>地标巡览</h4>
   <div id="townJump" hidden>
@@ -178,9 +188,13 @@
   <input id="reliefYaw" type="range" min="-180" max="180" step="1"></label>
  <label><span>俯视角</span><output for="reliefPitch" id="pitchValue"></output>
   <input id="reliefPitch" type="range" min="12" max="90" step="1"></label>
+ <div id="depthBuild"><small>未找到地底地形。请在「地图模型」中选择游戏目录。</small></div>
  <div id="reliefPrefs"></div>
  <button type="button" class="border" id="reliefTime" data-icon="daylight">时间与天气</button>
- <button class="border" id="reliefReset" data-icon="compass">重置视角</button>
+ <div class="reliefFooter">
+  <button type="button" class="border" id="modelManage" data-icon="stack" aria-haspopup="dialog">地图模型</button>
+  <button class="border" id="reliefReset" data-icon="compass">重置视角</button>
+ </div>
 </section>
 <div id="legend"></div>
 <div id="warpInfo" hidden><span id="warpLabel"></span><button id="dismissWarp" aria-label="关闭传送点对照" data-icon="x"></button></div>
@@ -283,6 +297,11 @@
 @@buildings@@
 @@daylightjs@@
 @@architecture@@
+@@depthsjs@@
+@@depthbuilder@@
+@@depthjob@@
+@@depthstream@@
+@@deepmodels@@
 @@reliefsurface@@
 @@reliefgl@@
 @@landjob@@

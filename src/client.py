@@ -134,6 +134,10 @@ def wait_js(win,expression,seconds=16):
     raise TimeoutError(expression+' / '+str(win.run_js("document.body?.innerText.slice(0,180)")))
 
 def smoke(app):
+    # Never change the user's terrain cache as a side effect of --check.
+    from depths import Depths
+    app.depths = Depths(HOME, app.home/'check-cache')
+    app.underworld.depths = app.depths
     status=dict(version=VERSION,ok=False,shared=app.assets.shared,resources=app.assets.manifest)
     def verify(win):
         try:
@@ -211,7 +215,7 @@ def smoke(app):
             wait_js(win,"document.querySelector('.hbCalc b')?.innerText==='9'")
             win.run_js("$('cancel').click()")
             win.run_js("$('settingsButton').click()")
-            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===11")
+            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===12")
             status['settings']=win.run_js("all('[data-settings]').map(b=>b.textContent)")
             # Exercise the packaged QR encoder without listening on a LAN interface.
             app.phone.interfaces=lambda:['127.0.0.1']
@@ -237,7 +241,7 @@ def smoke(app):
                 wait_js(win,"!$('singleSettings').hidden && updateView.state.canExport")
             status['singleFile']=win.run_js("Boolean(updateView.state.canExport)")
             status['updates']=win.run_js("[updateView.state.current,updateView.state.latest,updateView.state.automatic]")
-            for key,check in [('environment',"$('envView') && $('envSelect').options.length===11 && all('[data-env]').length===5 && $('envStrength')"),('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
+            for key,check in [('models',"$('modelSummary') && !$('modelSummary').hidden && all('#mapLibrary [data-model]').length===4"),('environment',"$('envView') && $('envSelect').options.length===11 && all('[data-env]').length===5 && $('envStrength')"),('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
                 win.run_js("document.querySelector('[data-settings="+key+"]').click()")
                 wait_js(win,check)
             win.run_js("document.querySelector('[data-settings=backup]').click()")
@@ -321,6 +325,22 @@ def smoke(app):
                             raise RuntimeError('地表建筑分区自检失败')
                 win.run_js("$('reliefToggle').click()")
                 wait_js(win,"!dirty && !relief.active && $('reliefCanvas').hidden")
+            win.run_js("""document.querySelector('[data-layer=depths]').click();$('reliefToggle').click()""")
+            wait_js(win,"!relief.busy && !dirty && (!relief.enabled || relief.active)",25)
+            status['depths3D']=win.run_js("relief.active")
+            if status['depths3D']:
+                win.run_js("document.querySelector('#depthSamples [data-place=mine]').click()")
+                wait_js(win,"!dirty && !relief.busy && !flight && relief.active",25)
+                status['depthsHD']=win.run_js("!$('hdBadge').hidden")
+                status['depthsLight']=win.run_js("relief.lighting")
+                status['depthDetails']=win.run_js("relief.buildings||null")
+                if status['depthDetails'] and (status['depthDetails']['failed'] or
+                        not status['depthDetails'].get('triangles')):
+                    raise RuntimeError('地底精细地图自检失败')
+                assert win.run_js("layer==='depths' && !relief.surface && (!relief.buildings||relief.buildings.depths) && $('reliefCanvas').getContext('webgl2').getError()===0")
+                win.run_js("$('reliefToggle').click()")
+            win.run_js("document.querySelector('[data-layer=ground]').click()")
+            wait_js(win,"layer==='ground' && !dirty && !relief.active")
             status['hdTiles']=len(app.assets.hd)
             status['tilesFailed']=win.run_js('failedTiles')
             win.run_js("document.querySelector('#syncBar').click()")
