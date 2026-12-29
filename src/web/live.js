@@ -19,6 +19,7 @@ function saveTime(ms,day=false){
 }
 const slotName=s=>s.slot?s.label+' · 槽 '+s.slot.slice(-2):s.label
 function drawStatus(){
+ window.levelUI?.update()
  forgeStatus()
  const s=sync.last
  updatePlayerDock()
@@ -38,7 +39,7 @@ function redrawSync(){
 function stopSync(show=true){
  resetPlayer()
  request('/release-player',{}).catch(()=>{})
- sync.version++;sync.mode='manual';sync.choice='auto';sync.slots=[];sync.error='';sync.last=null;sync.origin=''
+ sync.version++;sync.mode='manual';sync.choice='auto';sync.slots=[];sync.error='';sync.last=null;sync.level=null;sync.origin=''
  if(sync.manual!==null)found=sync.manual
  sync.manual=null;sync.owned.clear();sync.opened.clear()
  worldState(null)
@@ -75,7 +76,7 @@ function connect(choice='auto'){
  sync.mode='service'
  workshopSync(null,'')
  sync.version++
- sync.choice=choice;sync.slots=[];sync.error='checking';sync.last=null
+ sync.choice=choice;sync.slots=[];sync.error='checking';sync.last=null;sync.level=null
  sync.owned.clear();sync.opened.clear();found=new Set()
  drawStatus();redrawSync();poll();refreshSignal()
 }
@@ -119,7 +120,7 @@ async function poll(){
   const same=(a,b)=>a.size===b.size&&[...a].every(k=>b.has(k))
   const prior=sync.last,oldPosition=sync.position
   const changed=!prior||prior.id!==res.active.id||!same(sync.owned,own)||!same(sync.opened,opened)
-  sync.owned=own;sync.opened=opened;sync.last=res.active;sync.error=''
+  sync.owned=own;sync.opened=opened;sync.last=res.active;sync.level=res.level;sync.error=''
   sync.position=res.position;sync.recent=res.recent;sync.historyWarning=res.historyWarning
   trailState(res.trail)
   if(prior?.group!==sync.last.group){
@@ -132,7 +133,7 @@ async function poll(){
   worldState(res)
   workshopSync(res.inventory,res.workScope)
   if(prior&&prior.group!==sync.last.group)refreshSignal()
-  if(!motion.point&&(!prior||prior.id!==sync.last.id||prior.ms!==sync.last.ms||JSON.stringify(oldPosition)!==JSON.stringify(sync.position))){
+  if(!motion.point&&!motion.held&&motion.status!=='shrine'&&(!prior||prior.id!==sync.last.id||prior.ms!==sync.last.ms||JSON.stringify(oldPosition)!==JSON.stringify(sync.position))){
    if(!navState.restored||prior||sync.version>1)onPlayerSave(oldPosition)
   }
   if(prior&&res.gained.length)announceGains(res.gained,res.active.ms)
@@ -146,14 +147,21 @@ async function poll(){
 }
 let gainTimer,queuedGains=[],gainTime=0
 function positionPlayer(){
- const p=motion.view||sync.position,dot=$('playerDot')
- dot.classList.toggle('live',p?.yaw!=null)
+ const p=motion.view||activePoint(),dot=$('playerDot')
+ const heading=!!motion.point&&p?.yaw!=null
+ dot.classList.toggle('live',heading)
+ dot.classList.toggle('shrine',motion.status==='shrine')
+ dot.classList.toggle('spatial',heading&&relief.active)
  if(!isLinked()||!p||p.l!==layer){dot.hidden=true;return}
  const [x,y]=screen(p)
  dot.hidden=x<0||x>w||y<0||y>h
  if(!dot.hidden){
   dot.style.transform='translate('+x+'px,'+y+'px)'
-  if(p.yaw!=null)dot.style.setProperty('--yaw',(p.yaw-(relief.active?relief.yaw:0))+'deg')
+  if(heading){
+   const angle=p.yaw-(relief.active?relief.yaw:0)
+   dot.style.setProperty('--yaw',angle+'deg')
+   if(relief.active)drawPlayerArrow(angle,relief.pitch)
+  }
  }
 }
 function playerSummary(){

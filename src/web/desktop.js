@@ -265,7 +265,7 @@ function keySettings(el){
 }
 const settingHints={
  environment:'时间 天气 时钟 环境 预览 同步 雨雪 晴天 手机 共有 時刻 天気 昼夜 光照 日落 夜景 3D 光 ライティング time weather clock preview environment rain snow sync day night light sunset',
- save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 新手引导 save tx setup welcome',
+ save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 新手引导 世界等级 积分 怪物 技巧 ワールドレベル ポイント world level xp save tx setup welcome',
  phone:'局域网 手机 地图 扫码 二维码 平板 共享 共有 スマホ 携帯 mobile phone tablet QR LAN',
  guidance:'导航 寻宝 雷达 扫描 半径 到达 偏离 路线 切换 入口 悬浮条',
  tracking:'地图 跟随 定位 实时 轨迹 足迹 通知 提醒 自动切层',

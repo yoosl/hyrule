@@ -1,4 +1,12 @@
 {
+ "立体方向箭头与神庙定位": "3D player arrow and shrine tracking",
+ "在地表和地底的 3D 地图上，立体箭头随角色转向和相机视角变化，脚下的光圈标出准确位置。": "On 3D maps of the Surface and the Depths, the arrow turns with your character and the camera. The ring below it marks your position.",
+ "进入神庙后，地图显示神庙名称并将位置固定在入口。离开神庙、恢复探索后，自动继续追踪。": "Inside a shrine, the map shows its name and holds your position at the entrance. Tracking resumes when you return to the overworld.",
+ "在神庙里打开地图时，客户端会根据当前神庙匹配地表或天空入口。": "If you open the map inside a shrine, the app finds its entrance on the Surface or in the Sky.",
+ "世界等级与升阶预览": "World level and upcoming upgrades",
+ "从存档状态旁打开世界等级，查看击杀积分、技巧加分和下一项升阶条件。": "Open World level beside the active save to see defeat XP, skill XP and upcoming thresholds.",
+ "在积分明细里搜索怪物，展开查看计分次数及四种战斗技巧的记录。": "Search the XP list and expand an enemy to check credited defeats and all four skill counts.",
+ "世界等级跟随所选存档更新，可在存档联动设置中隐藏侧栏入口。": "The estimate follows the selected save. Hide the shortcut in Save settings.",
  "发布与更新": "Releases and updates",
  "完整包和离线更新包在发布前会逐项核对文件，下载和安装方式保持不变。": "Every file in the full download and offline update is checked before release. Download and install as usual.",
  "时间与天气、3D 昼夜光照和可拖动窗口": "Time and weather, 3D lighting and movable windows",

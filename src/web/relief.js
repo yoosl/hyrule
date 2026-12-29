@@ -539,7 +539,7 @@ const relief=(()=>{
   $('manageMaps').onclick=()=>showSettings('models')
  }
  return {modelsChanged,get active(){return active()},get surface(){return surface()},get spatial(){return spatial()},get views(){return snapshots()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||(plane==='ground'&&landscape.busy)},
-  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...(views[layer]||initial)}},
+  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get pitch(){return state.pitch},get orbiting(){return !!orbit},get camera(){return {...(views[layer]||initial)}},
   get lighting(){return active()&&field.deep?'depths@'+options.brightness:lights.key},get fading(){return !!lightFrame||lights.moving},
   remember,recall,obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
 })()

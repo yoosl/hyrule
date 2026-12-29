@@ -51,7 +51,7 @@ function ui(){
  if(environmentReading)env.innerHTML=weatherArt.strip(environmentReading,locale)
  const sig=$('signal')
  sig.className=source==='live'?'live':''
- sig.lastElementChild.textContent=({live:t('实时定位','Live','現在地'),save:t('存档位置','Save','セーブ位置'),wait:t('等待定位','Waiting','位置待ち'),lost:t('连接中断','Offline','切断'),ended:t('链接失效','Expired','期限切れ')})[source]
+ sig.lastElementChild.textContent=({live:t('实时定位','Live','現在地'),shrine:t('神庙中','In shrine','祠の中'),save:t('存档位置','Save','セーブ位置'),wait:t('等待定位','Waiting','位置待ち'),lost:t('连接中断','Offline','切断'),ended:t('链接失效','Expired','期限切れ')})[source]
  for(const b of document.querySelectorAll('[data-floor]'))b.setAttribute('aria-pressed',+b.dataset.floor===floor)
  $('follow').setAttribute('aria-pressed',following)
  $('coords').textContent=player?level(player.floor)+'  ·  '+coords(player):t('轻触地图设定目标','Tap the map to choose a target','地図をタップして目的地を設定')
@@ -109,7 +109,7 @@ async function poll(){
   hint(t('检查电脑共享与无线网络，若已刷新请重新扫码。','Check Wi-Fi and sharing on the PC. Scan again if the link changed.','PCの共有設定とWi-Fiを確認し、更新後は再度読み取ってください。'),true)
  }finally{
   clearTimeout(timer);busy=false;ui()
-  if(!expired&&!document.hidden)nextPoll=setTimeout(poll,source==='live'?320:1350)
+  if(!expired&&!document.hidden)nextPoll=setTimeout(poll,source==='live'||source==='shrine'?320:1350)
  }
 }
 let nextPoll

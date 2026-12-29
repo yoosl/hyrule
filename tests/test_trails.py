@@ -86,7 +86,7 @@ class FootprintTest(unittest.TestCase):
     def test_without_browser_polling(self):
         with tempfile.TemporaryDirectory() as directory:
             home=Path(directory)
-            assets=SimpleNamespace(lookup={},items=[],categories=set(),wardrobe={})
+            assets=SimpleNamespace(lookup={},items=[],categories=set(),wardrobe={},shrines={})
             app=Atlas(assets,home,lambda:(home,None,'测试目录'))
             current=('auto',home/'progress.sav',dict(group='p1',id='p1s00',ms=100))
             app.trail.bind('a',current)

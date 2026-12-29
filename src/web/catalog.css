@@ -64,7 +64,7 @@
 @media(max-height:735px){
  #shelf{margin:6px 0}
  #routes{margin-bottom:6px}
- #syncBar{margin-bottom:8px}
+ #syncRow{margin-bottom:8px}
  .tally{padding-block:7px}
 }
 @media(max-height:730px) and (max-width:780px){
@@ -72,5 +72,5 @@
 }
 @media(max-width:780px) and (max-height:570px){
  #side:not(.full):not(.fold){height:64%}
- #side:not(.full) #syncBar,#side:not(.full) #shelf,#side:not(.full) .filterbar{display:none}
+ #side:not(.full) #syncRow,#side:not(.full) #shelf,#side:not(.full) .filterbar{display:none}
 }

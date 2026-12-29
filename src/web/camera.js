@@ -5,7 +5,7 @@ function wheelZoom(e){
  if(!e.deltaY)return
  visit('wheel')
  let [x,y]=local(e)
- if(motion.point&&tracking.follow&&!motion.paused){x=w/2;y=h/2}
+ if((motion.point||motion.held)&&tracking.follow&&!motion.paused){x=w/2;y=h/2}
  const base=glide?.type==='wheel'?glide.goal:k
  const delta=clamp(-e.deltaY*(e.deltaMode===1?.035:e.deltaMode===2?.42:.0023),-.65,.65)
  const goal=clamp(base*Math.exp(delta),minK(),9)

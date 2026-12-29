@@ -6,9 +6,10 @@ const floatingPanels=(()=>{
 
  function finish(){
   if(!drag)return
-  const {panel,owner,id}=drag
+  const {panel,owner,id,moving}=drag
   drag=null
   panel.classList.remove('panelDragging')
+  if(moving&&panel===modal&&$('worldLevel'))window.levelUI?.remember(positions.get(panel))
   if(owner.hasPointerCapture(id))owner.releasePointerCapture(id)
  }
  function reset(panel){
@@ -77,6 +78,7 @@ const floatingPanels=(()=>{
    // Pointer capture can retarget a double-click to the panel itself.
    if(!handle(document.elementFromPoint(e.clientX,e.clientY)))return
    reset(panel)
+   if(panel===modal&&$('worldLevel'))window.levelUI?.remember(null)
    if(panel===pop)paint()
   })
  }
@@ -86,5 +88,5 @@ const floatingPanels=(()=>{
  bind($('reliefPanel'),'#reliefPanel > .spread:first-child')
  bind(pop,'#pop > .spread:first-child')
  bind($('warpInfo'),'#warpInfo')
- return {reset,moved:panel=>positions.has(panel)}
+ return {reset,restore:place,moved:panel=>positions.has(panel)}
 })()

@@ -269,6 +269,8 @@ def check_ui(root, grid):
               navState.tab='measure';navState.measure=[p,q];drawNavigation()
               const [x,y]=screen(p),tr=new DOMMatrixReadOnly(getComputedStyle($('playerDot')).transform)
               const ok=!$('playerDot').hidden&&$('playerDot').style.getPropertyValue('--yaw')==='88deg'
+                &&$('playerDot').classList.contains('spatial')&&$('playerArrow').offsetWidth>0
+                &&!$('playerDot').querySelector('svg').getClientRects().length
                 &&Math.hypot(x-tr.e,y-tr.f)<.2&&guideReading(activePoint(),q).delta===115
                 &&$('navMarks').querySelectorAll('.measureNode').length===2
               navState.tab='';navState.measure=[];resetMotion();paint();return ok

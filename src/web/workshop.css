@@ -65,7 +65,7 @@
 .fieldStop i{flex:none;font-style:normal;width:25px;height:25px;line-height:25px;border-radius:50%;color:var(--accentInk,#152d28);background:var(--gold);font-weight:700;text-align:center}
 @media(max-width:1250px){#views button{font-size:13px;gap:4px}#views button .ico{width:15px}}
 @media(max-width:780px){
- #side.forging:not(.full) header,#side.forging:not(.full) #syncBar{display:none}
+ #side.forging:not(.full) header,#side.forging:not(.full) #syncRow{display:none}
  #forgeState{padding:6px 0}
  #forgePanel{font-size:13px}
  #forgeBody{padding-bottom:40px}
