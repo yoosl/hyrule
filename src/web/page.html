@@ -29,7 +29,8 @@
 @@questcss@@
 @@controlcss@@
 @@reliefcss@@
-@@envcss@@</style>
+@@envcss@@
+@@levelcss@@</style>
 <!-- Hyrule Heading · @@license@@ -->
 </head>
 <body>
@@ -42,7 +43,8 @@
 <h1 class="ts-title" data-app-name translate="no">@@brand@@</h1><button id="release" aria-haspopup="dialog" title="查看历次更新">@@version@@<span>更新日志</span></button></div>
 <button id="help" class="ic" data-icon="help" aria-label="使用说明" title="使用说明"></button>
 </header>
-<button id="syncBar" type="button" title="存档联动设置" aria-haspopup="dialog"><i></i><strong id="syncTitle">读取存档</strong><span id="syncInfo">手动模式</span><span data-icon="right"></span></button>
+<div id="syncRow"><button id="syncBar" type="button" title="存档联动设置" aria-haspopup="dialog"><i></i><strong id="syncTitle">读取存档</strong><span id="syncInfo">手动模式</span><span data-icon="right"></span></button>
+<button id="levelOpen" type="button" hidden translate="no" aria-haspopup="dialog"></button></div>
 <nav id="views" aria-label="地图模式">
  <button id="wardrobeView" aria-pressed="true" data-icon="book">服装图鉴</button>
  <button id="worldView" aria-pressed="false" data-icon="stack">地图分类</button>
@@ -104,7 +106,10 @@
 <div id="guideHalo" hidden></div>
 <button id="compactCompass" hidden></button>
 <div id="guidePins" hidden><button id="entrancePin" data-guide="entry"></button><button id="projectionPin" data-guide="target"></button></div>
-<div id="playerDot" hidden aria-hidden="true"><i></i><svg viewBox="0 0 36 36"><path d="M18 3L30 32 18 27 6 32Z" fill="#ffde43" stroke="#322910" stroke-width="2.7" stroke-linejoin="round"/><path d="M18 7V25L9 29Z" fill="#fff697"/></svg></div>
+<div id="playerDot" hidden aria-hidden="true">
+ <i></i><svg viewBox="0 0 36 36"><path d="M18 3L30 32 18 27 6 32Z" fill="#ffde43" stroke="#322910" stroke-width="2.7" stroke-linejoin="round"/><path d="M18 7V25L9 29Z" fill="#fff697"/></svg>
+ <canvas id="playerArrow" width="80" height="88"></canvas><b>神庙中</b>
+</div>
 <div id="playerDock" hidden role="group" aria-label="存档位置与跟随">
 <button id="playerLocate" data-icon="player" title="定位到玩家位置"><span>玩家位置</span><small id="playerPlane"></small></button>
 <button id="followPlayer" aria-pressed="false" title="保存后自动跟随玩家"><i></i>跟随</button>
@@ -309,6 +314,7 @@
 @@wardrobejs@@
 @@themesjs@@
 @@movement@@
+@@playerarrow@@
 @@trailjs@@
 @@worldjs@@
 @@envicons@@
@@ -326,6 +332,7 @@
 @@connectjs@@
 @@sidebarjs@@
 @@questjs@@
+@@leveljs@@
 startNavigation()</script>
 </body>
 </html>

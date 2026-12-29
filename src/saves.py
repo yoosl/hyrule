@@ -1,6 +1,7 @@
 """Read-only parsing of TOTK progress and opened chests."""
 from pathlib import Path
 import os, json, re, struct, time, threading, hashlib, math
+import world_level
 from datetime import datetime
 
 U32=struct.Struct('<I')
@@ -138,6 +139,7 @@ def parse_save(b,index,caption=None):
     quests={}
     photos=index.get('photos',{})
     breaks=index.get('breaks',{})
+    level_fields={}
     album,broken,pouches={},{},{}
     checks=index.get('world',{})
     completed=[]
@@ -163,6 +165,8 @@ def parse_save(b,index,caption=None):
                 quests[task]=states[v]
         elif kind==6 and key in photos and v in PHOTO_STATES:
             album[photos[key]]=PHOTO_STATES[v]
+        elif kind==2 and key in world_level.COUNTERS:
+            level_fields[key]=v if key not in level_fields else None
         elif kind==2 and key in breaks and v<2**31:
             broken[breaks[key]]=v
         elif kind==17 and key in POUCHES:
@@ -213,6 +217,7 @@ def parse_save(b,index,caption=None):
                 pouches['arrow']=stock_values(b,end,arrows,quiver,{'NormalArrow':'NormalArrow'})
                 bagdata.update(album=album,broken=broken,equipment=pouches)
             return dict(owned=sorted(own),opened=sorted(opened),position=position,inventory=bagdata,
+                        level=world_level.calculate(level_fields),
                         saved=stamp,quests=quests,world=sorted(completed),warps=sorted(unlocked),
                         unknown=[checks[k][key][0] for k in (0,6) for key in checks.get(k,{}) if key in missing] if missing else [])
         if key in checks.get(32,{}):
@@ -427,7 +432,8 @@ class Monitor:
                 current['ms']=parsed['saved']
             current['clock']='game' if parsed['saved'] is not None else 'file'
             return dict(active=current,position=parsed['position'],owned=parsed['owned'],opened=parsed['opened'],
-                        quests=parsed['quests'],world=parsed['world'],unknown=parsed['unknown'],warps=parsed['warps'],inventory=parsed['inventory'])
+                        quests=parsed['quests'],world=parsed['world'],unknown=parsed['unknown'],warps=parsed['warps'],inventory=parsed['inventory'],
+                        level=parsed['level'])
         except OSError:
             return {'error':'busy'}
         except (ValueError,struct.error):

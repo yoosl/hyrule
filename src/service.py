@@ -12,6 +12,7 @@ from depths import Depths
 from underworld import UnderworldJob
 from model_library import ModelLibrary
 import quests
+import world_level
 from realtime import LiveTracker
 from environment import Environment
 from marker import MarkerFeed
@@ -132,7 +133,8 @@ class Resources:
                'navcss':'navigation.css','navjs':'navigation.js','camerajs':'camera.js',
                'worldjs':'world.js','worldcss':'world.css',
                'trailjs':'trails.js','trailcss':'trails.css',
-               'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js'}
+               'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js',
+               'playerarrow':'player-arrow.js'}
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
         self.stripes = [files[f'hd/ground-{i}.zip'] for i in range(5)]
         self.set_landscape(load_snapshot(HOME, DATA))
@@ -142,6 +144,7 @@ class Resources:
         web_files.update(daylightjs='daylight.js',landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
         web_files.update(reliefsurface='relief-surface.js',reliefjs='relief.js',reliefgl='relief-gl.js',reliefcss='relief.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
+        web_files.update(leveljs='world-level.js',levelcss='world-level.css')
         web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
         web_files.update(connectjs='connect.js',connectcss='connect.css')
         web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
@@ -177,7 +180,14 @@ class Resources:
         page=(WEB/'page.html').read_text('utf8')
         self.page=re.sub(r'@@([a-z]+)@@',lambda m:parts[m[1]],page).encode('utf8')
         self.world=files['world.json'].read_bytes()
-        rows=json.loads(self.world)['rows']
+        world=json.loads(self.world)
+        rows=world['rows']
+        self.shrines={}
+        for plane,x,y,h,name,description,_ in rows['shrine']:
+            room=world['strings'][description].split(' · ',1)[0]
+            if re.fullmatch(r'Dungeon[0-9]{3}',room):
+                self.shrines[room]=dict(x=x,y=y,h=h,l=('ground','sky','depths')[plane],
+                                        name=world['strings'][name])
         self.categories=set(rows)|{'base','zgw'}
         checks={0:{},6:{},32:{}}
         rules=json.loads(files['world_state.json'].read_text('utf8'))
@@ -283,6 +293,7 @@ class Atlas:
         self.layers=home/'地图分类.json'
         self.theme=home/'界面主题.json'
         self.sidebar=home/'sidebar.json'
+        self.level_options=home/'world-level.json'
         self.window_file=home/'桌面窗口.json'
         self.workplans=home/'强化清单'
         self.desktop=None
@@ -291,7 +302,7 @@ class Atlas:
         self.monitor=Monitor(resources.lookup,discover or (lambda:automatic(HOME)))
         self.intro=FirstRun(home,self.monitor)
         self.tracking=Tracking(home,resources.items)
-        self.live=LiveTracker()
+        self.live=LiveTracker(resources.shrines)
         self.environment=Environment(home)
         self.marker=MarkerFeed(self)
         self.trail=Trails(home)
@@ -331,6 +342,7 @@ class Atlas:
                 group=self.monitor.last[2]['group']
                 if self.current is None or self.current[0][2]['group']!=group or self.current[0][0]!=choice:
                     self.environment.reset(scope=group)
+                    self.last_fix=None
                 self.current=self.monitor.last,self.monitor.origin,result.get('position')
                 result['workScope']=self.tracking.baseline[0]
                 result['trail']=self.trail.bind(self.tracking.baseline[0],self.monitor.last)
@@ -348,8 +360,13 @@ class Atlas:
             if self.current:
                 if self.tracking.options['realtime'] and self.last_fix:
                     when,choice,fix=self.last_fix
-                    if choice==self.current[0] and time.monotonic()-when<2 and fix:
-                        return dict(source='live',point=public_point(fix),**extra)
+                    if fix and time.monotonic()-when<2:
+                        # A new autosave for the same player must not move a
+                        # phone's entrance marker between desktop samples.
+                        if fix.get('entrance') and choice[0]==self.current[0][0] and choice[2]['group']==scope:
+                            return dict(source='shrine',point=public_point(fix),**extra)
+                        if choice==self.current[0]:
+                            return dict(source='live',point=public_point(fix),**extra)
                 fallback=public_point(self.current[2])
                 if fallback:return dict(source='save',point=fallback,**extra)
             return dict(source='wait',point=None,**extra)
@@ -365,11 +382,15 @@ class Atlas:
             if background and (now<self.next_sample or not recording and not self.phone.server):
                 return
             sample=self.live.sample(*self.current)
-            point=sample.get('point') if sample.get('status')=='live' and sample.get('group')==self.current[0][2]['group'] else None
-            status='profile' if sample['status']=='live' and not point else sample['status']
+            status=sample['status']
+            if status in ('live','shrine') and (sample.get('group')!=self.current[0][2]['group'] or
+                                                 status=='live' and not sample.get('point')):
+                status='profile'
+                sample=dict(status=status)
+            point=sample.get('point') if status=='live' else sample.get('entrance') if status=='shrine' else None
             self.environment.observe(self.live,self.current[0][2]['group'],status,now)
             self.last_fix=(now,self.current[0],point)
-            self.next_sample=now+(.24 if sample['status']=='live' else 1.2)
+            self.next_sample=now+(.24 if status in ('live','shrine') else 1.2)
             if recording:
                 self.trail.observe(sample,now)
             return dict(sample,trailCursor=self.trail.cursor,environment=self.environment.snapshot(now))
@@ -469,6 +490,20 @@ class Atlas:
                 lang=payload['language']
                 self.desktop.SetLanguage(lang,DISPLAY_NAMES[lang],VERSION)
             return payload
+        if path=='/world-level':
+            with self.lock:
+                if payload is None:
+                    try:
+                        value=json.loads(self.level_options.read_text('utf-8-sig'))
+                        if world_level.valid_options(value):
+                            return value
+                    except (OSError,ValueError):
+                        pass
+                    return dict(show=True,position=None)
+                if not world_level.valid_options(payload):
+                    raise ValueError('Invalid world level preferences')
+                atomic_json(self.level_options,payload)
+                return payload
         if path=='/sidebar':
             def valid_layout(value):
                 return (type(value) is dict and set(value)=={'width','hidden'}
@@ -528,6 +563,7 @@ class Atlas:
                 if not (result['options']['record'] and result['options']['realtime']):
                     self.trail.interrupt()
                 if not result['options']['realtime']:
+                    self.last_fix=None
                     self.environment.reset('off')
                     self.live.close()
                 return result
@@ -552,7 +588,7 @@ class Atlas:
             location=self.choose('export',Path.home()/'Documents')
             if not location:
                 return {'cancelled':True}
-            protected=(self.intro.path,self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.environment.path,self.layers,self.theme,self.sidebar,self.home/'language.json',self.window_file,*self.navigation.files.values())
+            protected=(self.intro.path,self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.environment.path,self.layers,self.theme,self.sidebar,self.level_options,self.home/'language.json',self.window_file,*self.navigation.files.values())
             if (location.suffix.casefold()!='.json' or location.is_symlink() or
                     location.resolve().is_relative_to(DATA.resolve()) or
                     any(location.resolve().is_relative_to((HOME/sub).resolve()) for sub in ('Update','Backup','UpdateFeed')) or
@@ -690,7 +726,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(app.assets.local_logs[lang])
         if not post and url.path=='/world' and not url.query:
             return self.send(app.assets.world)
-        if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
+        if not post and url.path in ('/world-level','/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             return self.send(app.command(url.path,None))
         if not post and url.path=='/prefs':
             return self.send(app.preferences())
@@ -706,7 +742,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/intro','/phone','/map-models','/depths','/depth-detail','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
+        if post and url.path in ('/world-level','/intro','/phone','/map-models','/depths','/depth-detail','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

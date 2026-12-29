@@ -97,6 +97,7 @@ const languageUI=(()=>{
   if(version)document.title=appNames[locale]+' '+version
   for(const node of document.querySelectorAll('[data-app-name]'))node.textContent=appNames[locale]
   visit(document.body)
+  window.levelUI?.refresh()
   if(locale!=='zh-CN')observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
  }
  return {use,english,japanese,refresh:visit,get brand(){return appNames[locale]},get locale(){return locale},text:localize}

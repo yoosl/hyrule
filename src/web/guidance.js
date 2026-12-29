@@ -66,7 +66,7 @@ function resetSegment(){
 }
 function guidePlayer(){
  if(!isLinked()||!sync.last||sync.selecting||sync.error==='checking')return null
- return motion.point&&performance.now()-motion.lastAt<2200?motion.point:sync.position
+ return motion.point&&performance.now()-motion.lastAt>=2200?sync.position:activePoint()
 }
 function guideStartButton(kind){
  return '<button class="beginGuide navPrimary" data-aim="'+kind+'">'+ico('compass')+(kind==='route'?'开始路线导航':'导航到这里')+'</button>'
@@ -245,7 +245,7 @@ function renderRadar(){
  if(!el)return
  const g=guideRun,rows=g.rows
  const info=!guidePlayer()?'连接存档并取得玩家位置后开始扫描':sync.error?'等待存档恢复':!atlasWorld.loaded?'正在载入地图点位':!rows.length?'范围内没有已确认的未完成目标':''
- $('radarCount').textContent=info?'':(motion.point?'实时':'存档')+' · '+rows.length+' 处'
+ $('radarCount').textContent=info?'':(motion.held?playerCaption(motion.held):motion.point?'实时':'存档')+' · '+rows.length+' 处'
  let html=info?'<p class="guideEmpty">'+info+'</p>':''
  const end=Math.min(rows.length,100)
  g.tabPage=Math.min(g.tabPage,Math.max(0,Math.ceil(end/6)-1))
@@ -331,7 +331,7 @@ function updateGuideCard(r){
  const q=currentGoal(),sub=t?.via?t.entry.name:t?.p.rough?'参考区域':q?layers[q.l]:''
  const d=r?.d==null?'—':meters(r.d),angle=r?.angle??-1
  const live=!!p&&p===motion.point
- const state=!t?'':!p?'等待定位':!live?'存档位置':p.l!==q.l?'换层至'+layers[q.l]:g.off?'偏离路线':g.arrived?'目标附近':'实时'
+ const state=!t?'':!p?'等待定位':!live?(motion.held?playerCaption(p):'存档位置'):p.l!==q.l?'换层至'+layers[q.l]:g.off?'偏离路线':g.arrived?'目标附近':'实时'
  const hint=t?[state,r?.heading,r?.height].filter(Boolean).join(' · '):'从地图、图鉴或下方清单选择目标'
  const dial='<span class="bearing">'+(angle<0?ico('player'):'<svg viewBox="0 0 36 36" style="transform:rotate('+angle+'deg)"><path d="M18 3 29 31 18 25 7 31Z" fill="currentColor"/><path d="M18 4V24L8 29Z" fill="#145449" opacity=".45"/></svg>')+'</span>'
  const heading=details=>dial+'<span class="aimText"><b>'+esc(phase)+'</b><small>'+esc(details)+'</small></span>'

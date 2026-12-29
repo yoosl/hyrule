@@ -49,7 +49,7 @@
 .placeInfo small{display:block;color:var(--mut)}
 .placeFoot{border-top:1px solid var(--line);padding-top:6px;font-variant-numeric:tabular-nums;color:var(--gold)}
 @media(max-height:780px){
- #views{margin-bottom:9px}#views button{height:32px}#syncBar{margin-bottom:8px}
+ #views{margin-bottom:9px}#views button{height:32px}#syncRow{margin-bottom:8px}
  #worldBar{padding:10px var(--pad)}
 }
 @media(max-width:780px){
@@ -59,7 +59,7 @@
  #side:not(.full) #views{margin-top:0}
  #side:not(.full):has(#worldPanel:not([hidden])) header{display:none}
  #side:not(.full):has(#worldPanel:not([hidden])){padding-top:18px}
- #side:not(.full):has(#worldPanel:not([hidden])) #syncBar{display:none}
+ #side:not(.full):has(#worldPanel:not([hidden])) #syncRow{display:none}
 }
 @media(max-width:780px) and (max-height:710px){
  #side:not(.full) #routes{display:none}

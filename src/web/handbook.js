@@ -358,5 +358,5 @@ const handbook=(()=>{
   if(e.detail.changed){state.demo=false;state.manual={};state.pot=[]}
   if($('modal').open&&$('handbook'))render(false)
  })
- return {sites,siteHeading,open,counts:['weapons','monsters','materials','devices'].map(k=>data[k].length)}
+ return {sites,siteHeading,open,entry:id=>db[id],counts:['weapons','monsters','materials','devices'].map(k=>data[k].length)}
 })()

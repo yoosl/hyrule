@@ -35,6 +35,12 @@ V143='0a2d05de9f11934c5e775c1d61b344fe609fdb9336a8e64ebd38fd706ec6b8cb'
 class Unavailable(Exception):
     pass
 
+class Shrine(Unavailable):
+    """Keep the room ID for the atlas, but never expose a shrine as MainField."""
+    def __init__(self,room):
+        super().__init__('shrine')
+        self.room=room
+
 class ProcessEntry(ct.Structure):
     _fields_=[('size',wt.DWORD),('use',wt.DWORD),('pid',wt.DWORD),
               ('heap',ct.c_size_t),('module',wt.DWORD),('threads',wt.DWORD),
@@ -215,7 +221,7 @@ class Game:
 
     def require_gameplay(self):
         # MainField is still loaded behind inventory, dialogue and map screens.
-        # The overlay and environment use this check. Map tracking stays independent.
+        # The atlas only needs this extra guard across scene changes or jumps.
         manager=self.ptr(self.base+SCREEN_MGR_SLOT)
         count,entries=struct.unpack('<i4xQ',self.read(manager+8,16))
         if not 0<count<=1024:
@@ -260,7 +266,7 @@ class Game:
                 if names[0]==b'MainField':
                     return
                 if re.fullmatch(rb'Dungeon\d{3}',names[0]):
-                    raise Unavailable('shrine')
+                    raise Shrine(names[0].decode('ascii'))
                 raise Unavailable('interior' if names[0] else 'loading')
         raise Unavailable('loading')
 
@@ -305,8 +311,10 @@ def player_scope(last,origin):
 
 class LiveTracker:
     """Read one bounded snapshot for the map. Trails handles local recording separately."""
-    def __init__(self):
+    def __init__(self,shrines=None):
         self.lock=threading.RLock()
+        self.shrines=shrines or {}
+        self.session=self.outdoor=self.visit=None
         self.game=None
         self.scope=None
         self.retry=0
@@ -316,17 +324,21 @@ class LiveTracker:
 
     def close(self):
         with self.lock:
-            if self.game:
-                self.game.close()
-            self.game=None
-            self.previous=None
-            self.since=None
-            self.retry=0
-            self.scope=None
+            self._disconnect()
+            self.session=self.outdoor=self.visit=None
+
+    def _disconnect(self):
+        if self.game:
+            self.game.close()
+        self.game=None
+        self.previous=self.since=self.scope=None
+        self.retry=0
 
     def connect(self,scope,now):
         if self.scope!=scope:
-            self.close()
+            # Switching between save and save-tx requires rechecking the mount.
+            # The visit survives only if the process and player still match.
+            self._disconnect()
             self.scope=scope
         if self.game:
             if self.game.alive():
@@ -350,25 +362,71 @@ class LiveTracker:
                 self.reason=str(exc) if isinstance(exc,Unavailable) else 'loading'
         raise Unavailable(self.reason)
 
+    def _enter(self,room,group,saved,now):
+        self.since=self.previous=None
+        if self.visit and self.visit['room']==room:
+            return self.visit
+        entry=self.shrines.get(room)
+        anchor=None
+        if entry:
+            anchor=entry
+            # Warping or loading another save can skip the outdoor approach.
+            # Accept only a recent fix near this door, then a matching preview.
+            outside=self.outdoor[1] if self.outdoor and now-self.outdoor[0]<45 else None
+            for p in (outside,saved if saved and saved.get('entrance') else None):
+                if (p and (p['l']==entry['l'] or p.get('estimated')) and
+                        abs(p['h']-entry['h'])<=45 and math.hypot(p['x']-entry['x'],p['y']-entry['y'])<=60):
+                    anchor=p
+                    break
+            anchor=dict(x=anchor['x'],y=anchor['y'],h=anchor['h'],l=entry['l'],estimated=False,entrance=True)
+        self.outdoor=None
+        # Deliberately separate from a live point. Recording, arrival checks
+        # and game overlays must not treat the entrance as a moving player.
+        self.visit=dict(status='shrine',group=group,room=room,entrance=anchor,
+                        shrineName=entry['name'] if entry else '')
+        return self.visit
+
     def sample(self,last,origin,saved):
         with self.lock:
             now=time.monotonic()
             try:
                 scope=player_scope(last,origin)
                 self.connect(scope,now)
+                group=last[2]['group']
+                session=(scope[0],self.game.pid,group)
+                if self.session!=session:
+                    self.session=session
+                    self.previous=self.outdoor=self.visit=None
                 self.game.field()
+                # MainField can be committed several seconds before the old
+                # shrine actor disappears. Never use a timeout to release it.
+                if self.visit:
+                    self.game.require_gameplay()
                 point=project(self.game.transform(),saved,self.previous)
+                if self.outdoor:
+                    prev=self.outdoor[1]
+                    if math.hypot(point['x']-prev['x'],point['y']-prev['y'],point['h']-prev['h'])>100:
+                        self.game.require_gameplay()
+                self.game.field()
+                self.visit=None
+                self.outdoor=(now,point)
                 self.previous=point['l']
                 self.since=None
-                return dict(status='live',point=point,group=last[2]['group'])
+                return dict(status='live',point=point,group=group)
+            except Shrine as exc:
+                return self._enter(exc.room,group,saved,now)
             except Unavailable as exc:
                 reason=str(exc)
                 self.previous=None
-                if reason in ('pinned','waiting','profile') and self.game:
+                if reason=='interface':reason='loading'
+                if reason in ('pinned','waiting','profile'):
                     self.close()
+                elif reason!='loading':
+                    self.outdoor=self.visit=None
                 if self.game and reason=='loading':
+                    if self.visit:return self.visit
                     if self.since is None:self.since=now
-                    if now-self.since>4:self.close()
+                    if now-self.since>4:self._disconnect()
                 return dict(status=reason)
             except (OSError,struct.error,ValueError,OverflowError):
                 self.close()

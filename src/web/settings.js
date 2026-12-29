@@ -86,8 +86,10 @@ function saveSettings(el){
   '<p id="sourceResult" class="warn" role="status"></p>'+
   '<p>本页选择仅对本次运行生效。要记住存档来源和范围，请使用新手引导。</p>'+
   '<button class="link" id="introAgain">'+ico('compass')+'重新打开新手引导</button>'+
+  '<div id="levelOptions" translate="no"></div>'+
   '<div class="settingsFoot"><span>'+ico('lock')+'只读访问游戏存档</span>'+
   (active?'<button class="link" id="disconnect">切回手动模式'+ico('right')+'</button>':'')+'</div>'
+ window.levelUI?.settings()
  $('introAgain').onclick=()=>startupGuide.show()
  if(active){
   fillSync()

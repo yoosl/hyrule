@@ -99,11 +99,11 @@
 @media(max-width:780px) and (max-height:650px){
  #side:not(.full):has(#browser:not([hidden])) header{display:none}
  #side:not(.full):has(#browser:not([hidden])){padding-top:18px}
- #side:not(.full):has(#browser:not([hidden])) #syncBar{display:none}
+ #side:not(.full):has(#browser:not([hidden])) #syncRow{display:none}
 }
 @media(max-width:420px){#catalogModes button[data-mode=sets] svg{display:none}.pieces:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:625px) and (max-width:780px) and (max-height:710px){
- #side.full:has(#browser:not([hidden])) #syncBar,.visualGear #side.full footer{display:none}
+ #side.full:has(#browser:not([hidden])) #syncRow,.visualGear #side.full footer{display:none}
  #side.full .filters{display:grid;grid-template-columns:1fr 1.15fr;gap:6px 12px}
  #side.full .filters .search{grid-column:1/-1}
  #side.full #shelf,#side.full #routes,#side.full #zgwFilters{margin:0}
