@@ -1,4 +1,6 @@
 {
+ "发布与更新": "Releases and updates",
+ "完整包和离线更新包在发布前会逐项核对文件，下载和安装方式保持不变。": "Every file in the full download and offline update is checked before release. Download and install as usual.",
  "时间与天气、3D 昼夜光照和可拖动窗口": "Time and weather, 3D lighting and movable windows",
  "日光从东方移向西方，山谷和建筑的阴影随时间转动。夜晚能看到冷色月光和暖色窗灯。": "Sunlight travels from east to west, moving shadows across valleys and buildings. Cool moonlight and warm windows appear at night.",
  "在 3D 地图中打开时间与天气，拖动时间条即可预览晨昏变化。": "Open Time & weather on the 3D map and drag the clock slider to preview sunrise or sunset.",

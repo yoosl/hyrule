@@ -41,6 +41,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -I -B -X utf8 tests/test_release_ci.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -B -X utf8 tests/test_release_cloud.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem src/web/*.js | ForEach-Object {
             node --check $_.FullName
             if ($LASTEXITCODE) { exit $LASTEXITCODE }

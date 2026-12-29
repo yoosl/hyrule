@@ -14,7 +14,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from ci_policy import advance, artifact_name, eligible, FLOW, merged, REPO, title, version, manifest_version
 from ci_build import changelog, plan_versions
-from ci_worker import Github, digest, package_build
+from ci_worker import Github, digest, marker, package_build
+from ci_cloud import Cloud
 import binary_delta as codec
 from ci_policy import FILES, DOCS
 
@@ -167,6 +168,8 @@ class Publisher(unittest.TestCase):
             v='v1.2.3'
             draft=dict(id=90,draft=True,prerelease=False,name='hyrule '+v,body='notes',
                        tag_name=v,target_commitish=self.sha)
+            draft['body']=marker(dict(version=v,sha=self.sha),88)
+            self.answers['git/matching-refs/tags/'+v]=[]
             self.answers['releases?per_page=100']=[draft]
             self.answers['releases/90']=draft
             def asset(p):
@@ -174,24 +177,32 @@ class Publisher(unittest.TestCase):
             remote=[asset(d/'a.bin')]
             self.answers['releases/90/assets?per_page=100']=remote
             meta=dict(version=v,sha=self.sha,pr=1)
-            self.worker.call=Mock()
+            cloud=object.__new__(Cloud)
+            cloud.api=self.worker.api
+            cloud.call=Mock()
+            job=dict(source=meta,artifact=88,draft=90,baseline='v1.2.2')
+            items={p.name:(p.stat().st_size,digest(p)) for p in d.iterdir()}
             remote[0]['digest']='wrong'
-            with self.assertRaises(ValueError):self.worker.publish(d,meta)
-            self.worker.call.assert_not_called()
+            with self.assertRaises(ValueError):cloud.complete(job,d,items)
+            cloud.call.assert_not_called()
             remote[0]=asset(d/'a.bin')
             def respond(*args,**kwargs):
                 if args[1]=='upload':
                     self.assertEqual(args[5:],(d/'latest.json',))
                     remote.append(asset(d/'latest.json'))
                 else:
-                    self.assertEqual(args[1],'edit')
+                    self.assertEqual(args[:3],('api','--method','PATCH'))
+                    request=json.loads(args[-1].read_bytes())
+                    self.assertEqual(request,dict(body='notes',draft=False,make_latest='true'))
+                    draft['body']=request['body']
+                    self.answers['commits/'+v]=dict(sha=self.sha)
                     self.assertEqual(len(remote),2)
                     draft['draft']=False
                     self.answers['releases/latest']['tag_name']=v
-            self.worker.call.side_effect=respond
-            self.worker.publish(d,meta)
+            cloud.call.side_effect=respond
+            cloud.complete(job,d,items)
             self.assertFalse(draft['draft'])
-            with self.assertRaises(ValueError):self.worker.publish(d,meta)
+            with self.assertRaises(ValueError):cloud.complete(job,d,items)
 
 
 if __name__=='__main__':

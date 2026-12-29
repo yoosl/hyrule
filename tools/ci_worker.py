@@ -9,7 +9,7 @@ sys.path.insert(0,str(HOME))
 if HOME.name=='tools':
     sys.path.insert(0,str(HOME.parent/'src'))
 import binary_delta
-from ci_policy import (DOCS, FILES, FLOW, REPO, SHA, advance, artifact_name, eligible,
+from ci_policy import (APPROVAL, ASSEMBLY, CLOUD_FILES, DOCS, FILES, FLOW, REPO, SHA, advance, artifact_name, eligible,
                        merged, require, version, manifest_version)
 
 ACTIVE='atlas-release.json'
@@ -113,34 +113,55 @@ def add_delta(data, dest, previous, program):
     LOG.info('Verified binary patch %d bytes, target %d bytes',len(patch),program.stat().st_size)
 
 
-def package_build(source,meta,changed,issued,cfg,preview,previous=None):
-    v=meta['version']
-    name='hyrule-'+v
-    wire=manifest_version(v)
-    exe='hyrule-'+wire+'.exe'
-    dest=source/'assets'
-    dest.mkdir()
-    inputs={'program':source/exe}
+def manifest(source,meta,changed,issued,base):
+    """Describe trusted inputs without copying the 260 MiB of shared data."""
+    wire=manifest_version(meta['version'])
+    inputs={'program':source/('hyrule-'+wire+'.exe')}
     for key in FILES:
-        inputs[key]=(source/'data' if key in changed else HOME/'base')/key
+        inputs[key]=(source/'data' if key in changed else base)/key
     info={}
     for key,p in inputs.items():
         h=meta['program'] if key=='program' else meta['resources'][key]
         require(digest(p)==h,'Resource mismatch '+key)
         info[key]=dict(sha256=h,size=p.stat().st_size)
-        obj=dest/(h+'.bin')
-        if not obj.exists():
-            shutil.copyfile(p,obj)
-        require(digest(obj)==h,'Object copy mismatch')
     require(issued<=time.time()+600 and issued+180*86400>time.time(),'Stale build')
     data=dict(brand='hyrule',product='totk-atlas-win-x64',format=1,version=wire,
               issued=issued,expires=issued+180*86400,notes=meta['notes'],files=info)
     data['entryHashes']={k:digest(source/k) for k in (LAUNCHER,'更新日志.md','使用说明.md')}
+    return data,inputs
+
+
+def prepare(source,meta,changed,issued,cfg,preview,previous):
+    dest=source/'handoff'
+    dest.mkdir()
+    data,inputs=manifest(source,meta,changed,issued,HOME/'base')
     add_delta(data,dest,previous,inputs['program'])
     signed=sign(jsonbytes(data),source,cfg,preview)
+    require(len(signed)<=131072,'Update manifest too large')
     (dest/'latest.json').write_bytes(signed)
-    # Use only packaging code installed alongside this worker, never code from the candidate.
+    return dest,data,inputs
+
+
+def package_build(source,meta,changed,issued,cfg,preview,previous=None):
+    # Retain the standalone smoke test. Production signing never builds archives.
+    require(preview,'Full local packaging is only available for test signatures')
+    dest,data,inputs=prepare(source,meta,changed,issued,cfg,True,previous)
+    return assemble(source,meta,changed,dest,data,inputs)
+
+
+def assemble(source,meta,changed,dest,data,inputs):
     from release_archives import full_zip,update_zip
+    v=meta['version']
+    name='hyrule-'+v
+    wire=data['version']
+    info=data['files']
+    signed=(dest/'latest.json').read_bytes()
+    for k,p in inputs.items():
+        h=info[k]['sha256']
+        obj=dest/(h+'.bin')
+        if not obj.exists():
+            shutil.copyfile(p,obj)
+        require(digest(obj)==h,'Object copy mismatch')
     full=name+'.zip'
     update=name+'-update.zip'
     full_zip(dest/full,source/LAUNCHER,signed,info,inputs,{n:source/n for n in DOCS},wire)
@@ -159,6 +180,46 @@ def package_build(source,meta,changed,issued,cfg,preview,previous=None):
                   *[f'- {k}  {digest(dest/k)}' for k in (full,update)]])
     (source/'Release.md').write_text('\n'.join(notes)+'\n','utf8',newline='\n')
     return dest
+
+
+def marker(meta,artifact_id):
+    return 'Hyrule assembly pending · {} · {} · {}'.format(meta['version'],meta['sha'],artifact_id)
+
+
+def draft_ok(draft,meta,artifact_id):
+    v=meta['version']
+    require(draft and draft['draft'] and not draft['prerelease'] and draft['tag_name']==v
+            and draft['target_commitish']==meta['sha'] and draft['name']=='hyrule '+v
+            and draft['body'].strip()==marker(meta,artifact_id),'Release conflict')
+
+
+def inventory(data,raw):
+    """Expected sizes and SHA-256 of every object other than the two archives."""
+    objects={f['sha256']+'.bin':(f['size'],f['sha256']) for f in data['files'].values()}
+    if 'delta' in data:
+        d=data['delta']
+        require(binary_delta.descriptor(data)==d and d is not None,'Invalid delta')
+        objects[d['sha256']+'.bin']=(d['size'],d['sha256'])
+    objects['latest.json']=(len(raw),hashlib.sha256(raw).hexdigest())
+    return objects
+
+
+def zip_names(v):
+    version(v)
+    return {'hyrule-'+v+s for s in ('.zip','-update.zip')}
+
+
+def validate_assets(assets,expected,unknown_archives=()):
+    # During resume only the cloud runner knows the hashes of the two ZIPs.
+    seen=set()
+    for a in assets:
+        n=a['name']
+        require(n not in seen and a['state']=='uploaded' and a['size']>0
+                and (n in unknown_archives or n in expected and
+                     (a['size'],a['digest'])==(expected[n][0],'sha256:'+expected[n][1])),
+                'Unexpected or damaged remote asset')
+        seen.add(n)
+    return seen
 
 
 class Github:
@@ -181,7 +242,10 @@ class Github:
             # Do not log temporary CDN locations, credentials or repository text.
             status=re.search(rb'HTTP [0-9]{3}',result.stderr)
             reason=status[0].decode() if status else 'connection, authentication or CLI error'
-            raise RuntimeError('GitHub '+args[0]+': '+reason)
+            verb=' '.join(args[:2]) if args[0]=='release' else args[0]
+            route=next((s.split('?')[0] for s in args if isinstance(s,str) and
+                        s.startswith('repos/'+REPO+'/')), '')
+            raise RuntimeError('GitHub '+verb+' '+route+' failed ('+reason+')')
         return result.stdout
 
     def api(self,path):
@@ -277,6 +341,13 @@ class Github:
             return None
         require(asset['size']==item['size'] and asset['digest']=='sha256:'+item['sha256'],
                 'Unexpected baseline program')
+        cache=HOME/'last-program.bin'
+        if (cache.is_file() and not cache.is_symlink() and cache.stat().st_size==item['size']
+                and digest(cache)==item['sha256']):
+            data=cache.read_bytes()
+            require(binary_delta.sha(data)==item['sha256'],'Cached baseline changed')
+            LOG.info('Reused verified baseline %s',tag)
+            return data
         data=fetch(asset,binary_delta.LIMIT,'prior.bin')
         LOG.info('Verified baseline asset for %s',tag)
         return data
@@ -285,62 +356,124 @@ class Github:
         releases=self.api('releases?per_page=100')
         return next((r for r in releases if r['tag_name']==v),None)
 
-    def publish(self,dest,meta):
+    def cloud_ref(self):
+        trusted=self.cfg['cloud']
+        require(set(trusted)==set(CLOUD_FILES),'Incomplete local cloud policy')
+        sha=self.api('git/ref/heads/main')['object']['sha']
+        require(SHA.fullmatch(sha),'Invalid assembly ref')
+        snapshot=self.api('git/trees/'+sha+'?recursive=1')
+        blobs={b['path']:b['sha'] for b in snapshot['tree']
+               if b['type']=='blob' and b['mode']=='100644'}
+        require(not snapshot['truncated'] and all(trusted[k]==blobs.get(k) for k in CLOUD_FILES),
+                'Cloud code changed. Review before updating local trust.')
+        return sha
+
+    def staging(self,meta,artifact_id):
         v=meta['version']
-        sha=meta['sha']
         require(version(v)>version(self.latest()),'Refusing an old or equal version')
-        sums={p.name:digest(p) for p in dest.iterdir()}
-        notes=dest.parent/'Release.md'
         draft=self.lookup(v)
         if not draft:
             tags=self.api('git/matching-refs/tags/'+v)
             require(not any(t['ref']=='refs/tags/'+v for t in tags),'Tag already exists')
-            self.call('release','create',v,'-R',REPO,'--target',sha,'--draft',
-                      '--title','hyrule '+v,'--notes-file',notes)
+            self.call('release','create',v,'-R',REPO,'--target',meta['sha'],'--draft',
+                      '--title','hyrule '+v,'--notes',marker(meta,artifact_id))
             for delay in (2,4,8):
                 time.sleep(delay)
                 draft=self.lookup(v)
                 if draft:break
-        require(draft and draft['draft'] and not draft['prerelease'] and draft['target_commitish']==sha
-                and draft['name']=='hyrule '+v
-                and draft['body'].replace('\r\n','\n').strip()==notes.read_text('utf8').strip(),
-                'Release conflict. Existing releases will not be replaced.')
-        path='releases/'+str(draft['id'])
-        def pending():
-            assets=self.api(path+'/assets?per_page=100')
-            have=set()
-            for item in assets:
-                n=item['name']
-                require(n in sums and n not in have and item['state']=='uploaded'
-                        and item['size']==(dest/n).stat().st_size and item['digest']=='sha256:'+sums[n],
-                        'Unexpected or damaged remote asset')
-                have.add(n)
-            return [dest/n for n in sums if n not in have]
-        missing=pending()
+        draft_ok(draft,meta,artifact_id)
+        return draft['id']
+
+    def assets(self,rid):
+        items=self.api('releases/'+str(rid)+'/assets?per_page=100')
+        require(len(items)<100,'Too many release assets')
+        return items
+
+    def handoff(self,dest,data,meta,a,ref,baseline):
+        v=meta['version']
+        expected=inventory(data,(dest/'latest.json').read_bytes())
+        small={'latest.json'}
+        if 'delta' in data:
+            small.add(data['delta']['sha256']+'.bin')
+        require({p.name for p in dest.iterdir()}==small,'Unexpected local upload')
+        for n in small:
+            p=dest/n
+            require(not p.is_symlink() and (p.stat().st_size,digest(p))==expected[n],
+                    'Signing output changed')
+        require(baseline==self.latest() and ref==self.cloud_ref(),'Source or baseline moved')
+        rid=self.staging(meta,a['id'])
+        have=validate_assets(self.assets(rid),expected,zip_names(v))
+        missing=[dest/n for n in sorted(small-have)]
         if missing:
-            self.call('release','upload',v,'-R',REPO,*missing,timeout=1800)
-            time.sleep(3)
-        require(not pending() and self.api(path)['draft'] and version(v)>version(self.latest()),
-                'Release changed before publication')
-        self.call('release','edit',v,'-R',REPO,'--draft=false','--latest=true')
-        time.sleep(4)
-        require(not self.api(path)['draft'] and self.latest()==v and not pending(),
-                'Check published release and Latest')
-        LOG.info('Published %s, PR %s, %s assets',v,meta['pr'],len(sums))
+            self.call('release','upload',v,'-R',REPO,*missing,timeout=600)
+            time.sleep(2)
+        require(small<=validate_assets(self.assets(rid),expected,zip_names(v)),'Upload incomplete')
+        draft_ok(self.api('releases/'+str(rid)),meta,a['id'])
+        # A signed authorization is scoped to one draft, artifact, main commit and predecessor.
+        ticket=dict(kind=APPROVAL,repo=REPO,ref=ref,baseline=baseline,draft=rid,
+                    artifact=a['id'],digest=a['digest'],manifest=expected['latest.json'][1],
+                    source={k:meta[k] for k in ('version','sha','run','attempt','pr','preview')},
+                    workflow_id=self.cfg['workflow_id'],workflow=self.cfg['workflow'])
+        approval=sign(jsonbytes(ticket),dest.parent,self.cfg,False)
+        encoded=base64.b64encode(approval).decode('ascii')
+        require(len(encoded)<8192,'Approval too large')
+        response=self.call('api','--method','POST','-H','X-GitHub-Api-Version: 2026-03-10',
+            'repos/'+REPO+'/actions/workflows/'+ASSEMBLY.split('/')[-1]+'/dispatches',
+            '-f','ref=main','-f','inputs[approval]='+encoded)
+        run_id=json.loads(response or b'{}').get('workflow_run_id')
+        LOG.info('Delegated %s to cloud run %s: %d attachment bytes, %d approval bytes',
+                 v,run_id,sum(p.stat().st_size for p in missing),len(encoded))
+        self.wait_for_release(rid,v,meta['sha'],expected,run_id)
+
+    def wait_for_release(self,rid,v,sha,expected,run_id):
+        # Completion is verified against the release itself, even on older APIs returning 204.
+        for _ in range(120):
+            time.sleep(15)
+            state=self.api('releases/'+str(rid))
+            if not state['draft']:
+                require(not state['prerelease'] and state['tag_name']==v and self.latest()==v
+                        and self.api('commits/'+v)['sha']==sha,'Wrong published tag or Latest')
+                items=self.assets(rid)
+                zips=zip_names(v)
+                require(validate_assets(items,expected,zips)==set(expected)|zips,'Missing release assets')
+                for obj in items:
+                    if obj['name'] in zips:
+                        h=obj['digest'].removeprefix('sha256:')
+                        require(SHA.fullmatch(h) and obj['name']+'  '+h in state['body'],
+                                'Published archive digest mismatch')
+                LOG.info('Confirmed cloud publication %s, %d assets',v,len(items))
+                return
+            if run_id:
+                job=self.api('actions/runs/'+str(int(run_id)))
+                require(job['status']!='completed' or job['conclusion']=='success',
+                        'Assembly failed. Check the cloud run before retrying.')
+        raise TimeoutError('Assembly still pending. Check the cloud run.')
 
     def handle(self,a,preview=False):
         expected=self.check_source(a,preview)
+        if not preview:
+            ref=self.cloud_ref()
+            baseline=self.latest()
+            require(advance(baseline,base64.b64decode(self.api(
+                'contents/VERSION?ref='+expected['sha'])['content']).decode().strip())==expected['version'],
+                'Invalid predecessor')
         issued=int(dt.datetime.fromisoformat(a['created_at']).timestamp())
         with tempfile.TemporaryDirectory(dir=HOME,prefix='work-') as tmp:
             work=Path(tmp)
             self.download(a,work/'download.zip')
             meta,changed=unpack(work/'download.zip',work,expected,self.cfg)
-            previous=self.previous_program(work,meta['version']) if not preview else None
-            dest=package_build(work,meta,changed,issued,self.cfg,preview,previous)
-            LOG.info('Checked build %s, %s, %d assets, %d changed resources, preview=%s',
-                     meta['run'],meta['version'],len(list(dest.iterdir())),len(changed),preview)
-            if not preview:
-                self.publish(dest,meta)
+            if preview:
+                package_build(work,meta,changed,issued,self.cfg,True)
+                LOG.info('Checked offline preview %s',meta['version'])
+                return
+            previous=self.previous_program(work,meta['version'])
+            dest,data,inputs=prepare(work,meta,changed,issued,self.cfg,False,previous)
+            self.handoff(dest,data,meta,a,ref,baseline)
+            # Keep a single inert copy only after successful delivery. Never execute this file.
+            try:
+                os.replace(inputs['program'],HOME/'last-program.bin')
+            except OSError:
+                LOG.warning('Could not cache baseline. Next release will download it.')
 
     def poll(self,preview=None):
         if preview:

@@ -1,0 +1,51 @@
+name: Hyrule release assembly
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: Signed authorization from the local publisher
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: hyrule-release-assembly
+  queue: max
+
+jobs:
+  assemble:
+    if: >-
+      github.repository == 'yoosl/hyrule' && github.ref == 'refs/heads/main' &&
+      github.actor == 'yoosl' && github.triggering_actor == 'yoosl'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /data/
+            /src/release-public.xml
+            /src/binary_delta.py
+            /src/single_file.py
+            /tools/ci_policy.py
+            /tools/ci_worker.py
+            /tools/ci_cloud.py
+            /tools/release_archives.py
+            /versions/v1.0.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify signed handoff, assemble and publish the approved draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HYRULE_APPROVAL: ${{ inputs.approval }}
+        run: python -I -B -X utf8 tools/ci_cloud.py
