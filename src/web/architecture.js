@@ -1,11 +1,11 @@
 // Project both the ground and buildings into the same light-space. The shadow
 // atlas snaps to a world grid, independent of the camera's rotation.
-const sunProject=`
+const sunProject=lightUniforms+`
  vec3 lightPoint(vec3 point,vec3 box){
-   vec2 uv=(point.xz+vec2(.72,.48)*(point.y-155.)-box.xy)/box.z+.5;
+   vec2 uv=(point.xz+castSlope*(point.y-155.)-box.xy)/box.z+.5;
    return vec3(uv,.80-point.y/1440.);
  }`
-const sunShadow=sunProject+`
+const sunShadow=sunProject+lightPalette+`
  uniform highp sampler2DShadow shadows;
  uniform vec3 shadowCenter;
  float daylight(vec3 point){
@@ -21,7 +21,7 @@ const sunShadow=sunProject+`
        texture(shadows,uv+vec3(px,0.))+texture(shadows,uv-vec3(px,0.))+
        texture(shadows,uv+vec3(px.x,-px.y,0.))+texture(shadows,uv-vec3(px.x,-px.y,0.)));
    }
-   return 1.-.37*(1.-exposure)*(1.-smoothstep(.43,.499,extent));
+   return 1.-tone.w*(1.-exposure)*(1.-smoothstep(.43,.499,extent));
  }`
 function makeArchitecture(gl,quality){
  const prog=gl.createProgram(),vao=gl.createVertexArray(),buffer=gl.createBuffer()
@@ -86,7 +86,7 @@ function makeArchitecture(gl,quality){
       if(dot(baked,geom)<0.)baked=-baked;
       n=normalize(mix(geom,baked,.81));
     }
-    vec3 sun=normalize(vec3(-.72,1.,-.48));
+    vec3 sun=lightDir();
     float diffuse=max(0.,dot(n,sun));
     float sky=clamp(.55+.45*n.y,0.,1.);
     float light=daylight(p);
@@ -151,11 +151,21 @@ function makeArchitecture(gl,quality){
       c+=vec3(.32,.29,.21)*(pow(gloss,18.)+.31*rim);
     }else c*=1.+.064*grain;
     c=c*ao*light+vec3(.028,.041,.056)*(1.-sky)+vec3(.035,.052,.06)*rim;
-    if(kind==8.||(kind==2.&&base.g>.85))c=base*(1.02+.13*rim);
+    c=skyTint(c,diffuse*light);
+    // Keep the shrine's opaque jade core unlit. Only actual window panes
+    // and lamp materials receive a warm interior glow after sunset.
+    if(kind==2.&&base.r>.13&&base.g<.85&&abs(n.y)<.64){
+      float lit=.90+.075*noiseAt(p*.42);
+      c=mix(c,vec3(1.,.71,.32)*lit,tone.y);
+    }
+    if(kind==8.||(kind==2.&&base.g>.85)){
+      c=base*(1.02+.13*rim+tone.y*.075);
+    }
     outColor=vec4(c,1.);
   }`)
  gl.linkProgram(prog)
  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+ const lighting=bindMapLight(gl,prog)
  const uniforms=new Map()
  const loc=k=>{if(!uniforms.has(k))uniforms.set(k,gl.getUniformLocation(prog,k));return uniforms.get(k)}
  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
@@ -186,7 +196,7 @@ function makeArchitecture(gl,quality){
   gl.bindTexture(gl.TEXTURE_2D,empty)
   return false
  }
- function prepare(scene,terrain,cam,enabled){
+ function prepare(scene,terrain,cam,enabled,refresh){
   // Old three-area installations can still use their embedded triangle lists.
   const old=cityCells.length?null:scene
   if(old!==area){
@@ -195,13 +205,17 @@ function makeArchitecture(gl,quality){
    gl.bufferData(gl.ARRAY_BUFFER,old?old.mesh:0,gl.STATIC_DRAW)
    gl.bindVertexArray(null)
   }
-  cells=stream.plan(cam,enabled).slice()
-  if(area)cells.push({key:area.id,x:area.x,z:area.z,vao,groups:area.groups,count:area.mesh.byteLength/12})
+  if(refresh){
+   cells=stream.plan(cam,enabled).slice()
+   if(area)cells.push({key:area.id,x:area.x,z:area.z,vao,groups:area.groups,count:area.mesh.byteLength/12})
+  }
   const span=k>4?480:k>1.8?896:k>.69?1536:2560
   const snap=v=>Math.round(v*8/span)*span/8
   const anchor=cam.anchor-155
-  const box=[snap(cx+.72*anchor),snap(-cy+.48*anchor),span]
-  const target=quality!=='low'&&cells.length?box.join()+'|'+cells.map(t=>t.key).join():''
+  const [sx,sz]=cam.light.slope
+  const box=[snap(cx+sx*anchor),snap(-cy+sz*anchor),span]
+  // A change of sun direction also invalidates a stationary shadow map.
+  const target=quality!=='low'&&cells.length?[...box,sx,sz,...cells.map(t=>t.key)].join():''
   if(stamp!==target){
    stamp=target
    shadow=[0,0,0]
@@ -215,6 +229,7 @@ function makeArchitecture(gl,quality){
    }
    if(target&&shadowTarget()){
     gl.useProgram(prog)
+    lighting(cam.light)
     gl.bindTexture(gl.TEXTURE_2D,empty)
     gl.uniform1i(loc('shadows'),7);gl.uniform1i(loc('stoneNoise'),4)
     gl.viewport(0,0,dimension,dimension);gl.clear(gl.DEPTH_BUFFER_BIT)
@@ -239,6 +254,7 @@ function makeArchitecture(gl,quality){
   triangles=0
   if(!cells.length)return
   gl.useProgram(prog)
+  lighting(cam.light)
   gl.uniform1i(loc('sunlight'),0);gl.uniform1i(loc('shadows'),7);gl.uniform1i(loc('stoneNoise'),4)
   gl.uniform3fv(loc('shadowCenter'),shadow)
   gl.uniform4f(loc('rotation'),cam.c,cam.s,cam.a,cam.b)

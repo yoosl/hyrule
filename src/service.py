@@ -1,5 +1,5 @@
 """本机地图服务。游戏存档由 saves.py 只读打开，进度文件独立保存。"""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 import hashlib, json, os, re, secrets, sys, tempfile, threading, time, zipfile
@@ -10,9 +10,10 @@ from building_tiles import DISTRICTS
 from landscape_job import LandscapeJob, load_snapshot
 import quests
 from realtime import LiveTracker
+from environment import Environment
 from marker import MarkerFeed
 from first_run import FirstRun
-from phone import PhoneMap,public_point
+from phone import BrowserServer,PhoneMap,public_point
 from trails import Trails
 from navigation import Navigation
 from updates import Updates
@@ -132,9 +133,10 @@ class Resources:
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
         self.stripes = [files[f'hd/ground-{i}.zip'] for i in range(5)]
         self.set_landscape(load_snapshot(HOME, DATA))
-        web_files.update(landjob='landscape-job.js')
+        web_files.update(landjob='landscape-job.js',envjs='environment.js',windowdrag='window-drag.js',
+                         envicons='weather.js',envcss='environment.css')
         web_files.update(groundbuilder='ground-builder.js',cliffs='cliffs.js',groundstream='ground.js',shafts='shafts.js')
-        web_files.update(landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
+        web_files.update(daylightjs='daylight.js',landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
         web_files.update(reliefsurface='relief-surface.js',reliefjs='relief.js',reliefgl='relief-gl.js',reliefcss='relief.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
         web_files.update(sidebarjs='sidebar.js',sidebarcss='sidebar.css')
@@ -283,6 +285,7 @@ class Atlas:
         self.intro=FirstRun(home,self.monitor)
         self.tracking=Tracking(home,resources.items)
         self.live=LiveTracker()
+        self.environment=Environment(home)
         self.marker=MarkerFeed(self)
         self.trail=Trails(home)
         self.next_sample=0
@@ -318,10 +321,14 @@ class Atlas:
             result=self.monitor.get(choice)
             self.tracking.observe(result,self.monitor,choice)
             if 'active' in result:
+                group=self.monitor.last[2]['group']
+                if self.current is None or self.current[0][2]['group']!=group or self.current[0][0]!=choice:
+                    self.environment.reset(scope=group)
                 self.current=self.monitor.last,self.monitor.origin,result.get('position')
                 result['workScope']=self.tracking.baseline[0]
                 result['trail']=self.trail.bind(self.tracking.baseline[0],self.monitor.last)
             elif self.current and self.current[0][0]!=choice:
+                self.environment.reset()
                 self.current=None
                 self.trail.detach()
             return result
@@ -329,14 +336,16 @@ class Atlas:
     def phone_location(self):
         # Phone polls never select a profile, read saves or trigger game sampling.
         with self.lock:
+            scope=self.current[0][2]['group'] if self.current and self.tracking.options['realtime'] else None
+            extra=self.environment.public(scope)
             if self.current:
                 if self.tracking.options['realtime'] and self.last_fix:
                     when,choice,fix=self.last_fix
                     if choice==self.current[0] and time.monotonic()-when<2 and fix:
-                        return dict(source='live',point=public_point(fix))
+                        return dict(source='live',point=public_point(fix),**extra)
                 fallback=public_point(self.current[2])
-                if fallback:return dict(source='save',point=fallback)
-            return dict(source='wait',point=None)
+                if fallback:return dict(source='save',point=fallback,**extra)
+            return dict(source='wait',point=None,**extra)
 
     def player(self,background=False):
         with self.lock:
@@ -350,11 +359,13 @@ class Atlas:
                 return
             sample=self.live.sample(*self.current)
             point=sample.get('point') if sample.get('status')=='live' and sample.get('group')==self.current[0][2]['group'] else None
+            status='profile' if sample['status']=='live' and not point else sample['status']
+            self.environment.observe(self.live,self.current[0][2]['group'],status,now)
             self.last_fix=(now,self.current[0],point)
             self.next_sample=now+(.24 if sample['status']=='live' else 1.2)
             if recording:
                 self.trail.observe(sample,now)
-            return dict(sample,trailCursor=self.trail.cursor)
+            return dict(sample,trailCursor=self.trail.cursor,environment=self.environment.snapshot(now))
 
     def workplan(self,obj):
         if type(obj) is not dict or set(obj) not in ({'scope'},{'scope','gear','extra'}):
@@ -385,6 +396,13 @@ class Atlas:
         return obj
 
     def command(self,path,payload):
+        if path=='/environment':
+            with self.lock:
+                if payload is not None:
+                    self.environment.configure(payload,atomic_json)
+                if not self.tracking.options['realtime']:
+                    self.environment.reset('off')
+                return self.environment.report()
         if path=='/intro':return self.intro.handle(self,payload,atomic_json)
         if path=='/phone':return self.phone.command(payload)
         if path=='/landscape-job':return self.landscape_job.command(payload, self.choose)
@@ -490,6 +508,7 @@ class Atlas:
         if path=='/release-player':
             with self.lock:
                 self.current=None
+                self.environment.reset()
                 self.trail.detach()
                 self.live.close()
                 return {'ok':True}
@@ -499,6 +518,7 @@ class Atlas:
                 if not (result['options']['record'] and result['options']['realtime']):
                     self.trail.interrupt()
                 if not result['options']['realtime']:
+                    self.environment.reset('off')
                     self.live.close()
                 return result
         if path=='/prefs':
@@ -512,6 +532,7 @@ class Atlas:
                 result=self.monitor.select(mode,selection)
                 if result.get('ok'):
                     self.current=None
+                    self.environment.reset()
                     self.trail.detach()
                     self.live.close()
                     self.tracking.baseline=None
@@ -521,7 +542,7 @@ class Atlas:
             location=self.choose('export',Path.home()/'Documents')
             if not location:
                 return {'cancelled':True}
-            protected=(self.intro.path,self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.layers,self.theme,self.sidebar,self.home/'language.json',self.window_file,*self.navigation.files.values())
+            protected=(self.intro.path,self.updates.pref,HOME/'atlas-release.json',self.marks,self.tracking.path,self.environment.path,self.layers,self.theme,self.sidebar,self.home/'language.json',self.window_file,*self.navigation.files.values())
             if (location.suffix.casefold()!='.json' or location.is_symlink() or
                     location.resolve().is_relative_to(DATA.resolve()) or
                     any(location.resolve().is_relative_to((HOME/sub).resolve()) for sub in ('Update','Backup','UpdateFeed')) or
@@ -532,14 +553,12 @@ class Atlas:
             return {'ok':True}
         raise ValueError('操作不受支持。')
 
-class Server(ThreadingHTTPServer):
-    daemon_threads=True
-    allow_reuse_address=False
+class Server(BrowserServer):
     request_queue_size=64
     def __init__(self,atlas):
         self.atlas=atlas
         self.secret=secrets.token_urlsafe(32)
-        super().__init__(('127.0.0.1',0),Handler)
+        super().__init__('127.0.0.1',Handler)
         self.host='127.0.0.1:'+str(self.server_port)
         self.origin='http://'+self.host
         self.url=self.origin+'/#'+self.secret
@@ -552,6 +571,7 @@ class Server(ThreadingHTTPServer):
     def server_close(self):
         super().server_close()
         self.atlas.landscape_job.close()
+        self.atlas.live.close()
         self.atlas.phone.close()
         with self.atlas.lock:
             self.atlas.current=None
@@ -647,7 +667,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(app.assets.local_logs[lang])
         if not post and url.path=='/world' and not url.query:
             return self.send(app.assets.world)
-        if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief') and not url.query:
+        if not post and url.path in ('/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             return self.send(app.command(url.path,None))
         if not post and url.path=='/prefs':
             return self.send(app.preferences())
@@ -663,7 +683,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/intro','/phone','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief') and not url.query:
+        if post and url.path in ('/intro','/phone','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

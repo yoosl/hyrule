@@ -89,6 +89,7 @@ class FirstRun:
                 write(self.path,config)
                 if mode!='manual':app.monitor=mon
                 app.current=None
+                app.environment.reset()
                 app.trail.detach()
                 app.live.close()
                 app.tracking.baseline=None

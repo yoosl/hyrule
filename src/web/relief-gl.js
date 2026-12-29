@@ -18,6 +18,7 @@ function makeReliefRenderer(canvas,field,quality){
  }
  shader(gl.VERTEX_SHADER,`#version 300 es
  precision highp float;
+ ${lightUniforms}
  uniform highp sampler2D heights;
  uniform highp sampler2D samples;
  uniform bool fine;
@@ -77,20 +78,26 @@ function makeReliefRenderer(canvas,field,quality){
      grade=slab.w;
      return;
    }
-   // Sun in the northwest. Sample the horizon towards it so ridgelines
-   // cast soft shadows into neighbouring valleys as well as facing slopes.
+   // The height grid advances south. The gradient below uses north;
+   // convert the world light into that basis before taking the dot product.
    float dx=heightAt(p+ivec2(1,0))-heightAt(p-ivec2(1,0));
    float dy=heightAt(p-ivec2(0,1))-heightAt(p+ivec2(0,1));
    if(fine){dx*=float(subdivision);dy*=float(subdivision);}
    vec3 normal=normalize(vec3(-dx*scale.z,-dy*scale.z,20.));
    grade=smoothstep(13.,43.,length(vec2(dx,dy))*min(scale.z,1.45));
-   float diffuse=dot(normal,normalize(vec3(-.65,.48,.68)));
+   vec3 sun=lightDir();
+   vec3 key=tone.x>0.?vec3(sun.x,-sun.z,sun.y):normalize(vec3(-.65,.48,.68));
+   float diffuse=dot(normal,key);
    float horizon=0.;
+   float reach=max(length(castSlope),.001);
+   vec2 bearing=-castSlope/reach;
    for(int i=1;i<=32;i*=2){
-     float rise=heightAt(p-ivec2(i,(i*3+2)/4)*(fine?subdivision:1))-z;
-     horizon=max(horizon,rise*scale.z/(12.5*float(i)));
+     ivec2 ray=tone.x>0.?ivec2(round(bearing*float(i*(fine?subdivision:1)))):-ivec2(i,(i*3+2)/4)*(fine?subdivision:1);
+     float rise=heightAt(p+ray)-z;
+     horizon=max(horizon,rise*scale.z/(float(i)*(tone.x>0.?10.:12.5)));
    }
-   light=clamp(.79+.46*diffuse-.19*smoothstep(.55,1.4,horizon),.48,1.34);
+   float occlusion=tone.x>0.?smoothstep(.68,1.26,horizon*reach):smoothstep(.55,1.4,horizon);
+   light=clamp(.79+.46*diffuse-(.19-.08*tone.y)*occlusion,.48,1.34);
  }`)
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -140,7 +147,7 @@ function makeReliefRenderer(canvas,field,quality){
  // river edges and chasm ink belong to the horizontal paper, never to a wall.
  float grain(vec3 p){return textureLod(strata,p/64.,0.).r-.5;}
  ${shaftShader}
- vec3 stone(vec3 p,vec3 n,float side){
+ vec3 stone(vec3 p,vec3 n,float side,float exposure){
    float warp=grain(p/34.)*9.+grain(p/12.)*2.6;
    float bed=grain(vec3(p.xy*.046,(p.z+warp)*.23));
    float vein=grain(p*.13)+.46*grain(p*.38);
@@ -151,9 +158,9 @@ function makeReliefRenderer(canvas,field,quality){
    float snow=smoothstep(425.,700.,p.z+ledge*70.);
    rock=mix(rock,vec3(.51,.50,.437),snow);
    rock=mix(rock,vec3(.31,.276,.223)+ledge*.12,side*.72);
-   float facet=dot(n,normalize(vec3(-.66,-.48,.70)));
+   float facet=dot(n,tone.x>0.?lightDir().xzy:normalize(vec3(-.66,-.48,.70)));
    float sun=.80+.37*facet;
-   float shade=mix(.88*light+.095,sun,.28+.48*side);
+   float shade=mix(.88*exposure+.095,sun,.28+.48*side);
    return rock*(shade+.18*bed+.155*vein-.115*seam);
  }
  void main(){
@@ -181,14 +188,19 @@ function makeReliefRenderer(canvas,field,quality){
      vec3 wash=vec3(1.07,.95,.69)*(.12+.79*lum);
      c=mix(c,wash,.52+.48*stain);
    }
-   vec3 result=c*light+max(light-1.,0.)*.17;
+   // HCR1 faces contain baked northwest light. Reconstruct their moving
+   // component from the actual triangle instead of baking new terrain files.
+   float facing=dot(n,lightDir().xzy);
+   float exposure=light;
+   if(tone.x>0.&&(part<-.5||part>.5))exposure=mix(light,.79+.43*facing,.84);
+   vec3 result=c*exposure+max(exposure-1.,0.)*.17;
    if(cliff>.001){
-     vec3 rock=stone(p,n,side);
+     vec3 rock=stone(p,n,side,exposure);
      if(part<-.5){
        float band=grain(vec3(p.xy*.095,p.z*.52))+.52*grain(p*.37);
        float fissure=smoothstep(.19,.42,band);
        rock*=1.08+.205*band-.16*fissure;
-       rock*=.91+.12*light;
+       rock*=.91+.12*exposure;
      }
      result=mix(result,rock,cliff);
    }
@@ -218,12 +230,14 @@ function makeReliefRenderer(canvas,field,quality){
      vec3 edge=mix(vec3(.135,.045,.068),vec3(.50,.061,.079),smoothstep(-.27,.37,ridge));
      result=mix(result,edge,stain*.88);
    }
-   result*=daylight(vec3(mapUV.x-6000.,altitude,mapUV.y-5000.));
+   float shadow=daylight(vec3(mapUV.x-6000.,altitude,mapUV.y-5000.));
+   result=skyTint(result*shadow,max(0.,facing)*shadow);
    color=vec4(result,1.);
  }`)
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
+ const lighting=bindMapLight(gl,program)
  const loc=name=>gl.getUniformLocation(program,name)
  const detailLevel=loc('detailLevel'),grid=loc('grid'),rotation=loc('rotation'),center=loc('center'),scale=loc('scale')
  function texture(unit,name,target,filter){
@@ -281,7 +295,7 @@ function makeReliefRenderer(canvas,field,quality){
  gl.clearColor(0,0,0,0)
  if(gl.getError()!==gl.NO_ERROR){release();throw Error('Terrain textures')}
  const row=[0,5,15,35,75],pending=new Set(),failed=new Set()
- let wanted=new Set(),changed=true,last='',queued=[],stamp='',level=1,focusHeight=0
+ let wanted=new Set(),changed=true,last='',lastLight='',queued=[],stamp='',level=1,focusHeight=0
  let lastFrame=0,slow=0,fast=0,budgetScale=1
  function release(){
   live=false;clearTimeout(restTimer);buildings.release();chasms.release();cliffs.release()
@@ -405,7 +419,11 @@ function makeReliefRenderer(canvas,field,quality){
   }else focusHeight=cam.manual?.z??field.cameraHeight(cx,cy)
   cam.anchor=focusHeight
   const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight,landscape.revision,lod,buildings.revision,!!f].join()
-  if(key===last&&!changed)return
+  if(key===last&&cam.light.key===lastLight&&!changed)return
+  if(cam.light.key!==lastLight){
+   lighting(cam.light)
+   lastLight=cam.light.key
+  }
   if(detail!==resident||detail&&detail.uploaded!==detail.values){
    resident=detail
    if(detail){
@@ -427,7 +445,7 @@ function makeReliefRenderer(canvas,field,quality){
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh)
    gl.bufferData(gl.ARRAY_BUFFER,islandVertices,gl.STATIC_DRAW)
   }
-  buildings.prepare(prefs.models?area:null,program,cam,prefs.models&&k>=.18)
+  buildings.prepare(prefs.models?area:null,program,cam,prefs.models&&k>=.18,key!==last)
   chasms.prepare(cam,level)
   gl.uniform1i(loc('sharpen'),prefs.sharp?1:0)
   gl.uniform1i(loc('contours'),prefs.lines&&res>2.5&&detail?1:0)

@@ -215,7 +215,7 @@ class Game:
 
     def require_gameplay(self):
         # MainField is still loaded behind inventory, dialogue and map screens.
-        # Only the overlay needs this check. Keep map tracking independent.
+        # The overlay and environment use this check. Map tracking stays independent.
         manager=self.ptr(self.base+SCREEN_MGR_SLOT)
         count,entries=struct.unpack('<i4xQ',self.read(manager+8,16))
         if not 0<count<=1024:

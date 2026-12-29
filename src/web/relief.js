@@ -61,6 +61,7 @@ function reliefField(buffer){
 const relief=(()=>{
  const canvas=$('reliefCanvas'),toggle=$('reliefToggle'),tune=$('reliefTune'),panel=$('reliefPanel'),north=$('north')
  const initial={enabled:false,yaw:0,pitch:42}
+ const lights=makeLightCycle()
  let state={...initial},options={quality:'auto',gain:1,detail:true,models:true,sharp:true,lines:true},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
  let cos=1,sin=0,up=1,tilt=0,blockMenu=false,reset=null,manual=null
  try{Object.assign(options,prefs(null,'/relief'))}catch{}
@@ -246,13 +247,29 @@ const relief=(()=>{
   if(state.enabled)fail('当前设备无法显示三维地形，已返回二维地图。')
   else gpu=null
  })
- function render(){
+ // A clock tick does not change the camera, label layout or navigation.
+ // If a map frame is already queued it will pick up the new light itself.
+ let lightFrame=0
+ function requestLight(){
+  if(lightFrame||!active())return
+  lightFrame=requestAnimationFrame(now=>{
+   lightFrame=0
+   if(!dirty&&active())render(now)
+  })
+ }
+ function setLighting(next,instant){
+  const moving=active()&&!instant&&!document.hidden&&motionEnabled('smooth')
+  if(lights.change(next,performance.now(),moving?360:0))requestLight()
+ }
+ function render(now=performance.now()){
   if(state.enabled&&!gpu&&!loading)load()
   syncUI()
-  if(!active()){manual=null;return false}
+  if(!active()){manual=null;lights.settle();return false}
   if(flight||forceFit||manual&&(manual.x!==cx||manual.y!==cy))manual=null
   try{
-   gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual})
+   const light=lights.value(now)
+   gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual,light})
+   if(lights.moving)requestLight()
    return true
   }catch{fail('当前设备无法显示三维地形，已返回二维地图。');return false}
  }
@@ -277,6 +294,7 @@ const relief=(()=>{
   return !!reset
  }
  function showPanel(on){
+  if(!on)floatingPanels.reset(panel)
   panel.hidden=!on
   tune.setAttribute('aria-expanded',String(on))
   if(on){landJob.draw();syncUI()}
@@ -316,6 +334,7 @@ const relief=(()=>{
  tune.onclick=()=>showPanel(panel.hidden)
  $('reliefClose').onclick=()=>{showPanel(false);tune.focus({preventScroll:true})}
  $('reliefReset').onclick=()=>ease(true)
+ $('reliefTime').onclick=()=>{showPanel(false);environment.open()}
  $('reliefPan').onclick=()=>setMode(false)
  $('reliefOrbit').onclick=()=>setMode(true)
  north.title='恢复正北';north.setAttribute('aria-label','恢复正北')
@@ -408,5 +427,6 @@ const relief=(()=>{
  }
  return {get active(){return active()},get surface(){return surface()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||landscape.busy},
   get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get orbiting(){return !!orbit},get camera(){return {...state}},
-  obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,render,step,down,move,end,showPanel}
+  get lighting(){return lights.key},get fading(){return !!lightFrame||lights.moving},
+  obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
 })()

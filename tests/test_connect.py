@@ -12,7 +12,7 @@ BASE=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(BASE/'src'),str(BASE/'.build/deps')]
 from client import launch,wait_js
 from service import Atlas,Resources,language_at
-from phone import public_point
+from phone import BrowserServer,public_point
 
 def make(res,home):
     app=Atlas(res,home,lambda:(home/'empty',None,''))
@@ -20,6 +20,15 @@ def make(res,home):
     return app
 
 def run_http(res,tmp):
+    # Emulate a system assigning a WebView-restricted port on the first try.
+    class RetryServer(BrowserServer):
+        attempts=0
+        def server_bind(self):
+            super().server_bind()
+            self.attempts+=1
+            if self.attempts==1:self.server_port=1720
+    with RetryServer('127.0.0.1',None) as browser:
+        assert browser.attempts>=2 and browser.server_port!=1720
     app=make(res,tmp)
     assert app.intro.status()['first']
     assert not app.phone.server
@@ -59,7 +68,7 @@ def run_http(res,tmp):
         assert fetch('/position',Host='not-local')[0]==403
         assert fetch('/position',Origin='https://example.org')[0]==403
         assert fetch('/position',method='POST')[0]==405
-        for path in ['/state','/language','/desktop','/intro','/phone','/select','/prefs','/world','/trail','/guide/NormalArrow.webp']:
+        for path in ['/state','/language','/desktop','/intro','/environment','/phone','/select','/prefs','/world','/trail','/guide/NormalArrow.webp']:
             assert fetch(path)[0]==404,path
         assert fetch('/hd/ground/1_1.webp')[0]==200
         assert fetch('/image/tiles/sky/3/0_0.webp')[0]==200
@@ -73,8 +82,16 @@ def run_http(res,tmp):
         app.tracking.options['record']=False
         app.player(background=True)
         assert json.loads(fetch('/position')[1])==dict(source='live',point=dict(x=456,y=-400,h=8,l='sky',yaw=45))
+        original=app.command('/environment',None)['options']
+        preview=dict(original,kind='thunderRain',minute=1125)
+        app.command('/environment',dict(options=preview,preview=True))
+        reading=json.loads(fetch('/position')[1])['environment']
+        assert reading==dict(source='preview',status='preview',minute=1125,weather='thunderRain')
+        app.command('/environment',dict(options=dict(preview,share=False),preview=True))
+        assert 'environment' not in json.loads(fetch('/position')[1])
+        app.command('/environment',dict(options=original,preview=False))
         app.tracking.options['realtime']=False
-        assert json.loads(fetch('/position')[1])['source']=='save'
+        assert json.loads(fetch('/position')[1])==dict(source='save',point=public_point(saved))
         app.current=None
         assert app.command('/phone',dict(action='status'))['connected']
         old=app.phone.server
@@ -157,7 +174,8 @@ def run_ui(res,tmp):
             assert not app.phone.server
             click('#phoneOn')
             wait("$('phoneQR')?.naturalWidth>0")
-            sample={'source':'live','point':dict(x=-298.9,y=142.9,l='ground',h=18,yaw=132)}
+            sample={'source':'live','point':dict(x=-298.9,y=142.9,l='ground',h=18,yaw=132),
+                    'environment':dict(source='live',status='live',minute=1365,weather='clear')}
             app.phone.server.location=lambda:sample
             from System import Action
             from System.Drawing import Size
@@ -181,7 +199,8 @@ def run_ui(res,tmp):
                 const ok=k>before&&!following&&!goal
                 k=before;recenter();return ok
             })()""")
-            wait("drawn.length>0")
+            wait("drawn.length>0 && !$('mobileEnvironment').hidden && $('mobileEnvironment').innerText.includes('22:45')")
+            assert js("$('mobileEnvironment').querySelector('svg')!==null")
             capture('mobile')
             # Keep the icon in the default view, draw its name on explicit selection.
             assert js("""(()=>{
@@ -224,7 +243,12 @@ def run_ui(res,tmp):
                 click('#lang')
             wait("$('brand').textContent==='ハイラル大陸' && $('goalName').textContent.endsWith('の祠')")
             assert js("document.querySelector('.bar').scrollWidth<=document.querySelector('.bar').clientWidth+1")
+            wait("$('mobileEnvironment').innerText.includes('晴れ')")
             capture('mobile-ja')
+            sample['environment']=dict(source='held',status='paused',minute=0,weather='snow')
+            wait("$('mobileEnvironment').innerText.includes('一時停止') && $('mobileEnvironment').innerText.includes('00:00')")
+            sample.pop('environment')
+            wait("$('mobileEnvironment').hidden")
             click('#lookup')
             js("$('query').value='監視砦';$('query').oninput()")
             wait("$('matches').innerText.includes('監視砦')")

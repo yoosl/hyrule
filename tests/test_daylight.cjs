@@ -1,0 +1,52 @@
+// Pure lighting math. The WebView acceptance test checks actual framebuffer pixels.
+const {readFileSync}=require('node:fs')
+const {join}=require('node:path')
+const {runInNewContext}=require('node:vm')
+const assert=require('node:assert/strict')
+const context={}
+runInNewContext(readFileSync(join(__dirname,'../src/web/daylight.js'),'utf8'),context)
+const {mapLight,makeLightCycle}=context
+const base={lighting:true,strength:100}
+const at=(minute,source='live',status=source,opts=base)=>mapLight({minute,source,status},opts)
+const fixed=at(720,'example')
+assert.equal(fixed.key,'fixed')
+assert.equal(at(0).key,at(0,'preview').key)
+for(const reason of ['paused','loading','shrine','interior','disconnected'])
+ assert.equal(at(525,'held',reason).key,at(525).key)
+for(const reason of ['version','profile','offline','off'])
+ assert.equal(at(525,'held',reason).key,fixed.key)
+assert.equal(at(null).key,fixed.key)
+assert.equal(at(900,'live','live',{lighting:false,strength:100}).key,fixed.key)
+for(const strength of [10,55,100]){
+ const light=m=>at(m,'live','live',{lighting:true,strength})
+ const length=m=>Math.hypot(...light(m).slope)
+ assert.ok(light(360).slope[0]<0&&light(1080).slope[0]>0)
+ assert.ok(length(360)>length(720)*4)
+ assert.equal(light(0).tone[1],strength/100)
+ assert.equal(light(720).tone[1],0)
+ assert.ok(light(360).tone[2]>.99*strength/100)
+ const values=m=>[...light(m).slope,...light(m).tone]
+ for(let m=0;m<1440;m++){
+  const v=values(m),next=values((m+1)%1440)
+  assert.ok(v.every(Number.isFinite)&&length(m)<2.57)
+  assert.ok(v.every((n,i)=>Math.abs(n-next[i])<.03),'Lighting discontinuity at '+m)
+ }
+}
+const cycle=makeLightCycle()
+assert.ok(cycle.change(at(1435),0,0))
+assert.equal(cycle.value(0).key,at(1435).key)
+assert.ok(cycle.change(at(0),200,360))
+assert.equal(cycle.change(at(0,'held','paused'),220,360),false)
+assert.equal(cycle.value(390).tone[1],1)
+assert.equal(cycle.value(590).key,at(0).key)
+assert.equal(cycle.moving,false)
+cycle.change(at(720),1000,360)
+const mid=cycle.value(1180)
+assert.ok(mid.tone[1]>0&&mid.tone[1]<1)
+cycle.change(at(360),1180,360)
+assert.deepEqual(cycle.value(1180),mid)
+cycle.settle()
+assert.equal(cycle.moving,false)
+assert.equal(cycle.value(2000).key,at(360).key)
+assert.equal(cycle.value(2000000).key,at(360).key)
+console.log('PASS 24-hour lighting, east/west shadows, midnight, pause, preview, fixed mode and interrupted fades')

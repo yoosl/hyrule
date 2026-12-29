@@ -1,4 +1,13 @@
 {
+ "时间与天气、3D 昼夜光照和可拖动窗口": "Time and weather, 3D lighting and movable windows",
+ "日光从东方移向西方，山谷和建筑的阴影随时间转动。夜晚能看到冷色月光和暖色窗灯。": "Sunlight travels from east to west, moving shadows across valleys and buildings. Cool moonlight and warm windows appear at night.",
+ "在 3D 地图中打开时间与天气，拖动时间条即可预览晨昏变化。": "Open Time & weather on the 3D map and drag the clock slider to preview sunrise or sunset.",
+ "昼夜效果可调节强度或关闭。地图标记、地名和导航路线始终保持原有颜色。": "Adjust the lighting intensity or turn it off. Markers, names and routes retain their usual colors.",
+ "「时间与天气」居中打开。拖动带六点手柄的标题栏可移动窗口，双击即可复位。": "Time & weather opens in the center. Drag a title bar with a six-dot grip to move the window or double-click it to reset its position.",
+ "游戏时间与天气": "Game time and weather",
+ "地图现在显示游戏时钟和玩家所在地的天气。点击时间天气组件即可查看详情。": "The map shows game time and weather at your location. Select the clock for details.",
+ "在设置中心可以分别开关时间与天气同步，也可以手动预览不同的时刻和天气。": "Turn each sync option on or off in Settings, or preview another time and weather.",
+ "手机地图可共享当前读数。暂停、切换场景或离线时，组件会标明数据状态。": "The mobile map can share readings. The display flags paused, loading and offline states.",
  "一键生成完整 3D 地图": "Build the full 3D map in one click",
  "在地表点击「3D」，选择「一键生成」，即可用自己的游戏数据生成建筑、精细地形、岩壁和深穴。无需安装开发工具。": "On the Surface, select 3D and choose Build map. Use your own game data to add buildings, detailed terrain, cliffs and chasms without installing developer tools.",
  "自动查找本机游戏，也可以手动选择游戏目录。首次生成会下载约 56 MiB 的工具，游戏数据始终留在本机。": "The app looks for the game automatically. You can also select its folder. The first build downloads about 56 MiB of tools. Your game data stays on your PC.",

@@ -68,7 +68,7 @@ html[lang="en"] .samplePlaces{grid-template-columns:repeat(3,1fr)}
 html[lang="en"] .detailFlags button{white-space:normal;overflow-wrap:anywhere}
 @container (max-width:220px){.samplePlaces{grid-template-columns:1fr}}
 .samplePlaces button:hover,.detailFlags button:hover{border-color:var(--jade);color:var(--jade)}
-#reliefReset{margin-top:10px;width:100%;gap:7px;min-height:36px}
+#reliefTime,#reliefReset{margin-top:10px;width:100%;gap:7px;min-height:36px}
 .reliefHeading{margin:20px 0 4px;color:var(--jade)}
 #reliefSettings{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center}
 .reliefHelp{margin-top:10px}

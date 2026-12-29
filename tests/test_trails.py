@@ -92,7 +92,7 @@ class FootprintTest(unittest.TestCase):
             app.trail.bind('a',current)
             app.current=(current,'测试目录',None)
             point=dict(x=200,y=300,l='ground')
-            app.live=SimpleNamespace(sample=lambda *_:dict(status='live',point=point,group='p1'),close=lambda:None)
+            app.live.sample=lambda *_:dict(status='live',point=point,group='p1')
             with Server(app) as server:
                 server.service_actions()
                 self.assertEqual(len(app.trail.read('live',0)['rows']),1)

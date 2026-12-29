@@ -23,6 +23,14 @@ header{top:max(14px,env(safe-area-inset-top))}
 #signal{color:var(--gold);font-size:13px;font-weight:600;white-space:nowrap}
 #signal b{height:8px;width:8px;background:currentColor;border-radius:100%;box-shadow:0 0 0 4px #ffe9b012}
 #signal.live{color:var(--aqua)}
+#mobileEnvironment:not([hidden]){
+ justify-self:center;display:flex;align-items:center;gap:9px;padding:5px 12px;font-size:13px;
+ color:#fff9ed;border:1px solid #ffdc9070;background:var(--sea);border-radius:9px;box-shadow:0 3px 15px #0004
+}
+#mobileEnvironment b{font-variant-numeric:tabular-nums;font-size:15px}
+#mobileEnvironment small{color:var(--aqua);font-size:12px;padding-left:8px;border-left:1px solid var(--line)}
+#mobileEnvironment svg{width:23px;height:23px;color:var(--gold)}
+@media(max-height:410px){#mobileEnvironment:not([hidden]){justify-self:start}}
 nav{justify-self:center;padding:3px;gap:1px}
 nav button{min-height:37px;min-width:74px;font-size:14px}
 aside{position:fixed;right:max(13px,env(safe-area-inset-right));bottom:calc(146px + var(--safe));padding:3px}
