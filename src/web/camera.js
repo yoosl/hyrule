@@ -68,7 +68,7 @@ const visits={back:[],ahead:[],batch:'',time:0}
 let viewTimer=0,viewSent='',viewReady=false
 function sceneState(){
  const a=atlasWorld
- return {x:cx,y:cy,l:layer,k,fit:forceFit,relief:relief.camera,mode:catalogMode,library,route,source,slot,state:$('state').value,
+ return {x:cx,y:cy,l:layer,k,fit:forceFit,relief:relief.camera,views:relief.views,mode:catalogMode,library,route,source,slot,state:$('state').value,
   onlyHere,favs,q:$('search').value.slice(0,240),exploring,category:a.category,worldQ:$('worldSearch').value.slice(0,240),
   here:a.here,expanded:[...a.expanded],page:a.page}
 }
@@ -104,7 +104,7 @@ function restoreScene(s,record=null){
  if(navState.tab)setNav('')
  navState.link=null
  const a=atlasWorld
- layer=s.l;relief.restore(s.relief);catalogMode=s.mode;library=s.library;source=s.source;slot=s.slot;route=s.route;onlyHere=s.onlyHere;favs=s.favs
+ layer=s.l;relief.restore(s.relief,s.views);catalogMode=s.mode;library=s.library;source=s.source;slot=s.slot;route=s.route;onlyHere=s.onlyHere;favs=s.favs
  $('search').value=s.q;$('state').value=s.state
  $('worldSearch').value=s.worldQ;a.category=s.category;a.here=s.here;a.expanded=new Set(s.expanded);a.page=s.page
  if(record){
@@ -178,10 +178,6 @@ function startView(){
   navState.restored=true
   restoreScene(view.scene)
   if(tracking.follow){motion.paused=true;updatePlayerDock()}
- }
- if(sessionStorage.getItem('openLandscape')){
-  layer='ground'
-  relief.restore({...relief.camera,enabled:true})
  }
  viewReady=true
 }

@@ -44,7 +44,7 @@ options=['--noconfirm','--windowed','--onefile','--noupx','--name',name,
          '--icon',str(ROOT/'data/compass.ico'),'--log-level','WARN',
          '--version-file',str(resource),
          '--distpath',str(WORK/'out'),
-         '--paths',str(DEPS),'--paths',str(ROOT/'src')]
+         '--paths',str(DEPS),'--paths',str(ROOT/'tools/landscape'),'--paths',str(ROOT/'src')]
 for mod in ('webview.platforms.edgechromium','webview.platforms.winforms','clr','pythonnet','clr_loader'):
     options+=['--hidden-import',mod]
 for mod in ('webview','pythonnet','clr_loader'):

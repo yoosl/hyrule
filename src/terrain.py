@@ -15,14 +15,14 @@ HEADER = struct.pack('<4I', 100, 100, 0, 0)
 SIZE = 80016
 
 
-def entries(folder):
+def entries(folder, pattern=ENTRY):
     index = folder/'index.json'
     limit = 64 << 20
     if index.stat().st_size > limit:
         raise ValueError('Oversized index')
     with index.open('rb') as f:
         table = {}
-        for match in ENTRY.finditer(f.read(limit)):
+        for match in pattern.finditer(f.read(limit)):
             x, y, offset, size = map(int, match.groups())
             if x >= 12 or y >= 10 or (x, y) in table or not 0 < size <= SIZE + 1024:
                 raise ValueError('Invalid surface entry')
@@ -59,9 +59,9 @@ def unpack_grid(blocks):
     return grid.tobytes()
 
 
-def read_surface(folder):
+def read_grid(folder, pattern, decode):
     import zstandard as zs
-    table = entries(folder)
+    table = entries(folder, pattern)
     with (folder/'romfs.bin').open('rb') as stream:
         bank = zs.ZstdDecompressor().decompress(_member(stream, folder, DICTIONARY))
         codecs = {}
@@ -78,7 +78,11 @@ def read_surface(folder):
                         or info.dict_id not in codecs):
                     raise ValueError('Unsupported height frame')
                 yield x, y, codecs[info.dict_id].decompress(frame, max_output_size=SIZE)
-        return unpack_grid(blocks())
+        return decode(blocks())
+
+
+def read_surface(folder):
+    return read_grid(folder, ENTRY, unpack_grid)
 
 
 class Surface:

@@ -1,10 +1,11 @@
 // The map's height grid contains absent samples as well as distant cave floors.
 // Rebuild the lip before filtering. The floor is represented by a separate mesh,
 // so centering the map never follows a bad sample hundreds of metres down.
-const shafts=openings.map(([name,x,z,base,profile],row)=>{
+function indexShafts(){return openings.map(([name,x,z,base,profile],row)=>{
  const max=Math.max(...profile),well=name.startsWith('Well_')
  return {name,x,z,base,profile,row,max,well}
-})
+})}
+const shafts=indexShafts()
 function shoreUpMouths(values){
  for(const {x,z,base,max,name,well} of shafts){
   if(well||name==='CentralHyrule_0004')continue

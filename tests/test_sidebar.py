@@ -56,6 +56,7 @@ def check():
             wait("!window.beforeReload && typeof viewReady!=='undefined' && viewReady && desk.ready && atlasWorld.loaded")
         try:
             wait("viewReady && desk.ready && atlasWorld.loaded && document.querySelector('.mk')")
+            assert js("$('syncBar').getBoundingClientRect().top>=$('side').querySelector('header').getBoundingClientRect().bottom+4")
             oldsize=win.native.ClientSize
             js_dpi=js('devicePixelRatio')
             print('Initial viewport',js("[innerWidth,innerHeight,devicePixelRatio,w,$('side').offsetWidth]"))

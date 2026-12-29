@@ -62,8 +62,11 @@ class Navigation:
 
     def check_relief(self,obj):
         require(type(obj) is dict)
-        switches=('sharp','detail','lines','models')
-        fields(obj,'quality gain '+' '.join(key for key in switches if key in obj))
+        switches=('sharp','detail','lines','models','depthDetail','depthBuildings','depthRocks')
+        fields(obj,'quality gain '+' '.join(key for key in (*switches,'brightness') if key in obj))
+        if 'brightness' in obj:
+            require(type(obj['brightness']) is int)
+            number(obj['brightness'],60,150)
         for key in switches:
             if key in obj:require(type(obj[key]) is bool)
         require(obj['quality'] in ('auto','low','medium','high','ultra'))
@@ -78,13 +81,27 @@ class Navigation:
         require(obj['remember'])
         keys='x y l k fit mode library route source slot state onlyHere favs q exploring category worldQ here expanded page'
         require(type(s) is dict)
-        if 'relief' in s:
-            keys+=' relief'
-            v=s['relief']
-            fields(v,'enabled yaw pitch')
+        def camera(v, allow_center=False):
+            has_center=allow_center and type(v) is dict and 'center' in v
+            fields(v,'enabled yaw pitch'+(' center' if has_center else ''))
             require(type(v['enabled']) is bool)
             number(v['yaw'],-180,180)
             number(v['pitch'],12,90)
+            if has_center:
+                center=v['center']
+                fields(center,'x y k fit')
+                number(center['x'],-6000,6000)
+                number(center['y'],-5000,5000)
+                number(center['k'],.001,9)
+                require(type(center['fit']) is bool)
+        if 'relief' in s:
+            keys+=' relief'
+            camera(s['relief'])
+        if 'views' in s:
+            keys+=' views'
+            fields(s['views'],'ground depths')
+            for view in s['views'].values():
+                camera(view,True)
         fields(s,keys)
         position(s)
         number(s['k'],.001,9)

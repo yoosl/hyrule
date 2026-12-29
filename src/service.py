@@ -8,6 +8,9 @@ from saves import Monitor,automatic
 from map_icons import local_icons
 from building_tiles import DISTRICTS
 from landscape_job import LandscapeJob, load_snapshot
+from depths import Depths
+from underworld import UnderworldJob
+from model_library import ModelLibrary
 import quests
 from realtime import LiveTracker
 from environment import Environment
@@ -133,7 +136,7 @@ class Resources:
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
         self.stripes = [files[f'hd/ground-{i}.zip'] for i in range(5)]
         self.set_landscape(load_snapshot(HOME, DATA))
-        web_files.update(landjob='landscape-job.js',envjs='environment.js',windowdrag='window-drag.js',
+        web_files.update(depthbuilder='depth-builder.js',depthjob='depth-job.js',depthstream='depth-stream.js',deepmodels='depth-models.js',depthsjs='depths.js',landjob='landscape-job.js',envjs='environment.js',windowdrag='window-drag.js',
                          envicons='weather.js',envcss='environment.css')
         web_files.update(groundbuilder='ground-builder.js',cliffs='cliffs.js',groundstream='ground.js',shafts='shafts.js')
         web_files.update(daylightjs='daylight.js',landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
@@ -144,6 +147,7 @@ class Resources:
         web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
         parts={k:(WEB/v).read_text('utf8') for k,v in web_files.items()}
         self.terrain_builder=parts['groundbuilder'].encode('utf8')
+        self.depth_builder=parts['depthbuilder'].encode('utf8')
         adventure,self.lookup['quests']=quests.catalog(WEB)
         self.local_logs={}
         parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)),landstate=self.landstate)
@@ -271,6 +275,9 @@ class Atlas:
     def __init__(self,resources,home,discover=None,*,update_source=''):
         self.assets=resources
         self.landscape_job=LandscapeJob(resources, HOME, DATA)
+        self.depths=Depths(HOME, DATA)
+        self.underworld=UnderworldJob(HOME,DATA,self.depths)
+        self.model_library=ModelLibrary(self,HOME,DATA)
         self.home=home
         self.marks=home/'手动进度.json'
         self.layers=home/'地图分类.json'
@@ -405,7 +412,10 @@ class Atlas:
                 return self.environment.report()
         if path=='/intro':return self.intro.handle(self,payload,atomic_json)
         if path=='/phone':return self.phone.command(payload)
-        if path=='/landscape-job':return self.landscape_job.command(payload, self.choose)
+        if path=='/map-models':return self.model_library.command(payload, self.choose)
+        if path=='/depth-detail':return self.model_library.legacy('depths',payload,self.choose)
+        if path=='/depths':return self.model_library.legacy('base',payload,self.choose)
+        if path=='/landscape-job':return self.model_library.legacy('ground',payload,self.choose)
         if path=='/updates':
             return self.updates.command(payload)
         if path=='/workplan':
@@ -570,7 +580,9 @@ class Server(BrowserServer):
 
     def server_close(self):
         super().server_close()
+        self.atlas.underworld.close()
         self.atlas.landscape_job.close()
+        self.atlas.model_library.tools.close()
         self.atlas.live.close()
         self.atlas.phone.close()
         with self.atlas.lock:
@@ -615,6 +627,8 @@ class Handler(BaseHTTPRequestHandler):
         app=srv.atlas
         if not post and url.path=='/':
             return self.send(app.assets.page,'text/html; charset=utf-8')
+        if not post and self.path=='/depth-builder.js':
+            return self.send(app.assets.depth_builder,'text/javascript; charset=utf-8')
         if not post and self.path=='/terrain-builder.js':
             return self.send(app.assets.terrain_builder,'text/javascript; charset=utf-8')
         if not post and url.path in app.assets.fonts:
@@ -628,6 +642,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(pack.read(entry),'image/webp')
         if not secrets.compare_digest(self.headers.get('X-Atlas-Session','').encode(),srv.secret.encode()):
             return self.send(status=403)
+        if not post and url.path.startswith('/terrain/under/') and not url.query:
+            key=re.fullmatch(r'/terrain/under/([a-f0-9]{20})/(catalog|[hms][0-9]{1,5})',url.path)
+            data=app.underworld.read(*key.groups()) if key else None
+            if data is None:return self.send(status=404)
+            return self.send(data,'application/octet-stream')
         if not post and url.path.startswith('/terrain/ground/') and not url.query:
             tile=app.assets.ground.surface(url.path.removeprefix('/terrain/ground/'))
             if tile is not None:return self.send(tile,'application/octet-stream')
@@ -647,6 +666,10 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
             return self.send(status=404)
+        if not post and url.path=='/terrain/depths' and not url.query:
+            grid=app.depths.get()
+            if grid is None:return self.send(status=404)
+            return self.send(grid,'application/octet-stream')
         if not post and url.path=='/terrain/surface' and not url.query:
             grid=app.assets.surface.get()
             if grid is None:
@@ -683,7 +706,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/intro','/phone','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
+        if post and url.path in ('/intro','/phone','/map-models','/depths','/depth-detail','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

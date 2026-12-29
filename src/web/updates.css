@@ -1,4 +1,7 @@
-#settingsNav button[data-settings]{min-height:40px}
+@media(min-width:641px){
+ #settingsNav{gap:3px}
+ #settingsNav button[data-settings]{min-height:36px}
+}
 #settingsButton.hasRelease{box-shadow:inset 0 0 0 2px var(--gold)}
 #releaseStatus{border:1px solid var(--line);background:linear-gradient(115deg,color-mix(in srgb,var(--jade) 9%,var(--bg2)),var(--bg2))}
 .updateTop{display:flex;align-items:center;gap:13px}
