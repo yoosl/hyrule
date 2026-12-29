@@ -58,9 +58,25 @@ def places(web,world):
             rows.append([plane,x,y,h,kind,text,label,jp])
     return json.dumps(rows,ensure_ascii=False,separators=(',',':')).encode()
 
-class MapServer(ThreadingHTTPServer):
+class BrowserServer(ThreadingHTTPServer):
+    """Allow OS-assigned ports, including hosts with a low dynamic port range."""
     daemon_threads=True
     allow_reuse_address=False
+
+    def __init__(self, ip, handler):
+        # Browsers reject some ports even on loopback. Retry before giving
+        # the URL to WebView2 or creating the phone's QR code.
+        blocked={1719,1720,1723,2049,3659,4045,5060,5061,6000,6566,
+                 6665,6666,6667,6668,6669,6697,10080}
+        for _ in range(8):
+            super().__init__((ip,0),handler)
+            if self.server_port>1023 and self.server_port not in blocked:
+                return
+            super().server_close()
+        raise OSError('No suitable local browser port')
+
+
+class MapServer(BrowserServer):
     request_queue_size=24
     def __init__(self,ip,assets,web,location):
         self.key=secrets.token_urlsafe(24)
@@ -73,10 +89,10 @@ class MapServer(ThreadingHTTPServer):
             ('/','phone.html','text/html'),('/map.css','phone.css','text/css'),('/map.js','phone.js','text/javascript'))}
         # Never expose local ROM textures on the phone's public script endpoint.
         script, mime = self.static['/map.js']
-        self.static['/map.js'] = ((web/'symbols.js').read_bytes()+b'\n'+script, mime)
+        self.static['/map.js'] = ((web/'symbols.js').read_bytes()+b'\n'+(web/'weather.js').read_bytes()+b'\n'+script, mime)
         self.static.update(assets.fonts)
         self.catalog=places(web,json.loads(assets.world))
-        super().__init__((ip,0),MapRequest)
+        super().__init__(ip,MapRequest)
         self.host=ip+':'+str(self.server_port)
         self.origin='http://'+self.host
         self.url=self.origin+'/#'+self.key

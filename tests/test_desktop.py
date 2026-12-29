@@ -48,7 +48,7 @@ def check_desktop(app,win,js,wait,click,capture):
     wait("desk.top && desk.pinned")
     assert flags()&8 and native(lambda f:f.TopMost)
     click('#settingsButton')
-    wait("settingsOpen() && all('[data-settings]').length===10")
+    wait("settingsOpen() && all('[data-settings]').length===11")
     set_value('settingsQuery','透明','input')
     assert js("all('[data-settings]:not([hidden])').map(b=>b.dataset.settings)")==['window']
     click('[data-settings=window]')

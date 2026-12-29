@@ -14,6 +14,11 @@ def run():
             wait_js(win,"typeof motion!=='undefined' && motion.status!=='waiting'")
             print('Connection:',js('motion.status'),flush=True)
             wait_js(win,"motion.point?.yaw!=null",seconds=22)
+            wait_js(win,"['live','paused'].includes(environment.reading.status) && !$('environmentDock').hidden")
+            reading=js("environment.reading")
+            assert reading['weather'] and reading['minute'] in range(0,1440,5)
+            assert js("$('environmentDock').innerText.includes(weatherArt.clock(environment.reading.minute))")
+            print('Environment:',reading,flush=True)
             js("if(!tracking.follow)$('followPlayer').click()")
             wait_js(win,"!flight && tracking.follow && $('playerDot').classList.contains('live') && !$('playerDot').hidden")
             frames=[]
@@ -36,9 +41,10 @@ def run():
             js("$('liveTrail').click()")
             wait_js(win,"trail.loaded && trail.rows.length>0 && !!trail.rows.at(-1)[4]")
             print('Live points:',js('trail.rows.length'))
-            js("$('trailClose').click();$('syncBar').click();document.querySelector('[data-track=realtime]').click()")
+            js("$('trailClose').click();$('syncBar').click();document.querySelector('[data-settings=tracking]').click();document.querySelector('[data-track=realtime]').click()")
             wait_js(win,"motion.status==='off' && !motion.point && $('locationStrip').hidden")
-            print('PASS real-process live overlay, following, footprint, recording and release.')
+            assert js("environment.reading.status==='off' && environment.reading.source==='example'")
+            print('PASS real-process live overlay, environment, following, footprint, recording and release.')
         except Exception:
             errors.append(traceback.format_exc())
         finally:

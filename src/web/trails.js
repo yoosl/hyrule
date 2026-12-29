@@ -42,6 +42,7 @@ function trailTick(cursor){
 function toggleTrail(open){
  if(open){setNav('');stopGlide()}
  trail.open=open
+ if(!open)floatingPanels.reset($('trailPanel'))
  $('trailPanel').hidden=!open
  $('map').classList.toggle('tracing',open)
  $('map').classList.toggle('hidePins',open&&!trail.pins)

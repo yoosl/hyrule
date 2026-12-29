@@ -50,6 +50,7 @@ function travelCard(p,a=null){
 function showStation(p,q){
  if(!p||!q||p.l!==q.l)return
  visit();setNav('');closePop()
+ floatingPanels.reset($('warpInfo'))
  navState.link={p,q}
  if(mobile())panel('fold')
  if(layer!==p.l){layer=p.l;updateList(false)}
@@ -224,6 +225,7 @@ function renderNav(){
  document.body.classList.toggle('selectRoute',n.pick)
  $('planCount').textContent=n.stops.length||''
  for(const b of all('[data-nav]'))flip(b,b.dataset.nav===tab)
+ if(!tab||target.dataset.tab!==tab)floatingPanels.reset(target)
  target.hidden=!tab
  if(n.pick)highlightStops()
  $('compassCard').hidden=!!tab||!guideRun.target

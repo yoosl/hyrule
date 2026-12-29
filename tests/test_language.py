@@ -145,7 +145,7 @@ def check():
                 return [...languageUI.brand].every((letter,i)=>
                     Math.abs(ctx.measureText(letter).width-widths[i])<0.1)
             })()"""),'English heading uses fallback glyphs'
-            assert js("Object.keys(settingsSections).length===10")
+            assert js("Object.keys(settingsSections).length===11")
             assert js("languageUI.english('监视堡垒')==='Lookout Landing'")
             unlocalized=js("""(()=>{
                 const texts=[...land.map(v=>v[3]),...atlasWorld.all.map(p=>p.name),...forgeData.materials,
@@ -160,6 +160,15 @@ def check():
                 report('#settingsPage')
                 assert not re.search('[一-鿿]',js("$('settingsPage').innerText")),key
                 assert js("$('settingsPage').scrollWidth<=$('settingsPage').clientWidth+1"),key
+                if key=='environment':
+                    js("$('envPreview').click();$('envSlider').value=1125;$('envSlider').oninput();$('envSlider').onchange()")
+                    js("$('envSelect').value='thunderRain';$('envSelect').onchange()")
+                    wait("$('envWeather').textContent==='Thundershowers' && $('envTime').textContent==='18:45'")
+                    assert js("$('envSelect').options.length===11 && $('environmentDock').innerText.includes('Preview')")
+                    assert not re.search('[一-鿿]',js("$('settingsPage').innerText"))
+                    js("$('envResume').click();document.querySelector('[data-env=clock]').click()")
+                    wait("environment.reading.minute==null && $('envEditor').hidden")
+                    js("document.querySelector('[data-env=clock]').click()")
                 if key=='updates':
                     capture('updates')
                     assert js("$('updateResult').hidden")
@@ -288,5 +297,5 @@ def check():
         finally:win.destroy()
     launch(app,run,True)
     assert result==['ok'],result
-    print('PASS Chinese, English, Japanese, ten settings pages, gear, world, materials, help, changelog, reload and switch back')
+    print('PASS Chinese, English, Japanese, eleven settings pages, gear, world, materials, help, changelog, reload and switch back')
 if __name__=='__main__':check()

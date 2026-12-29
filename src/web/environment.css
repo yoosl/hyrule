@@ -1,0 +1,93 @@
+/* Keep the compass, coordinates and legend clear at every sidebar width. */
+#environmentDock{
+ position:absolute;right:22px;bottom:57px;z-index:3;min-height:40px;display:flex;align-items:center;gap:9px;
+ border:1px solid var(--rune-edge);border-radius:8px;background:var(--bg);color:var(--text);
+ box-shadow:var(--rune-inlay),0 3px 13px #071a1b54;font-size:14px;padding:6px 13px;white-space:nowrap
+}
+#environmentDock:hover{border-color:var(--jade);background:var(--bg2)}
+.weatherGlyph{display:block;flex:none;width:25px;height:25px;color:var(--gold)}
+#environmentDock b,#envTime,#envDraft{font-variant-numeric:tabular-nums;font-weight:700}
+#environmentDock b{font-size:16px}
+#environmentDock small{color:var(--mut);font-size:12px;line-height:1.2;border-left:1px solid var(--rune-rule);padding-left:9px}
+#environmentDock[data-source=live] small,#envView[data-source=live] #envStamp{color:var(--jade)}
+#environmentDock[data-source=preview] small,#envView[data-source=preview] #envStamp{color:var(--gold)}
+#map.tracing #environmentDock,body.miniMode #environmentDock{display:none}
+#map:has(#reliefPanel:not([hidden])) #environmentDock{display:none}
+#map:has(#warpInfo:not([hidden])) #environmentDock{bottom:120px}
+#modal:has(#envDetail){width:min(415px,100vw - 36px)}
+#envView{
+ padding:13px 18px;border:1px solid var(--rune-edge);border-radius:10px;overflow:hidden;
+ background:radial-gradient(ellipse 60% 138% at 16% 39%,color-mix(in srgb,var(--gold) 12%,transparent),transparent),
+ linear-gradient(125deg,var(--bg2),var(--bg));box-shadow:var(--rune-inlay);color:var(--text)
+}
+#envView.envNight{background:radial-gradient(ellipse 62% 134% at 15% 44%,#6385d92b,transparent),linear-gradient(140deg,var(--bg2),var(--bg))}
+#envView.envNight .weatherGlyph{color:var(--jade)}
+.envTop,.envEditHead,.envSelect,.envActions,.envFace,.envPresets{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.envTop{color:var(--mut);font-size:13px;font-weight:600}
+#envStamp{display:inline-flex;align-items:center;gap:8px}
+#envStamp:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:currentColor}
+.envFace{justify-content:flex-start;gap:15px;margin:13px 0 14px;flex-wrap:wrap}
+#envTime{color:var(--text);font-size:clamp(27px,4.2vw,39px);letter-spacing:.03em;line-height:1.2}
+#envWeather{font-size:17px;color:var(--text);margin-left:auto}
+#envIcon .weatherGlyph{width:46px;height:46px;stroke-width:1.55}
+.envRule{height:1px;margin:8px 0 11px;background:linear-gradient(90deg,transparent,var(--rune-edge),transparent)}
+.envRule:after{content:"";display:block;position:relative;top:-3px;width:7px;height:7px;background:var(--gold);border:1px solid var(--bg);margin:auto;transform:rotate(45deg)}
+#envHint,.envNote{display:block;font-size:13px;color:var(--mut);line-height:1.55}
+#envEditor{margin:15px 0 10px;padding:13px 15px;background:var(--bg2);border:1px solid var(--line);border-radius:9px}
+#envDraft{color:var(--gold);font-size:18px}
+#envSlider{width:100%;margin:9px 0 10px;accent-color:var(--jade);cursor:pointer}
+.envPresets{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.envPresets button{padding:7px 3px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.envSelect{margin-top:12px;font-size:14px}
+.envSelect select{font-size:14px;padding:7px 12px;max-width:60%;min-width:0}
+.envActions{margin-top:13px}
+.envActions button{flex:1;gap:8px;min-width:0;min-height:39px;padding:8px 10px;white-space:normal}
+#envPower{margin-top:6px;font-size:13px;color:var(--mut)}
+#envStrength{width:100%;margin:3px 0 0}
+#envAmount{font-variant-numeric:tabular-nums;color:var(--gold)}
+#envDetail .envIllumination{margin:12px 0 0;border-top:1px solid var(--rune-rule)}
+#envDetail .envIllumination button{padding:10px 0 4px;font-size:14px}
+#envDetail .envIllumination i{margin-right:2px}
+@media (forced-colors:none){
+ #envSlider::-webkit-slider-runnable-track{
+  height:7px;border:1px solid var(--rune-rule);
+  background:linear-gradient(90deg,#536892 0%,#7993bf 17%,#e48c63 24%,#ffd586 32%,#fff1b0 50%,#ffd586 67%,#eb865d 75%,#867097 83%,#536892 100%)
+ }
+ #envSlider::-webkit-slider-thumb{margin-top:-5px}
+}
+/* Let the player inspect the actual lighting while scrubbing the clock. */
+@media(min-width:781px){
+ body:has(#map.hasRelief) #modal:has(#envDetail){
+  margin:auto;width:clamp(304px,31vw,374px);max-height:calc(100dvh - 24px)
+ }
+ body:has(#map.hasRelief) #modal:has(#envDetail)::backdrop{background:transparent;backdrop-filter:none}
+ #modal:has(#envDetail) #dialogBody{padding:13px 16px 15px}
+ #modal:has(#envDetail) #dialogHead{padding:12px 16px}
+}
+#settingsFields .envControls button>span{flex:1;min-width:0}
+#settingsFields .envNote{padding-top:8px;border-top:1px solid var(--line)}
+@container (max-width:710px){
+ #environmentDock{right:16px;bottom:63px;padding:6px 10px;gap:7px}
+ #map.navOpen #environmentDock{display:none}
+}
+@container (max-width:540px){
+ #environmentDock b{font-size:14px}
+ #environmentDock b+span{display:none}
+}
+@media(min-width:781px) and (max-height:760px){
+ #map #environmentDock{right:76px;bottom:64px}
+}
+@media(max-width:780px){
+ #map #environmentDock{right:12px;bottom:76px;min-height:36px;padding:4px 9px;gap:7px}
+ #side.fold+#map #environmentDock{bottom:125px}
+ #side.full+#map #environmentDock,#map:has(#warpInfo:not([hidden])) #environmentDock{display:none}
+}
+@media(max-width:780px) and (max-height:690px){
+ #side:not(.fold)+#map #environmentDock b+span{display:none}
+}
+@media(max-width:780px) and (max-height:540px){
+ #side:not(.fold)+#map #environmentDock{bottom:21px}
+}
+@media(max-width:570px) and (max-height:640px){
+ #side:not(.fold)+#map #environmentDock{display:none}
+}

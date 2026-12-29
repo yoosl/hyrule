@@ -20,7 +20,7 @@ from test_desktop import check_desktop
 from service import Atlas,Resources,Server,VERSION,TITLE
 from saves import saves,automatic,parse_save,SAVE_POS,SCENE,ARMOR,ENTRY,U32
 from client import wait_js,launch
-from realtime import project,Unavailable,player_scope
+from realtime import LiveTracker,project,Unavailable,player_scope
 
 def real_stamps(paths):
     return {p:(p.stat().st_mtime_ns,hashlib.sha256(p.read_bytes()).hexdigest()) for p in paths}
@@ -182,7 +182,7 @@ def test_transactions(res,tmp,sample):
     assert parse_save(shrine,res.lookup,cap)['position'] is None
     print('PASS duplicate work, ready promotion, invalid copies, explicit selection, coordinates and caption pairing.')
 
-class DemoStream:
+class DemoStream(LiveTracker):
     point=None
     def sample(self,last,origin,saved):
         try:
@@ -355,7 +355,7 @@ def exercise_window(app,target,alternative,scratch,old_id,active_id,parsed):
             js("$('search').dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))")
             assert js("!$('modal').open")
             click('#settingsButton')
-            wait("settingsOpen() && $('saveChoice') && all('[data-settings]').length===10")
+            wait("settingsOpen() && $('saveChoice') && all('[data-settings]').length===11")
             assert js("$('dialogTitle').textContent==='设置中心' && $('settingsPage').dataset.page==='save'")
             capture('settings-save')
             click('[data-settings=tracking]')

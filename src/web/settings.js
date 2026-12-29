@@ -5,6 +5,7 @@ const settingsSections={
  phone:['手机地图','phone',phoneSettings],
  guidance:['寻宝导航','compass',guidanceSettings],
  appearance:['外观与显示','palette',appearanceSettings],
+ environment:['时间与天气','daylight',el=>environment.settings(el)],
  window:['窗口与悬浮','window',windowSettings],
  motion:['动画效果','motion',motionSettings],
  keys:['快捷键','keyboard',keySettings],
@@ -33,6 +34,7 @@ function showSettings(key='save'){
     const {language}=prefs({language:picker.value},'/language')
     languageUI.use(language);labelLanguage()
     if($('settingsPage')?.dataset.page==='phone')showSettings('phone')
+    if($('settingsPage')?.dataset.page==='environment')showSettings('environment')
     if(forgeMapActive()&&forge.entry){forge.type='all';prepareSites(false)}
     paint()
     $('settingsQuery').value=''

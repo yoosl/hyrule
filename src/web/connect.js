@@ -181,7 +181,7 @@ function phoneSettings(el){
      (s.active?'<button class="border" id="phoneRotate">'+t('刷新链接','New link')+'</button><button class="border" id="phoneOff">'+t('停止共享','Stop sharing')+'</button>':
      '<button id="phoneOn" class="introNext">'+t('开启手机地图','Start sharing')+'</button>')+'</div>':
      '<p class="warn">'+t('未检测到局域网地址。请连接家庭网络后重试。','No LAN address found. Connect to your home network and try again.')+'</p>')+
-    '<div id="phoneFeedback" role="status"></div><small>'+t('仅在可信的局域网使用。HTTP 连接未经加密，持有链接的同网设备可查看位置。退出客户端后共享结束。','Use a trusted LAN. HTTP is unencrypted. Anyone on this network with the link can see your position until sharing stops or the app exits.')+'</small>'+
+    '<div id="phoneFeedback" role="status"></div><small>'+t('在「时间与天气」中可以关闭手机端的时间、天气和预览共享。','Turn off sharing in Time & weather to hide the clock, weather and previews on your phone.')+' '+t('仅在可信的局域网使用。HTTP 连接未经加密，持有链接的同网设备可查看位置。退出客户端后共享结束。','Use a trusted LAN. HTTP is unencrypted. Anyone on this network with the link can see your position until sharing stops or the app exits.')+'</small>'+
     '<details><summary>'+t('连接不上？','Connection help')+'</summary><p>'+t('确认手机和电脑在同一网络，避开访客网络。多网卡时选择手机所在网络的地址。若 Windows 询问防火墙权限，只允许可信的专用网络。','Use the same non-guest network and select its address. If Windows prompts for firewall access, allow only your trusted private network.')+'</p></details>'
    if($('phoneIP'))$('phoneIP').value=s.ip||(s.choices.includes(prev)?prev:s.choices[0])
    if(s.active){

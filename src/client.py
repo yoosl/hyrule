@@ -211,7 +211,7 @@ def smoke(app):
             wait_js(win,"document.querySelector('.hbCalc b')?.innerText==='9'")
             win.run_js("$('cancel').click()")
             win.run_js("$('settingsButton').click()")
-            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===10")
+            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===11")
             status['settings']=win.run_js("all('[data-settings]').map(b=>b.textContent)")
             # Exercise the packaged QR encoder without listening on a LAN interface.
             app.phone.interfaces=lambda:['127.0.0.1']
@@ -237,7 +237,7 @@ def smoke(app):
                 wait_js(win,"!$('singleSettings').hidden && updateView.state.canExport")
             status['singleFile']=win.run_js("Boolean(updateView.state.canExport)")
             status['updates']=win.run_js("[updateView.state.current,updateView.state.latest,updateView.state.automatic]")
-            for key,check in [('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
+            for key,check in [('environment',"$('envView') && $('envSelect').options.length===11 && all('[data-env]').length===5 && $('envStrength')"),('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
                 win.run_js("document.querySelector('[data-settings="+key+"]').click()")
                 wait_js(win,check)
             win.run_js("document.querySelector('[data-settings=backup]').click()")
@@ -299,6 +299,12 @@ def smoke(app):
                 win.run_js("$('reliefTune').click();$('reliefYaw').value=30;$('reliefYaw').oninput()")
                 wait_js(win,"!dirty && relief.yaw===30 && !$('reliefCanvas').hidden && !relief.busy")
                 status['surfaceHD']=win.run_js("!$('hdBadge').hidden")
+                win.run_js("$('reliefTime').click();$('envPreview').click();$('envSlider').value=1320;$('envSlider').oninput()")
+                wait_js(win,"relief.active && !relief.fading && relief.lighting==='1320@100'")
+                status['nightPreview']=win.run_js("$('envTime').textContent")
+                assert status['nightPreview']=='22:00'
+                win.run_js("$('envResume').click();$('cancel').click()")
+                wait_js(win,"relief.active && !relief.fading && environment.reading.source!=='preview'")
                 if 'castle' in app.assets.regions:
                     win.run_js("""document.querySelector('[data-place=castle]').click()""")
                     wait_js(win,"!flight&&!dirty&&!relief.busy&&relief.active",25)

@@ -61,6 +61,22 @@
 .navHeading{padding-bottom:9px}
 .navHeading:after{inset:auto 0 -3px}
 .navHeading h3,#dialogTitle{letter-spacing:.025em}
+
+/* Only the title bars move the panels. Keep the settings center stationary. */
+#modal:not(:has(#settingsCenter)) #dialogHead,.navHeading,#trailPanel>.trailRow:first-child,
+#trailPanel>.trailFacts,#warpInfo,:is(#pop,#reliefPanel)>.spread:first-child{
+ cursor:grab;user-select:none;touch-action:none
+}
+.panelDragging,.panelDragging *{cursor:grabbing!important}
+#modal:not(:has(#settingsCenter)) #dialogTitle:before,.navHeading h3:before,
+#trailPanel>.trailRow:first-child:before,#warpInfo:before,:is(#pop,#reliefPanel)>.spread:first-child h3:before{
+ content:"";display:inline-block;flex:none;width:10px;height:15px;vertical-align:-1px;
+ background:radial-gradient(circle,var(--mut) 1.25px,transparent 1.5px) 0 0/5px 5px;opacity:.8
+}
+#dialogTitle:before,.navHeading h3:before{margin-right:8px}
+#warpInfo{max-width:calc(100% - 16px)}
+#warpLabel{overflow:hidden;text-overflow:ellipsis}
+#trailPanel{z-index:5}
 #navPanel .aimActive{
  position:relative;background:linear-gradient(125deg,var(--rune-tint),var(--bg2) 70%);
  border:1px solid var(--rune-edge);border-radius:6px;box-shadow:var(--rune-inlay)

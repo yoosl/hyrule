@@ -28,7 +28,8 @@
 @@sidebarcss@@
 @@questcss@@
 @@controlcss@@
-@@reliefcss@@</style>
+@@reliefcss@@
+@@envcss@@</style>
 <!-- Hyrule Heading · @@license@@ -->
 </head>
 <body>
@@ -178,6 +179,7 @@
  <label><span>俯视角</span><output for="reliefPitch" id="pitchValue"></output>
   <input id="reliefPitch" type="range" min="12" max="90" step="1"></label>
  <div id="reliefPrefs"></div>
+ <button type="button" class="border" id="reliefTime" data-icon="daylight">时间与天气</button>
  <button class="border" id="reliefReset" data-icon="compass">重置视角</button>
 </section>
 <div id="legend"></div>
@@ -225,6 +227,7 @@
  </div>
  <div hidden id="trailConfirm" class="trailRow"><span>清空当前玩家的本地轨迹？存档不受影响。</span><button id="trailCancel">取消</button><button id="trailDelete">确认清空</button></div>
 </section>
+<button id="environmentDock" hidden aria-haspopup="dialog" title="时间与天气"></button>
 <div id="readout"><span id="hdBadge" hidden title="地图中心已加载高清底图">HD</span><button id="coords" title="输入游戏坐标" aria-label="坐标定位"></button><div id="scale"></div></div>
 <div id="tooltip" hidden></div>
 <div id="pop" hidden></div>
@@ -270,6 +273,7 @@
 <script type="application/json" id="nativeIcons">@@nativeicons@@</script>
 <script>@@symbols@@</script>
 <script>@@code@@
+@@windowdrag@@
 @@landstate@@
 @@groundbuilder@@
 @@cliffs@@
@@ -277,6 +281,7 @@
 @@shafts@@
 @@landscape@@
 @@buildings@@
+@@daylightjs@@
 @@architecture@@
 @@reliefsurface@@
 @@reliefgl@@
@@ -287,6 +292,8 @@
 @@movement@@
 @@trailjs@@
 @@worldjs@@
+@@envicons@@
+@@envjs@@
 @@settingsjs@@
 @@live@@
 @@camerajs@@

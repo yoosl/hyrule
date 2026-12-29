@@ -80,6 +80,110 @@ class SurfaceTest(unittest.TestCase):
                 nav.check_relief(dict(gain=gain,quality=quality))
 
 
+def check_panel_drag(win,wait):
+    """Exercise real pointer capture in WebView2, including the shared dialog."""
+    from System import Action
+    js=win.run_js
+    def gesture(selector,dx=0,dy=0,clicks=1):
+        x,y=js(f"""(()=>{{
+            const r=document.querySelector('{selector}').getBoundingClientRect()
+            return [r.x+r.width/2,r.y+r.height/2]
+        }})()""")
+        def send(event,x,y,count):
+            payload=json.dumps(dict(type=event,x=x,y=y,button='left',
+                                    buttons=int(event!='mouseReleased'),clickCount=count))
+            jobs=[]
+            win.native.Invoke(Action(lambda:jobs.append(
+                win.native.browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync(
+                    'Input.dispatchMouseEvent',payload))))
+            assert jobs[0].Wait(5000)
+        for i in range(1,clicks+1):
+            send('mousePressed',x,y,i)
+            if dx or dy:
+                send('mouseMoved',x+dx,y+dy,0)
+            send('mouseReleased',x+dx,y+dy,i)
+
+    centered="""(()=>{const r=$('modal').getBoundingClientRect()
+        return r.width>0 && Math.abs(r.left+r.right-innerWidth)<2 &&
+               Math.abs(r.top+r.bottom-innerHeight)<2})()"""
+    js("$('environmentDock').click()")
+    wait("$('modal').open && $('envDetail')")
+    assert js(centered)
+    gesture('#dialogHead',100,55)
+    assert not js(centered)
+    gesture('#dialogHead',clicks=2)
+    assert js(centered)
+    gesture('#dialogHead',400,260)
+    js("$('envPreview').click()")
+    wait("""(()=>{const r=$('modal').getBoundingClientRect()
+         return !$('envEditor').hidden && r.left>=0 && r.top>=0 &&
+                r.right<=innerWidth && r.bottom<=innerHeight})()""")
+    js("$('envResume').click();$('envSettings').click()")
+    wait("settingsOpen()")
+    gesture('#dialogTitle',54,48)
+    assert js(centered) and not js("$('modal').style.translate")
+    gesture('#cancel')
+    wait("!$('modal').open")
+    js("setNav('guide')")
+    gesture('.navHeading',95,16)
+    js("renderNav()")
+    assert js("!!$('navPanel').style.translate")
+    gesture('.navHeading',clicks=2)
+    assert not js("$('navPanel').style.translate")
+    gesture('#navClose')
+    wait("$('navPanel').hidden")
+    print('PASS centered weather, drag, expanded bounds, fixed settings and navigation reset.',flush=True)
+
+
+def check_lighting(js,wait):
+    """Read only a small sample of the actual WebGL canvas before compositing."""
+    js("$('reliefTune').click();$('reliefTime').click();$('envPreview').click()")
+    wait("relief.active && !relief.fading && !dirty && !$('envEditor').hidden")
+    pose=js('[cx,cy,k,relief.yaw,relief.camera.pitch]')
+    def capture(minute):
+        js("""
+          window.litPixels=null
+          $('envSlider').value="""+str(minute)+"""
+          $('envSlider').oninput()
+          requestAnimationFrame(()=>{
+            const gl=$('reliefCanvas').getContext('webgl2')
+            const buf=new Uint8Array(24*24*4)
+            gl.readPixels((gl.drawingBufferWidth>>1)-12,(gl.drawingBufferHeight>>1)-12,24,24,gl.RGBA,gl.UNSIGNED_BYTE,buf)
+            const rgb=[0,0,0,0]
+            buf.forEach((v,i)=>rgb[i%4]+=v)
+            litPixels=rgb
+          })
+        """)
+        wait('litPixels!==null && !relief.fading')
+        return js('litPixels')
+    night=capture(0)
+    day=capture(720)
+    assert night[3]==day[3] and night[3]>0 and night!=day,(night,day)
+    assert night[2]-night[0]>day[2]-day[0],(night,day)
+    js("$('envSlider').onchange();$('envStrength').value=45;$('envStrength').oninput();$('envStrength').onchange()")
+    wait("relief.lighting==='720@45' && !relief.fading")
+    assert js("prefs(null,'/environment').options.strength===45")
+    js("document.querySelector('[data-env=lighting]').click()")
+    wait("relief.lighting==='fixed'&&!relief.fading&&$('envPower').hidden")
+    js("document.querySelector('[data-env=lighting]').click();$('envStrength').value=100;$('envStrength').onchange();$('envResume').click();$('cancel').click()")
+    wait("!relief.fading&&!dirty&&relief.lighting==='fixed'")
+    # Simulate the same telemetry path with a stationary camera across midnight.
+    js("""window.acceptLight=(minute,source,status)=>environment.receive({
+        status:'live',group:sync.last?.group,environment:{minute,source,status,weather:'clear'}
+    }); acceptLight(1435,'live','live')""")
+    wait("!relief.fading && relief.lighting==='1435@100'")
+    js("acceptLight(1435,'held','paused')")
+    assert js("!relief.fading && relief.lighting==='1435@100'")
+    js("acceptLight(0,'live','live')")
+    wait("!relief.fading && relief.lighting==='0@100'")
+    js("acceptLight(0,'held','offline')")
+    wait("!relief.fading && relief.lighting==='fixed'")
+    js("environment.reset();delete window.acceptLight")
+    assert js('[cx,cy,k,relief.yaw,relief.camera.pitch]')==pose
+    assert js("relief.active&&$('reliefCanvas').getContext('webgl2').getError()===0")
+    print('PASS stationary 3D light changes, day/night pixels, strength, opt-out, camera and restored lighting.',flush=True)
+
+
 def check_ui(real):
     from client import launch, wait_js
     from service import Resources, Atlas
@@ -143,6 +247,8 @@ def check_ui(real):
                 settle()
                 assert js("cx===1300&&cy===-1810&&k===.53&&groups.length>0")
                 assert js("!$('reliefCanvas').hidden&&$('reliefCanvas').getContext('webgl2').getError()===0")
+                check_panel_drag(win,wait)
+                check_lighting(js,wait)
                 assert js("""(()=>{
                   const data=new ArrayBuffer(48),v=new Int16Array(data,12,12)
                   new Uint32Array(data,0,3).set([0x31524348,3,1])

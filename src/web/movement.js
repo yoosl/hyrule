@@ -33,6 +33,7 @@ function pauseFollow(){
  updatePlayerDock()
 }
 function resetMotion(status='waiting'){
+ environment.reset(status)
  motion.epoch++
  clearTimeout(motion.timer);motion.controller?.abort();motion.controller=null
  cancelAnimationFrame(motion.frame);motion.frame=0
@@ -65,6 +66,7 @@ function playerFrame(now){
  if(t<1)motion.frame=requestAnimationFrame(playerFrame)
 }
 function receiveSignal(value){
+ environment.receive(value)
  const now=performance.now(),p=value.point,old=motion.point
  if(value.status!=='live'||!p||value.group!==sync.last?.group){
   if(value.status==='loading'&&old&&now-motion.lastAt<450)return
