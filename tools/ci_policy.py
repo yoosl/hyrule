@@ -5,6 +5,12 @@ REPO='yoosl/hyrule'
 BASELINE='0638f3cd4f13775d49384ba0b80ccc1007baf5cb923dfe86294c66995c9be28f'
 INITIAL='v1.2.2'
 FLOW='.github/workflows/hyrule.yml'
+ASSEMBLY='.github/workflows/assemble.yml'
+# The installed publisher checks these Git objects before authorizing the main ref.
+CLOUD_FILES=(ASSEMBLY,FLOW,'tools/ci_cloud.py','tools/ci_worker.py','tools/ci_policy.py',
+             'tools/release_archives.py','src/binary_delta.py','src/single_file.py',
+             'src/release-public.xml','versions/v1.0.json')
+APPROVAL='hyrule-release-assembly-v1'
 VERSION=re.compile(r'v([1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})(?:\.(0|[1-9][0-9]{0,2}))?')
 SHA=re.compile(r'[0-9a-f]{64}')
 FILES=('images.zip','items.json','land.json','lookup.json','wardrobe.json',

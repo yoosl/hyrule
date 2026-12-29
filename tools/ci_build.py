@@ -146,7 +146,7 @@ def collect():
     with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf8') as summary:
         summary.write('### hyrule '+info['version']+'\n\n')
         summary.write('手动验证完成，不会发布。\n' if info['preview'] else
-                      '已生成待签名构建。由本机检查合并记录、签名及发布。\n')
+                      '已生成待签名构建。本机完成签名后，GitHub 将组装并校验发行包。\n')
 
 
 if __name__=='__main__':

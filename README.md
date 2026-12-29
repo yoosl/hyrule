@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>《塞尔达传说 王国之泪》实时地图与收集助手</strong><br>
-  <sub>v1.6.1 · Windows x64 · 简体中文 / English / 日本語</sub>
+  <sub>v1.6.2 · Windows x64 · 简体中文 / English / 日本語</sub>
 </p>
 
 <p align="center">
