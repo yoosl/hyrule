@@ -317,10 +317,11 @@ function makeSkyRenderer(canvas,field,quality){
   else if(cam.manual&&!following){anchor=cam.manual.z;field.reset()}
   else anchor=target
   cam.anchor=anchor
+  if(cam.reuseFrame(cam))return
   cam.climate=skyClimate(cam.clouds?cam.weather:'clear')
   try{air?.draw(cam)}catch(e){air?.dispose();air=null;console.warn(e)}
-  const ratio=Math.min(dpr,quality==='low'?1:2,Math.sqrt(({low:1.3,medium:2,auto:3,high:4,ultra:6})[quality]*1e6/(w*h)))
-  const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
+  const ratio=Math.min(dpr,quality==='low'?1:2,Math.sqrt(({low:1.3,medium:2,auto:3,high:4,ultra:6})[quality]*1e6/(cam.width*cam.height)))
+  const width=Math.max(1,Math.round(cam.width*ratio)),height=Math.max(1,Math.round(cam.height*ratio))
   const next=[cx,cy,k,width,height,c,s,a,anchor,gain,light.key,cam.climate[1],scope.revision,objects.revision,!!f].join()
   if(stamp===next&&!cam.snapshot)return
   stamp=next
@@ -331,7 +332,7 @@ function makeSkyRenderer(canvas,field,quality){
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.useProgram(program);gl.uniform1i(uniforms.stone,4)
   gl.uniform4f(uniforms.angles,c,s,a,b);gl.uniform3f(uniforms.center,cx,cy,anchor)
-  gl.uniform3f(uniforms.scale,2*k/w,2*k/h,gain)
+  gl.uniform3f(uniforms.scale,2*k/cam.width,2*k/cam.height,gain)
   gl.uniform4f(uniforms.light,...light.slope,light.tone[1],1)
   gl.uniform2f(uniforms.cut,scope.floor,scope.ceiling)
   gl.uniform2f(uniforms.skyTone,light.tone[2],cam.climate[1])
@@ -339,7 +340,7 @@ function makeSkyRenderer(canvas,field,quality){
   visible=[];terrainCount=0;outlineCount=0
   for(const {patch,vao} of resources){
    const [x,y,z,r]=patch.box,u=x-cx,v=-z-cy
-   if(Math.abs(u*c-v*s)>w/(2*k)+r||Math.abs((s*u+c*v)*a+(y-anchor)*b*gain)>h/(2*k)+r*gain)continue
+   if(Math.abs(u*c-v*s)>cam.width/(2*k)+r||Math.abs((s*u+c*v)*a+(y-anchor)*b*gain)>cam.height/(2*k)+r*gain)continue
    if(!patch.entries&&!scope.allows(patch.group,y,r))continue
    gl.bindVertexArray(vao)
    function render(start,count){
@@ -368,6 +369,6 @@ function makeSkyRenderer(canvas,field,quality){
   for(const [patch,start,count] of visible)if(ray.near(patch.box))ray.terrain(patch,start,count)
   return inspect?ray.owner:ray.result()
  }
- return {draw,pick,release,suspend:()=>air?.suspend(),step:1,get anchor(){return anchor},get missingSurface(){return air?.missing},get loading(){return objects.loading||air?.loading},
+ return {draw,pick,release,get ready(){return !air?.loading&&!objects.loading},suspend:()=>air?.suspend(),step:1,get anchor(){return anchor},get missingSurface(){return air?.missing},get loading(){return objects.loading||air?.loading},
   get buildings(){return {sky:true,...objects.stats,terrainCount,outlineCount,failed,anchor,atmosphere:air?.stats,group:field.scope.group,range:field.scope.range}}}
 }

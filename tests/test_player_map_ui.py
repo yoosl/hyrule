@@ -79,6 +79,26 @@ def check():
                 orient(-25,90)
                 assert js("$('playerDot').style.getPropertyValue('--yaw')==='90deg'")
                 orient(24,43)
+                # A small step across north must not spin the marker around or
+                # leave the camera at the previous fix for another frame.
+                reading=dict(status='live',point=dict(p,x=918.25,yaw=355))
+                wait("!motion.pending && cx===918.25 && motion.view?.yaw===355")
+                reading=dict(status='live',point=dict(p,x=918.75,yaw=5))
+                wait("motion.point?.x===918.75 && !motion.pending")
+                assert js("""(()=>{
+                    const mid=playerView((motion.start+motion.end)/2)
+                    if(motionEnabled('smooth') &&
+                       (Math.abs(mid.x-918.5)>.001||Math.abs(mid.yaw-360)>.001))return false
+                    return motion.end-motion.lastAt<50 && motion.point.x===cx &&
+                     motion.view===motion.point && playerView(motion.end+500)===motion.point
+                })()""")
+                wait("!$('reliefCanvas').style.transform && !dirty")
+                assert js("""(()=>{
+                    const r=$('reliefCanvas').getBoundingClientRect(),m=cv.getBoundingClientRect()
+                    return r.left<=m.left && r.right>=m.right && r.top<=m.top && r.bottom>=m.bottom
+                })()""")
+                reading=dict(status='live',point=p)
+                wait("!motion.pending && cx===917.98 && motion.view.yaw===65")
                 reading=dict(status='loading')
                 wait("motion.status==='transition' && !motion.point && activePoint().x===917.98")
                 entry={k:v for k,v in p.items() if k!='yaw'}

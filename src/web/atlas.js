@@ -252,7 +252,7 @@ function updateList(scroll=true,auto=false){
  if(auto&&!chosen&&!custom&&q&&visible.length&&!onlyHere&&source!=='addon'){
   const hits=visible.flatMap(a=>getPoints(a))
   if(hits.length){
-   if(!hits.some(p=>p.l===layer))layer=hits[0].l
+   if(!hits.some(p=>p.l===layer))relief.selectPlane(hits[0].l)
    frame(hits.filter(p=>p.l===layer))
   }
  }
@@ -281,7 +281,7 @@ function back(allSteps=false){
  chosen=null;selected=null;historyStack=[];$('record').hidden=true;$('browser').hidden=false
  if(lastCamera){
   const old=lastCamera
-  layer=old.layer;custom=old.custom;lastCamera=null
+  relief.selectPlane(old.layer);custom=old.custom;lastCamera=null
   flyTo(old.cx,old.cy,old.k,old.forceFit)
  }
  updateList(false);$('list').scrollTop=scrollAt
@@ -432,7 +432,7 @@ function frame(pts,minZoom=0){
 }
 function moveToPoint(p){
  if(p){
-  layer=p.l
+  relief.selectPlane(p.l)
   if(activeGuide()){focusGuide('both');return}
   const distance=Math.hypot(p.near[0]-p.x,p.near[1]-p.y)
   flyTo(p.x,p.y,clamp(Math.min(w,h)*.38/Math.max(80,distance),.62,2.2),false,false,p.h)
@@ -481,7 +481,7 @@ function hdTile(x,y,load){
  return cached(hdCache,url,url,144,load)
 }
 function warmDestination(x,y,goal){
- if(relief.active||!wantHD(goal))return
+ if(relief.spatial||!wantHD(goal))return
  const col=Math.floor((x+6000)/200),row=Math.floor((5000-y)/200)
  for(let i=Math.max(0,col-1);i<=Math.min(59,col+1);i++)
   for(let j=Math.max(0,row-1);j<=Math.min(49,row+1);j++)hdTile(i,j,true)
@@ -642,14 +642,24 @@ function drawLand(){
   }
  }
 }
-function paint(){
- if(dirty)return
- dirty=requestAnimationFrame(now=>{
-  dirty=0;if(!w||!h)return
+// Share one vsync between telemetry, camera motion and map rendering. An
+// arrow-only update (turning in place or follow paused) needs no map draw.
+let mapFrame=0
+function paint(){dirty=1;requestMapFrame()}
+function requestMapFrame(){
+ if(mapFrame)return
+ mapFrame=requestAnimationFrame(now=>{
+  mapFrame=0
+  const redraw=dirty
+  dirty=0
+  const moving=motion.pending&&advancePlayer(performance.now())
+  if(!w||!h)return
+  if(!redraw&&!moving){positionPlayer();return}
   advanceFlight(now);stepGlide(now);relief.step(now)
   bounds();ctx.setTransform(dpr,0,0,dpr,0,0)
   landscape.locate()
-  if(relief.render(now))ctx.clearRect(0,0,w,h)
+  if(relief.render(now,false,!redraw))ctx.clearRect(0,0,w,h)
+  else if(relief.covered)return
   else ground()
   drawTrail();drawButtons();drawLand();drawNavigation();drawGathering();drawOverview();projectGuidance()
   positionPlayer()
@@ -657,10 +667,13 @@ function paint(){
    const [x,y]=screen(popAnchor)
    position($('pop'),{x,y})
   }
-  const m=[2000,1000,500,250,100,50,25,10,5].find(v=>v*k<=105)||5
-  $('scale').style.width=Math.max(32,m*k)+'px';$('scale').textContent=m>=1000?m/1000+' km':m+' m'
-  $('coords').textContent=fmt(cx)+' , '+fmt(cy)
-  $('plus').disabled=k>=9;$('minus').disabled=k<=minK()+1e-6
+  if(redraw){
+   const m=[2000,1000,500,250,100,50,25,10,5].find(v=>v*k<=105)||5
+   $('scale').style.width=Math.max(32,m*k)+'px';$('scale').textContent=m>=1000?m/1000+' km':m+' m'
+   $('plus').disabled=k>=9;$('minus').disabled=k<=minK()+1e-6
+  }
+  const coordsText=fmt(cx)+' , '+fmt(cy)
+  if($('coords').textContent!==coordsText)$('coords').textContent=coordsText
   if(flight||glide)paint()
   else if(!pointers.size&&!relief.orbiting&&!trail.open)queueView()
  })
@@ -740,11 +753,10 @@ $('fit').onclick=()=>{pauseFollow();fit()};$('plus').onclick=()=>zoom(1.65);$('m
 $('names').onclick=()=>{labels=!labels;save();flip($('names'),labels);paint()}
 $('layers').onclick=e=>{
  const l=clicked(e,'layer');if(!l||l===layer)return
- pauseFollow();relief.remember()
- layer=l
+ pauseFollow();relief.selectPlane(l)
  if(activeGuide()&&(l===selected.l||l==='ground')){focusGuide(l===selected.l?'both':'entry');return}
- if(chosen)back(true)
- layer=l;if(custom)custom.l=l;if(!relief.recall())fit();updateList(false)
+ if(chosen){lastCamera=null;back(true)}
+ if(custom)custom.l=l;if(!relief.recall())fit();updateList(false)
 }
 function showModal(title,body){
  floatingPanels.reset($('modal'))
@@ -775,7 +787,7 @@ function openCoord(){
   if(tok.length<2||tok.length>3||tok.some(v=>!/^[-+]?\d{1,5}(\.\d+)?$/.test(v))||Math.abs(x)>5999||Math.abs(y)>4999)return $('bad').textContent='请检查坐标格式和范围。东西在 ±5999 内，南北在 ±4999 内。'
   visit()
   if(chosen)back(true)
-  layer=$('plane').value;custom={l:layer,x,y,h:alt??null,k:'坐标',t:'自定坐标'}
+  relief.selectPlane($('plane').value);custom={l:layer,x,y,h:alt??null,k:'坐标',t:'自定坐标'}
   flyTo(x,y,.65);onlyHere=false;updateList();$('modal').close();panel('')
  }
 }
@@ -816,7 +828,7 @@ function doFilter(focus=false){
  hoverId=null;updateList(true,focus)
  if(!query&&!onlyHere&&!custom){
   const pts=visible.flatMap(a=>getPoints(a))
-  if(pts.length&&!pts.some(p=>p.l===layer)){layer=pts[0].l;updateMap()}
+  if(pts.length&&!pts.some(p=>p.l===layer)){relief.selectPlane(pts[0].l);updateMap()}
   fit()
  }
 }
@@ -857,7 +869,7 @@ $('routes').onclick=e=>{
 }
 $('here').onclick=()=>{onlyHere=!onlyHere;doFilter(false)}
 $('stars').onclick=()=>{favs=!favs;doFilter(true)}
-$('reset').onclick=()=>{pauseFollow();custom=null;layer='ground';resetFilters();doFilter()}
+$('reset').onclick=()=>{pauseFollow();custom=null;relief.selectPlane('ground');resetFilters();doFilter()}
 $('grip').onclick=()=>panel($('side').classList.contains('full')?'':'full')
 $('showList').onclick=()=>panel('')
 function addMapButton(){

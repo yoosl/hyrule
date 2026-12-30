@@ -154,8 +154,9 @@ function positionPlayer(){
  dot.classList.toggle('spatial',heading&&relief.active)
  if(!isLinked()||!p||p.l!==layer){dot.hidden=true;return}
  const [x,y]=screen(p)
- dot.hidden=x<0||x>w||y<0||y>h
- if(!dot.hidden){
+ const outside=x<0||x>w||y<0||y>h
+ if(dot.hidden!==outside)dot.hidden=outside
+ if(!outside){
   dot.style.transform='translate('+x+'px,'+y+'px)'
   if(heading){
    const angle=p.yaw-(relief.active?relief.yaw:0)
@@ -208,9 +209,7 @@ function setTracking(key){
 }
 function alignPlane(p){
  if(layer===p.l)return
- relief.remember()
- if(relief.active&&relief.views[p.l]?.enabled)relief.beginBlend(p.l)
- layer=p.l
+ relief.selectPlane(p.l)
  if(custom)custom=null
  updateList(false)
 }

@@ -223,7 +223,7 @@ function motionSettings(el){
  if(needDesktop(el))return
  $('pageTitle').insertAdjacentHTML('afterend','<button class="link" id="resetMotionPrefs">'+ico('reset')+'恢复默认</button>')
  el.innerHTML=deskRange('speed','定位与缩放速度',50,200,10,'50% · 舒缓','200% · 快速')+
-  '<div class="trackOptions">'+deskToggle('flight','定位过渡','选择目标时平滑移动视野')+
+  '<div class="trackOptions">'+deskToggle('flight','定位过渡','选择目标或切换 3D 图层时平滑过渡')+
   deskToggle('wheel','滚轮缓动','围绕指针平滑放大或缩小')+
   deskToggle('inertia','拖动惯性','松开鼠标后逐渐减速')+
   deskToggle('smooth','平滑玩家移动','在两次实时位置更新之间平滑过渡')+'</div>'+

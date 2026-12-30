@@ -149,7 +149,7 @@ function makeShafts(gl,program,texture,field){
    if(t.max*k<1.2)return false
    const x=t.x-cx,y=-t.z-cy
    const px=cam.c*x-cam.s*y,py=(cam.s*x+cam.c*y)*cam.a+(t.base-cam.anchor)*cam.b*cam.gain
-   return Math.abs(px)<w/(2*k)+t.max+40&&Math.abs(py)<h/(2*k)+t.max+185*cam.gain
+   return Math.abs(px)<cam.width/(2*k)+t.max+40&&Math.abs(py)<cam.height/(2*k)+t.max+185*cam.gain
   }).sort((a,b)=>Math.hypot(a.x-cx,a.z+cy)-Math.hypot(b.x-cx,b.z+cy)).slice(0,12)
   const next=[level,field.detail?.level,...selected.map(t=>t.row)].join(',')
   if(next===key&&field.detail===source)return

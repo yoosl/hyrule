@@ -171,39 +171,87 @@ const relief=(()=>{
   const scope=field.scope
   filter(id,scope.range,scope.lo,scope.hi)
  }
- // Only the explicit vertical jump and live crossings blend the two
- // layers. The normal layer tabs still recall their independent views.
- const blend=$('reliefBlend'),link=$('reliefLink')
- let crossing=null,fade=null,destination='',expiry=0
+ // Capture before the old renderer is released. Keep the last complete
+ // scene above the map until the new 3D layer has drawn its first tiles.
+ const blend=$('reliefBlend'),link=$('reliefLink'),levels={depths:0,ground:1,sky:2}
+ let crossing=null,fade=null,lift=null,destination='',expiry=0,waitForTiles=0
  function finishBlend(){
-  clearTimeout(expiry)
+  clearTimeout(expiry);clearTimeout(waitForTiles);waitForTiles=0
   if(fade){fade.onfinish=null;fade.cancel();fade=null}
-  destination='';blend.hidden=true
+  lift?.cancel();lift=null
+  destination='';blend.hidden=true;blend.classList.remove('revealing')
+  $('map').style.removeProperty('--layer-fade')
   blend.width=blend.height=1
  }
  function beginBlend(dest){
-  finishBlend()
-  if(!active()||plane==='depths'||dest==='depths'||dest===plane||!motionEnabled('flight')||document.hidden)return
+  if(!motionEnabled('flight')||document.hidden||!w||!h){finishBlend();return}
+  // A quick second selection while loading must not capture the 2D fallback.
+  if(destination&&!fade){
+   clearTimeout(waitForTiles);waitForTiles=0;destination=dest
+   return
+  }
+  if(destination)finishBlend()
+  if(!active()||dest===plane)return
   try{
    if(!render(performance.now(),true))return
-   const ratio=Math.min(1.5,Math.sqrt(3e6/(w*h)))
+   const ratio=Math.min(dpr,1.5,Math.sqrt(3e6/(w*h)))
    blend.width=Math.round(w*ratio);blend.height=Math.round(h*ratio)
-   const ctx=blend.getContext('2d',{alpha:false})
-   ctx.fillStyle='#5d8892';ctx.fillRect(0,0,blend.width,blend.height)
-   const air=$('skyAir')
-   if(!air.hidden)ctx.drawImage(air,0,0,blend.width,blend.height)
-   ctx.drawImage(canvas,0,0,blend.width,blend.height)
+   const ctx=blend.getContext('2d',{alpha:false}),air=$('skyAir')
+   const image=source=>ctx.drawImage(source,0,0,blend.width,blend.height)
+   if(!air.hidden)image(air)
+   else{
+    const dark=plane==='depths'
+    ctx.save();ctx.scale(blend.width,blend.height)
+    const bg=ctx.createRadialGradient(.5,.5,0,.5,.5,Math.SQRT1_2)
+    bg.addColorStop(0,dark?'#252131':'#344943')
+    bg.addColorStop(.74,dark?'#120f1c':'#152a2a')
+    bg.addColorStop(1,dark?'#0d0c14':'#102123')
+    ctx.fillStyle=bg;ctx.fillRect(0,0,1,1);ctx.restore()
+   }
+   image(canvas);image(cv)
    destination=dest;blend.hidden=false
-   expiry=setTimeout(finishBlend,3000)
+   const up=levels[dest]>levels[plane]
+   lift=blend.animate([{transform:'none'},{transform:up?'translateY(1.6%) scale(1.04)':'translateY(-2.5%) scale(1.09)'}],
+    {duration:motionTime(720),easing:'cubic-bezier(.25,.6,.3,1)',fill:'forwards'})
+   expiry=setTimeout(()=>{finishBlend();paint()},4000)
   }catch{finishBlend()}
  }
- function reveal(){
-  if(!destination||fade||plane!==destination)return
-  const sign=plane==='sky'?1:-1
-  fade=blend.animate([{opacity:1,transform:'none'},{opacity:0,
-   transform:'translateY('+(sign*6)+'%) scale('+(1-sign*.08)+')'}],
-   {duration:motionTime(480),easing:'ease-in-out'})
+ function reveal(timeout=false){
+  if(!destination||fade||plane!==destination||layer!==plane||!active())return
+  if(!motionEnabled('flight')||document.hidden){finishBlend();return}
+  // Do not wait for every high-resolution tile or distant building.
+  if(!timeout&&!gpu.ready){
+   if(!waitForTiles)waitForTiles=setTimeout(()=>reveal(true),320)
+   return
+  }
+  clearTimeout(waitForTiles);waitForTiles=0
+  const duration=motionTime(390)
+  $('map').style.setProperty('--layer-fade',duration+'ms')
+  blend.classList.add('revealing')
+  fade=blend.animate([{opacity:1},{opacity:0}],{duration,easing:'ease-in-out',fill:'forwards'})
   fade.onfinish=finishBlend
+ }
+ function selectPlane(dest,enabled=views[dest]?.enabled){
+  if(dest===layer)return
+  remember()
+  if(enabled)beginBlend(dest)
+  else if(destination)finishBlend()
+  layer=dest
+ }
+ function interruptBlend(){if(destination){finishBlend();paint()}}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptBlend()})
+ reducedMotion.addEventListener('change',interruptBlend)
+ cv.addEventListener('pointerdown',interruptBlend)
+ cv.addEventListener('wheel',interruptBlend)
+ // Sky geometry is built by a worker from many small pages. Reuse just
+ // the most recent decoded field on quick returns, never its GL resources.
+ let recentSky=null,skyExpiry=0
+ function forgetSky(){clearTimeout(skyExpiry);recentSky=null}
+ function skyField(version,signal){
+  const saved=recentSky
+  forgetSky()
+  if(saved?.version===version&&!signal.aborted)return saved
+  return loadSkyField(version,signal)
  }
  function cancelCrossing(){
   crossing?.abort();crossing=null;link.disabled=false;link.removeAttribute('aria-busy')
@@ -220,7 +268,7 @@ const relief=(()=>{
     const status=await request('/map-models',{action:'status'})
     if(signal.aborted)return
     if(!status.sky.ready||!status.sky.version)throw Error('Missing Sky')
-    next=await loadSkyField(status.sky.version,signal)
+    next=await skyField(status.sky.version,signal)
    }else{
     const res=await fetch('/terrain/surface',{headers:auth,signal})
     if(!res.ok)throw Error('Missing Surface')
@@ -247,12 +295,21 @@ const relief=(()=>{
   }finally{if(crossing===controller)cancelCrossing()}
  }
  function unload(){
-  cancelCrossing();clearScope()
+  cancelCrossing();clearScope();clearBuffer()
   if(destination&&destination!==layer)finishBlend()
   skyLoader?.abort();skyLoader=null
   epoch++;loading=false;reset=null;manual=null;orbit=null;lights.settle()
   if(flight)delete flight.reliefStart
-  gpu?.release();gpu=null;field=null
+  gpu?.release();gpu=null
+  if(field?.sky&&plane!==layer&&state.enabled){
+   forgetSky()
+   const bytes=field.patches.reduce((sum,p)=>sum+p.v.byteLength+p.i.byteLength,0)
+   if(bytes<=48*1024*1024){
+    field.reset();recentSky=field
+    skyExpiry=setTimeout(forgetSky,30000)
+   }
+  }
+  field=null
   showPanel(false);setMode(false)
   panel.classList.remove('setupOnly')
  }
@@ -366,8 +423,8 @@ const relief=(()=>{
   cx=tx-sin*dz*f;cy=ty-cos*dz*f
   manual={x:cx,y:cy,z:z0+dz}
  }
- function box(anchor){
-  const dx=w/(2*k),dy=h/(2*k)
+ function box(anchor,width,height){
+  const dx=width/(2*k),dy=height/(2*k)
   const near=(-dy-(field.max-anchor)*options.gain*tilt)/up,far=(dy+(anchor-field.min)*options.gain*tilt)/up
   const left=cx-Math.abs(cos)*dx+Math.min(sin*near,sin*far),right=cx+Math.abs(cos)*dx+Math.max(sin*near,sin*far)
   const bottom=cy-Math.abs(sin)*dx+Math.min(cos*near,cos*far),top=cy+Math.abs(sin)*dx+Math.max(cos*near,cos*far)
@@ -426,7 +483,7 @@ const relief=(()=>{
   syncUI();notify(msg);paint()
  }
  function makeGPU(){
-  gpu?.release();gpu=null
+  clearBuffer();gpu?.release();gpu=null
   try{gpu=field.sky?makeSkyRenderer(canvas,field,options.quality):makeReliefRenderer(canvas,field,options.quality)}
   catch{fail('当前设备无法显示三维地形，已返回二维地图。')}
  }
@@ -440,7 +497,7 @@ const relief=(()=>{
     if(ticket!==epoch)return
     if(!status.sky.ready||!status.sky.version)throw Error('No local Sky survey')
     skyLoader=new AbortController()
-    const next=await loadSkyField(status.sky.version,skyLoader.signal)
+    const next=await skyField(status.sky.version,skyLoader.signal)
     if(ticket!==epoch||plane!==layer)return
     field=next
     const saved=centers.sky
@@ -538,15 +595,59 @@ const relief=(()=>{
   const moving=active()&&plane!=='depths'&&!instant&&!document.hidden&&motionEnabled('smooth')
   if(lights.change(next,performance.now(),moving?360:0)&&plane!=='depths')requestLight()
  }
- function render(now=performance.now(),snapshot=false){
+ // In an orthographic view moving the camera translates every vertex
+ // equally, including buildings. Keep a small rendered border for those
+ // translations. Markers and picking still use the current center/anchor.
+ const surfaces=[canvas,$('skyAir')]
+ let buffer=null,settleTimer=0
+ function clearBuffer(){
+  clearTimeout(settleTimer)
+  if(!buffer)return
+  buffer=null
+  for(const el of surfaces){
+   el.style.width=el.style.height=el.style.margin=el.style.transform=''
+  }
+ }
+ function reuseFrame(cam){
+  const {width,height,anchor,c,s,a,b,gain,pad}=cam
+  if(!pad){clearBuffer();return false}
+  const old=buffer
+  if(cam.playerOnly&&old&&old.width===width&&old.height===height&&old.zoom===k&&
+     old.c===c&&old.s===s&&old.a===a&&old.gain===gain&&old.light===cam.light.key){
+   const dx=old.x-cx,dy=old.y-cy
+   const x=k*(c*dx-s*dy),y=-k*((s*dx+c*dy)*a+(old.z-anchor)*gain*b)
+   if(Math.max(Math.abs(x),Math.abs(y))<pad-1&&Math.hypot(dx,dy,old.z-anchor)<60){
+    const shift='translate3d('+x+'px,'+y+'px,0)'
+    for(const el of surfaces)el.style.transform=shift
+    clearTimeout(settleTimer)
+    settleTimer=setTimeout(paint,145)
+    return true
+   }
+  }
+  clearTimeout(settleTimer)
+  for(const el of surfaces){
+   el.style.width=width+'px';el.style.height=height+'px';el.style.margin=-pad+'px'
+   el.style.transform=''
+  }
+  buffer={x:cx,y:cy,z:anchor,zoom:k,width,height,c,s,a,gain,light:cam.light.key}
+  return false
+ }
+ function render(now=performance.now(),snapshot=false,playerOnly=false){
   syncLayer()
   if(state.enabled&&!gpu&&!loading)load()
   syncUI()
-  if(!active()){gpu?.suspend?.();manual=null;lights.settle();return false}
+  if(!active()){
+   if(!spatial())interruptBlend()
+   clearBuffer();gpu?.suspend?.();manual=null;lights.settle()
+   return false
+  }
   if(flight||forceFit||manual&&(manual.x!==cx||manual.y!==cy))manual=null
   try{
    const light=field.deep?{key:'depths@'+options.brightness,slope:[.72,.48],tone:[0,0,0,.37]}:lights.value(now)
+   const pad=!snapshot&&!flight&&!forceFit&&!manual&&!orbit&&!glide&&!pointers.size&&
+    tracking.follow&&!motion.paused&&motion.point?.l===plane?16:0
    gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual,light,snapshot,
+    playerOnly,reuseFrame,pad,width:w+pad*2,height:h+pad*2,
     clouds:options.skyClouds,skySurface:options.skySurface,weather,paused:held})
    if(!snapshot)reveal()
    if(field.sky&&options.skySurface&&gpu.missingSurface&&!surfaceWarned){
@@ -687,6 +788,7 @@ const relief=(()=>{
   for(const b of all('#reliefSamples [data-place]'))b.hidden=!(previewAreas.includes(b.dataset.place)||cityCells.length)
  }
  function modelsChanged(target,ready,index){
+  if(target==='sky')forgetSky()
   if(index){landscape.reindex(index);landmarks()}
   const view=target==='base'?'depths':target
   if(target==='base'&&!ready)views.depths.enabled=false
@@ -767,7 +869,7 @@ const relief=(()=>{
   $('manageMaps').onclick=()=>showSettings('models')
  }
  return {modelsChanged,get active(){return active()},get surface(){return surface()},get spatial(){return spatial()},get views(){return snapshots()},get enabled(){return state.enabled},get busy(){return !!crossing||!!gpu?.loading||loading||(plane==='ground'&&landscape.busy)},
-  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get pitch(){return state.pitch},get orbiting(){return !!orbit},get camera(){return {...(views[layer]||initial)}},
+  get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get anchor(){return gpu?.anchor},get yaw(){return state.yaw},get pitch(){return state.pitch},get orbiting(){return !!orbit},get camera(){return {...(views[layer]||initial)}},
   get lighting(){return active()&&field.deep?'depths@'+options.brightness:lights.key},get fading(){return !!lightFrame||lights.moving},
   aim(x,y,alt){
    clearScope()
@@ -776,5 +878,5 @@ const relief=(()=>{
    if(field?.sky)field.aim(x,y,alt)
    else skyAim=[x,y,alt]
   },
-  remember,recall,clearScope,beginBlend,inScope,setWeather,obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
+  remember,recall,clearScope,selectPlane,get covered(){return !!destination},inScope,setWeather,obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
 })()

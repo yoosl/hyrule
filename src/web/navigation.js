@@ -53,7 +53,7 @@ function showStation(p,q){
  floatingPanels.reset($('warpInfo'))
  navState.link={p,q}
  if(mobile())panel('fold')
- if(layer!==p.l){layer=p.l;updateList(false)}
+ if(layer!==p.l){relief.selectPlane(p.l);updateList(false)}
  frame([p,q])
  paint()
 }
@@ -115,7 +115,7 @@ function goPoint(p,level=1.45){
  if(!p)return
  visit();closePop()
  if(mobile()){setNav('');panel('fold')}
- if(layer!==p.l){layer=p.l;updateList(false)}
+ if(layer!==p.l){relief.selectPlane(p.l);updateList(false)}
  flyTo(p.x,p.y,Math.max(k,level),false,false,p.h)
 }
 function addMeasure(p){
@@ -194,7 +194,7 @@ function routeFit(l){
  n.show=true
  savePlan()
  const visible=l|| (n.legs.some(v=>v.p.l===layer)?layer:n.legs[0].p.l)
- if(layer!==visible){layer=visible;updateList(false)}
+ if(layer!==visible){relief.selectPlane(visible);updateList(false)}
  if(mobile()||w<790){setNav('');if(mobile())panel('fold')}
  const pts=n.legs.filter(leg=>leg.p.l===layer).flatMap(leg=>leg.from?[leg.p,leg.via,leg.from]:[leg.p])
  const left=n.tab?Math.min(w*.44,355):0,margin=85
