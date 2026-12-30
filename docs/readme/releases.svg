@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="24" viewBox="0 0 122 20" role="img" aria-labelledby="title">
+  <title id="title">Releases · 查看最新版</title>
+  <defs>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#bbb" stop-opacity=".1"/>
+      <stop offset="1" stop-opacity=".1"/>
+    </linearGradient>
+    <clipPath id="badge"><rect width="122" height="20" rx="3"/></clipPath>
+  </defs>
+  <g clip-path="url(#badge)">
+    <path fill="#555" d="M0 0h58v20H0z"/>
+    <path fill="#5f7d3f" d="M58 0h64v20H58z"/>
+    <rect width="122" height="20" fill="url(#shade)"/>
+  </g>
+  <g text-anchor="middle" font-family="Verdana, 'DejaVu Sans', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="11">
+    <g fill="#000" opacity=".35" aria-hidden="true">
+      <text x="29" y="15" textLength="47" lengthAdjust="spacingAndGlyphs">Releases</text>
+      <text x="90" y="15" textLength="55" lengthAdjust="spacingAndGlyphs">查看最新版</text>
+    </g>
+    <g fill="#fff">
+      <text x="29" y="14" textLength="47" lengthAdjust="spacingAndGlyphs">Releases</text>
+      <text x="90" y="14" textLength="55" lengthAdjust="spacingAndGlyphs">查看最新版</text>
+    </g>
+  </g>
+</svg>

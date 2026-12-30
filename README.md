@@ -4,13 +4,16 @@
 
 <p align="center">
   <strong>《塞尔达传说 王国之泪》实时地图与收集助手</strong><br>
-  <sub>v1.6.2 · Windows x64 · 简体中文 / English / 日本語</sub>
+  <sub>Windows x64 · 简体中文 / English / 日本語</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yoosl/hyrule/releases/latest">最新正式版</a> ·
+  <a href="https://github.com/yoosl/hyrule/releases/latest"><img src="docs/readme/releases.svg" alt="Releases · 查看最新版" width="146" height="24"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/yoosl/hyrule/releases">历史版本</a> ·
-  <a href="#start">快速开始</a><br>
+  <a href="#start">快速开始</a> ·
   <a href="#map">地图</a> ·
   <a href="#armor">找防具</a> ·
   <a href="#guide">百科</a> ·
@@ -27,7 +30,7 @@
 
 ## 快速开始
 
-1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择带版本号的完整 ZIP，例如 `hyrule-v1.5.1.zip`，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
+1. **[下载最新正式版](https://github.com/yoosl/hyrule/releases/latest)**。在 Assets 中选择文件名以 `hyrule-v` 开头且不含 `-update` 的 ZIP，解压到一个可写的独立文件夹。`-update.zip` 仅供已安装的客户端导入。
 2. **双击根目录的 `hyrule.exe`**。轻量启动器会直接使用同级 `data` 中的地图，首次使用无需联网。移动时请一起复制整个文件夹。需要 64 位 Windows 和 Microsoft Edge WebView2 运行时。
 3. **选择存档**。首次启动可自动查找存档，也可指定目录、单个 `progress.sav` 或使用手动记录。只玩原版时，把服装范围设为「原版」即可。
 
