@@ -246,7 +246,7 @@ def check_ui(root, grid):
             active()
             ground = js("checkPose()")
             layer('sky')
-            assert js("!relief.active&&$('reliefTools').hidden")
+            assert js("!relief.active&&!$('reliefTools').hidden")
             layer('depths')
             active()
             assert js("checkPose()")==pose

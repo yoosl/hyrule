@@ -98,10 +98,13 @@
 <footer><button id="backup" title="查看收集记录与备份"><span data-icon="collect"></span><span id="scopeLabel">收集进度</span><b id="total"></b><span data-icon="right"></span></button><div id="progress"><i></i></div></footer>
 </aside>
 <section id="map" aria-label="海拉鲁地图">
+<canvas id="skyAir" aria-hidden="true" hidden></canvas>
 <canvas id="reliefCanvas" aria-hidden="true" hidden></canvas>
 <canvas tabindex="0" id="terrain" aria-label="海拉鲁可拖动地图，方向键移动，加减键缩放，也可从服装图鉴定位"></canvas>
+<canvas id="reliefBlend" aria-hidden="true" hidden></canvas>
 <div id="shade"></div>
 <div id="markers"></div>
+<button type="button" class="border" id="skyScopeBar" hidden><span></span><b></b></button>
 <div id="navMarks"></div>
 <div id="guideHalo" hidden></div>
 <button id="compactCompass" hidden></button>
@@ -150,6 +153,43 @@
   <button id="reliefOrbit" aria-pressed="false" data-icon="compass">旋转</button>
  </div>
  <small>右键拖动旋转和俯仰，单击右键添加图钉。</small>
+ <small id="skyBuild">请在「地图模型」中生成天空模型。</small>
+ <div id="skySamples">
+  <h4>地标巡览</h4>
+  <div class="samplePlaces"><button data-place="greatSky">初始空岛</button><button data-place="rising">通往天空的连绵岛屿</button>
+   <button data-place="skyTemple">时之神殿</button><button data-place="awakening">觉醒室</button></div>
+  <div id="skyJump"><select id="skyChoice" aria-label="天空地标">
+   <option value="windSky">风之神殿</option>
+   <option value="waterSky">水之神殿</option>
+   <option value="mazeNorth">北洛美城堡上层</option>
+   <option value="mazeSouth">南洛美城堡上层</option>
+   <option value="mazeEast">洛美岛上层</option>
+   <option value="thunder">雷鸣之岛</option>
+   <option value="dragonhead">龙头岛</option>
+   <option value="springSky">水涌之岛</option>
+   <option value="fishSky">鱼鳞飞舞之岛</option>
+   <option value="forgeSky">左纳尼乌姆制炼之岛</option>
+   <option value="starSky">星见之岛</option>
+   <option value="lightSky">祓暗之岛</option>
+   <option value="mineSky">采石之岛</option>
+   <option value="courage">测试勇气之岛</option>
+   <option value="bravery">测试刚勇之岛</option>
+   <option value="valor">测试大勇之岛</option>
+  </select><button id="goSky">前往</button></div>
+ </div>
+ <div id="skyControls">
+  <div class="detailFlags">
+   <button id="skyClouds"><i></i><span>云层天气</span></button>
+   <button id="skySurface"><i></i><span>地表参照</span></button>
+   <button id="skySolo"><i></i><span>单独查看岛群</span></button>
+   <button id="skySlice" aria-controls="skyBand"><i></i><span>高度筛选</span></button>
+  </div>
+  <div id="skyBand" hidden>
+   <label><span>最低海拔</span><output id="lowValue"></output><input type="range" id="skyLow" min="0" max="3175" step="25" value="0"></label>
+   <label><span>最高海拔</span><output id="highValue"></output><input type="range" id="skyHigh" min="25" max="3200" step="25" value="3200"></label>
+  </div>
+ </div>
+ <button type="button" class="border" id="reliefLink" data-icon="stack"><span>查看正上方天空</span></button>
  <div id="depthSamples">
   <h4>地标巡览</h4>
   <div id="deepJump"><select id="deepChoice" aria-label="地底地标">
@@ -307,6 +347,8 @@
 @@depthjob@@
 @@depthstream@@
 @@deepmodels@@
+@@skyair@@
+@@skyjs@@
 @@reliefsurface@@
 @@reliefgl@@
 @@landjob@@

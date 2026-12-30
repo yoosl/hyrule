@@ -311,7 +311,8 @@ def player_scope(last,origin):
 
 class LiveTracker:
     """Read one bounded snapshot for the map. Trails handles local recording separately."""
-    def __init__(self,shrines=None):
+    def __init__(self,shrines=None,sky_near=None):
+        self.sky_near=sky_near
         self.lock=threading.RLock()
         self.shrines=shrines or {}
         self.session=self.outdoor=self.visit=None
@@ -403,6 +404,9 @@ class LiveTracker:
                 if self.visit:
                     self.game.require_gameplay()
                 point=project(self.game.transform(),saved,self.previous)
+                if (point['l']=='ground' and point['estimated'] and self.sky_near
+                        and self.sky_near(point['x'],point['y'],point['h'],self.previous)):
+                    point['l']='sky'
                 if self.outdoor:
                     prev=self.outdoor[1]
                     if math.hypot(point['x']-prev['x'],point['y']-prev['y'],point['h']-prev['h'])>100:

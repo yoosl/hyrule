@@ -1,5 +1,29 @@
-#reliefCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#skyAir,#reliefBlend,#reliefCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #map.hasRelief{background:radial-gradient(ellipse at center,#344943,#152a2a 72%,#102123)}
+#map.skyChoosing #terrain{cursor:crosshair}
+#map.skyChoosing :is(#markers,#navMarks,#guidePins),#map.skyChoosing :is(#markers,#navMarks,#guidePins) *{pointer-events:none}
+#skyScopeBar{
+ position:absolute;z-index:16;left:50%;transform:translateX(-50%);bottom:26px;
+ width:max-content;max-width:calc(100% - 110px);min-height:38px;padding:7px 14px;gap:10px;
+ color:var(--text);background:var(--bg);border:1px solid var(--rune-edge);
+ box-shadow:0 3px 15px #0004;border-radius:9px;white-space:normal;font-size:14px
+}
+#skyScopeBar b{color:var(--jade);white-space:nowrap;padding-left:10px;border-left:1px solid var(--rune-rule)}
+#map:has(#reliefPanel:not([hidden])) #skyScopeBar{display:none}
+#skyControls{margin-top:10px;padding-top:3px;border-top:1px solid var(--rune-rule)}
+#skyBand{padding:0 5px 4px}
+#skyControls button{white-space:normal}
+#reliefLink[aria-busy=true]{cursor:progress}
+#reliefLink[aria-busy=true] span::after{content:"…"}
+@container (max-width:860px){
+ #skyScopeBar{bottom:14px;font-size:13px;max-width:calc(100% - 230px);padding:6px 10px}
+ #map:has(#skyScopeBar:not([hidden])) #legend{display:none}
+}
+@container (max-width:575px){
+ #skyScopeBar{bottom:18px;max-width:calc(100% - 36px);gap:7px}
+ #map:has(#skyScopeBar:not([hidden])) :is(#scale,#coords){display:none}
+}
+#map.hasRelief.skyRelief{background:radial-gradient(ellipse at 55% 105%,#fff2c9aa,transparent 60%),linear-gradient(#518598,#89b6bc 52%,#bed1c9)}
 #map.hasRelief.deepRelief{background:radial-gradient(ellipse at center,#252131,#120f1c 75%,#0d0c14)}
 #map.hasRelief #north{pointer-events:auto;cursor:pointer;z-index:2;border-radius:50%}
 #map.hasRelief #north:hover{color:#8affdd}
@@ -57,19 +81,19 @@
 .detailFlags button[aria-pressed=true]{border-color:var(--rune-edge);color:var(--jade);background:var(--rune-tint)}
 .detailFlags i{width:9px;height:9px;transform:rotate(45deg);border:1px solid currentColor;flex:none}
 .detailFlags .active i{background:currentColor;box-shadow:inset 0 0 0 1px var(--bg)}
-:is(#reliefSamples,#depthSamples){border-block:1px solid var(--rune-edge);margin-top:8px;padding-block:7px 9px}
-:is(#reliefSamples,#depthSamples) h4{margin:0 0 4px;color:var(--gold);font-size:15px}
-:is(#townJump,#deepJump){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:7px 0 0}
-:is(#townChoice,#deepChoice){min-width:0;width:100%;font-size:14px;text-overflow:ellipsis}
-:is(#goTown,#goDeep){min-height:34px;padding:0 12px;border-radius:7px;background:var(--jade);color:var(--rune-ink);font-size:14px;font-weight:700}
-:is(#goTown,#goDeep):hover{box-shadow:inset 0 0 0 2px var(--rune-ink)}
+:is(#reliefSamples,#depthSamples,#skySamples){border-block:1px solid var(--rune-edge);margin-top:8px;padding-block:7px 9px}
+:is(#reliefSamples,#depthSamples,#skySamples) h4{margin:0 0 4px;color:var(--gold);font-size:15px}
+:is(#townJump,#deepJump,#skyJump){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:7px 0 0}
+:is(#townChoice,#deepChoice,#skyChoice){min-width:0;width:100%;font-size:14px;text-overflow:ellipsis}
+:is(#goTown,#goDeep,#goSky){min-height:34px;padding:0 12px;border-radius:7px;background:var(--jade);color:var(--rune-ink);font-size:14px;font-weight:700}
+:is(#goTown,#goDeep,#goSky):hover{box-shadow:inset 0 0 0 2px var(--rune-ink)}
 .samplePlaces{grid-template-columns:1.25fr 1fr .85fr;margin-top:9px}
 .samplePlaces button{color:var(--text);background:var(--rune-tint);white-space:normal;overflow-wrap:anywhere}
 html[lang="en"] .samplePlaces{grid-template-columns:repeat(3,1fr)}
 html[lang="en"] .detailFlags button{white-space:normal;overflow-wrap:anywhere}
 @container (max-width:220px){.samplePlaces{grid-template-columns:1fr}}
 .samplePlaces button:hover,.detailFlags button:hover{border-color:var(--jade);color:var(--jade)}
-#reliefTime{margin-top:10px;width:100%;gap:7px;min-height:36px}
+#reliefTime,#reliefLink{margin-top:10px;width:100%;gap:7px;min-height:36px}
 .reliefHeading{margin:20px 0 4px;color:var(--jade)}
 #reliefSettings{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center}
 .reliefHelp{margin-top:10px}
@@ -94,12 +118,16 @@ html[lang="en"] .detailFlags button{white-space:normal;overflow-wrap:anywhere}
  #side:not(.fold)+#map:not(.tracing) #tools .block{flex-direction:row}
 }
 
-#reliefPanel.setupOnly>:not(.spread,#reliefBuild,#depthBuild,.reliefFooter),
+#reliefPanel.setupOnly>:not(.spread,#reliefBuild,#depthBuild,#skyBuild,.reliefFooter),
+#reliefPanel:not(.skyMode) :is(#skyBuild,#skySamples,#skyControls),
+#reliefPanel.skyMode :is(#reliefBuild,#reliefSamples),
 #reliefPanel:not(.depthMode) :is(#depthBuild,#depthSamples),
-#reliefPanel.depthMode :is(#reliefBuild,#reliefSamples,#reliefTime),
+#reliefPanel.depthMode :is(#reliefBuild,#reliefSamples,#reliefTime,#reliefLink),
 #reliefPanel.setupOnly :is(.depthLight,#reliefReset),
-#reliefPanel:not(.setupOnly) :is(#reliefBuild,#depthBuild small){display:none}
-#reliefPanel.setupOnly :is(#reliefBuild,#depthBuild){margin-top:12px}
+#reliefPanel:not(.setupOnly) :is(#reliefBuild,#skyBuild,#depthBuild small){display:none}
+#reliefPanel.setupOnly :is(#reliefBuild,#skyBuild,#depthBuild){margin-top:12px}
+#skySamples .samplePlaces{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);margin:7px 0}
+#skySamples .samplePlaces button{line-height:1.35;padding:5px 7px;text-wrap:balance}
 #depthSamples .samplePlaces{grid-template-columns:1.22fr 1fr}
 #reliefPrefs .detailFlags button:only-child{grid-column:1/-1}
 .reliefFooter{display:flex;gap:7px;margin-top:9px}

@@ -128,6 +128,14 @@ function exploreMode(on){
  else updateMap()
  if(trail.open)trailUI()
 }
+// Most of the 60,000 points share the same material, place or category.
+// Translate each distinct field once, keeping boundaries for exact matches.
+const placeTerms=new Map()
+function placeWords(value){
+ if(!value)return ''
+ if(!placeTerms.has(value))placeTerms.set(value,'|'+searchFold(searchNames(value))+'|')
+ return placeTerms.get(value)
+}
 function worldRefresh(reset=false){
  const a=atlasWorld
  if(!exploring)return
@@ -135,7 +143,7 @@ function worldRefresh(reset=false){
  if(reset){a.page=0;a.focus=null}
  const typed=$('worldSearch').value.trim()
  a.query=typed
- const terms=searchFold(typed).split(/\s+/).filter(Boolean)
+ const key=searchFold(typed),terms=key.split(/\s+/).filter(Boolean),exact='|'+key+'|'
  const matches=[],active=a.enabled
  for(const t of Object.values(kinds)){
   if(t.verb){
@@ -143,11 +151,21 @@ function worldRefresh(reset=false){
    t.known=!!t.lib||a.connected&&!t.rows.some(p=>a.missing.has(p.rule))
   }
   if(a.category?t.id!==a.category:!typed&&!active.has(t.id))continue
+  const category=typed&&placeWords(t.label).includes(exact)
   for(const p of t.rows){
    if(a.hide&&pointStatus(p)===true||a.here&&layer!==p.l)continue
    if(typed){
-    p.search??=searchFold(searchNames([t.label,t.title,p.name,p.info,p.near,p.armor?.id,p.armor?.set,layers[p.l],coords(p)].join('|')))
-    if(!terms.every(q=>p.search.includes(q)))continue
+    const name=placeWords(p.name)
+    p.search??=name+placeWords(t.label)+placeWords(t.title)+placeWords(p.info)+
+     placeWords(p.armor?.id)+placeWords(p.armor?.set)+placeWords(layers[p.l])+coords(p)
+    // A nearby landmark is useful for searching within a region, but must
+    // never displace a direct hit on the requested name or category.
+    if(terms.every(q=>p.search.includes(q))){
+     p.rank=name.includes(exact)?0:category||terms.every(q=>name.includes(q))?1:2
+    }else{
+     if(!p.near||!terms.every(q=>p.search.includes(q)||placeWords(p.near).includes(q)))continue
+     p.rank=3
+    }
    }
    matches.push(p)
   }
@@ -156,7 +174,7 @@ function worldRefresh(reset=false){
  if(browsing){
   const origin=activePoint()||{x:cx,y:cy,l:layer}
   for(const p of matches)p.dist=Math.hypot(p.x-origin.x,p.y-origin.y)
-  matches.sort((p,q)=>(q.l===layer)-(p.l===layer)||p.dist-q.dist)
+  matches.sort((p,q)=>(typed?p.rank-q.rank:0)||(q.l===layer)-(p.l===layer)||p.dist-q.dist)
  }
  a.matches=matches
  a.pins=matches.filter(p=>p.l===layer)
@@ -272,7 +290,7 @@ function inspectPlace(p){
  popAnchor=p
  const [x,y]=screen(p)
  position(pop,{x,y})
- flyTo(p.x,p.y,Math.max(k,.96))
+ flyTo(p.x,p.y,Math.max(k,.96),false,false,p.h)
  if(mobile()){
   panel('fold')
   requestAnimationFrame(()=>{if(popAnchor===p)position(pop,{x:w/2,y:h/2})})
@@ -287,6 +305,7 @@ function drawWorld(a=atlasWorld){
  }
  // Grid lookup only examines nearby bins. Pin count is bounded by the viewport.
  const add=p=>{
+  if(p!==a.focus&&!relief.inScope(p))return
   const [x,y]=screen(p)
   if(x< -25||y< -25||x>w+25||y>h+25)return
   const bx=Math.floor(x/cell),by=Math.floor(y/cell)
@@ -341,11 +360,11 @@ function chooseWorld(g){
    $('clNext').onclick=()=>{page++;render()}
    $('clPrev').onclick=()=>{page--;render()}
   }
-  $('clMore').onclick=()=>{closePop();flyTo(p.x,p.y,Math.min(9,k*3))}
+  $('clMore').onclick=()=>{closePop();flyTo(p.x,p.y,Math.min(9,k*3),false,false,p.h)}
   popAnchor=p;position(pop,g)
  }
  render()
- flyTo(p.x,p.y,Math.max(k,Math.min(k*1.6,1.6)))
+ flyTo(p.x,p.y,Math.max(k,Math.min(k*1.6,1.6)),false,false,p.h)
 }
 $('worldView').onclick=()=>exploreMode(true)
 $('wardrobeView').onclick=()=>exploreMode(false)
@@ -369,11 +388,7 @@ document.addEventListener('click',e=>{
 })
 $('hideDone').onclick=()=>{atlasWorld.hide=!atlasWorld.hide;saveLayers();worldRefresh(true)}
 $('worldHere').onclick=()=>{atlasWorld.here=!atlasWorld.here;worldRefresh(true)}
-$('worldSearch').oninput=e=>{
- if(!e.isComposing)worldRefresh(true)
-}
-$('worldSearch').oncompositionend=()=>worldRefresh(true)
-$('worldSearch').onkeydown=e=>{
- if(e.key==='Enter'&&!e.isComposing)inspectPlace(atlasWorld.matches[0])
-}
+bindSearchInput('worldSearch',()=>atlasWorld.query,()=>worldRefresh(true),()=>{
+ if(atlasWorld.query||atlasWorld.category)inspectPlace(atlasWorld.matches[0])
+})
 $('worldErase').onclick=()=>{$('worldSearch').value='';worldRefresh(true);$('worldSearch').focus()}

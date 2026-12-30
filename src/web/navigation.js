@@ -62,6 +62,7 @@ function showPin(p=null){
  if(!editing&&navState.pins.length>=200){notify('图钉已达 200 个，请先整理图钉');return}
  const point=p||{x:cx,y:cy,l:layer}
  const loc={x:+clamp(point.x,-6000,6000).toFixed(2),y:+clamp(point.y,-5000,5000).toFixed(2),l:point.l}
+ if(loc.l==='sky'&&Number.isFinite(point.h))loc.h=+clamp(point.h,0,4200).toFixed(2)
  let icon=point.icon||'pin',color=point.color??0
  closePop()
  showModal(editing?'编辑图钉':'添加图钉','<form id="pinForm"><div class="pinLocation">'+ico('pin')+layers[loc.l]+'　'+coords(loc)+'</div>'+
@@ -107,6 +108,7 @@ $('map').addEventListener('contextmenu',e=>{
  stopGlide();flight=null;pauseFollow()
  const pin=navState.pins[clicked(e,'pinidx')],g=groups[clicked(e,'m')]
  const p=pin||g?.points?.[0]||g?.entries?.[0]?.p||{...world(...local(e)),l:layer}
+ if(p.void){notify('请选择一座空岛。');return}
  showPin(p)
 })
 function goPoint(p,level=1.45){
@@ -114,7 +116,7 @@ function goPoint(p,level=1.45){
  visit();closePop()
  if(mobile()){setNav('');panel('fold')}
  if(layer!==p.l){layer=p.l;updateList(false)}
- flyTo(p.x,p.y,Math.max(k,level))
+ flyTo(p.x,p.y,Math.max(k,level),false,false,p.h)
 }
 function addMeasure(p){
  const ar=navState.measure
@@ -122,7 +124,7 @@ function addMeasure(p){
  if(ar.length&&ar[0].l!==p.l){notify('请回到'+layers[ar[0].l]+'继续测距，或清空后重新开始');return}
  if(ar.length&&lengthOf(ar.at(-1),p)<.1)return
  if(Math.abs(p.x)>6000||Math.abs(p.y)>5000){notify('请选择地图范围内的点');return}
- ar.push({x:p.x,y:p.y,l:p.l});closePop();renderNav();paint()
+ ar.push({x:p.x,y:p.y,l:p.l,h:p.h});closePop();renderNav();paint()
 }
 function measureLength(ar=navState.measure){
  return ar.reduce((sum,p,i)=>i?sum+lengthOf(p,ar[i-1]):0,0)
@@ -385,7 +387,7 @@ function drawNavigation(){
   })
  }
  n.pins.forEach((p,i)=>{
-  if(p.l!==layer)return
+  if(p.l!==layer||p!==n.pinFocus&&!relief.inScope(p))return
   const name=esc(p.title),more=p.note?' · '+esc(p.note):''
   mark(p,'<button class="userPin" data-pinidx="'+i+'" aria-label="'+name+'" title="'+name+more+'" style="--pin:'+pinColors[p.color]+'">'+MapSymbols.stamp(p.icon)+(n.pinFocus===p||k>.55?'<span>'+name+'</span>':'')+'</button>')
  })

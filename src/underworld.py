@@ -59,7 +59,8 @@ def encode(obj):
 
 class Bundle:
     """Offset table and independent compressed records, replaced as one file."""
-    def __init__(self, f):
+    def __init__(self, f, magic=MAGIC):
+        self.magic = magic
         self.file, self.records = f, {}
         f.write(bytes(HEADER.size))
 
@@ -75,18 +76,20 @@ class Bundle:
         index = encode([self.records, counts, source])
         self.file.write(index)
         self.file.seek(0)
-        self.file.write(HEADER.pack(MAGIC, offset, len(index), hashlib.sha256(index).digest()))
+        self.file.write(HEADER.pack(self.magic, offset, len(index), hashlib.sha256(index).digest()))
 
 
 class Directory:
     """Only accept complete, sequential bundles. Verify a record before serving it."""
+    magic = MAGIC
+
     def __init__(self, path):
         if not plain(path.parent) or not plain(path):
             raise ValueError('Invalid cache location')
         with path.open('rb') as f:
             magic, offset, length, digest = HEADER.unpack(f.read(HEADER.size))
             self.size = f.seek(0, 2)
-            if magic != MAGIC or offset + length != self.size or length > 2 << 20:
+            if magic != self.magic or offset + length != self.size or length > 2 << 20:
                 raise ValueError('Invalid cache length')
             f.seek(offset)
             data = f.read(length)
@@ -103,12 +106,14 @@ class Directory:
                 raise ValueError('Invalid record')
             cursor += n
         if (cursor != offset or 'catalog' not in self.records or
-                not all('h'+str(i) in self.records for i in range(1280)) or
-                not isinstance(self.counts, dict) or self.counts.get('roots') != 120
-                or self.counts.get('pages') != 1280
+                not isinstance(self.counts, dict) or not self.complete()
                 or self.counts.get('cells') != sum(k.startswith('s') for k in self.records)
                 or self.counts.get('models') != sum(k.startswith('m') and int(k[1:])%2==0 for k in self.records)):
             raise ValueError('Incomplete detail cache')
+
+    def complete(self):
+        return (self.counts.get('roots') == 120 and self.counts.get('pages') == 1280
+                and all('h'+str(i) in self.records for i in range(1280)))
 
     def read(self, f, key):
         pos, n, raw, sha = self.records[key]
@@ -184,13 +189,15 @@ def ground_rocks(actors, grid):
 
 
 class Survey:
+    prefixes = ('Banc/MinusField/', 'Pack/Actor/', 'Model/', 'TerrainArc/MinusField/')
+
     def __init__(self, folder, reader, tick):
         import zstandard as zs
         path = folder/'index.json'
         if path.stat().st_size > 64 << 20:
             raise ValueError('Oversized index')
         self.index = {e['path']:(e['offset'],e['size']) for e in json.loads(path.read_bytes())['files']
-                      if e['path'].startswith(('Banc/MinusField/', 'Pack/Actor/', 'Model/', 'TerrainArc/MinusField/'))
+                      if e['path'].startswith(self.prefixes)
                       or e['path'] == DICTIONARY[0]}
         self.models = {k.split('.')[1]:k for k in self.index if k.startswith('Model/') and k.endswith('.bfres.mc')}
         self.reader, self.tick, self.child = reader, tick, None
@@ -412,28 +419,20 @@ class Survey:
                     roots=roots, statues=statues, camps=camps, pages=1280)
 
 
-class UnderworldJob(LandscapeJob):
-    """Use the same pinned game-free tools, with a separate cancellable cache."""
-    def __init__(self, home, data, depths):
+class MeshJob(LandscapeJob):
+    """Shared worker installation, cache lifetime and cancellation for local scenes."""
+    def __init__(self, home, data):
         super().__init__(None, home, data)
-        self.depths = depths
-        self.path = self.store/'depths-detail-v1.bin'
+        self.path = self.store/self.filename
         self.directory = None
-        self._grid = self._identity = None
         if self.path.is_file():
             try:
-                self.directory = Directory(self.path)
+                self.directory = self.reader_class(self.path)
             except Exception:
                 self.issue = 'invalid'
 
     def compatible(self):
-        # A different installation can be selected for the base survey.
-        # Bytes are immutable, so hash once when the grid object changes.
-        grid = self.depths.get()
-        if self._grid is not grid:
-            self._grid = grid
-            self._identity = hashlib.sha256(grid).hexdigest() if grid is not None else None
-        return self._identity is None or self.directory.source == self._identity
+        return True
 
     def status(self):
         with self.lock:
@@ -472,6 +471,49 @@ class UnderworldJob(LandscapeJob):
             except (ValueError,OSError,zlib.error):
                 self.issue = 'invalid'
                 return None
+
+    def run(self, selected, offline):
+        issue = ''
+        try:
+            game, grid = self.game(selected)
+            self.check()
+            self.store.mkdir(exist_ok=True)
+            if not plain(self.store) or shutil.disk_usage(self.store).free < 640 << 20:
+                raise Problem('disk')
+            with tempfile.TemporaryDirectory(dir=self.store,prefix=self.prefix,ignore_cleanup_errors=True) as job:
+                tmp = Path(job)
+                reader = self.tools(tmp,offline).with_name('ReadMesh.exe')
+                self.generate(game,grid,reader,tmp)
+        except Problem as exc:
+            issue = str(exc)
+        except OSError:
+            issue = 'disk'
+        except Exception:
+            issue = 'invalid'
+        finally:
+            with self.lock:
+                self.busy, self.issue = False, issue
+                self.stage, self.percent = ('idle',0) if issue else ('done',100)
+
+
+class UnderworldJob(MeshJob):
+    prefix = 'depths-'
+    filename = 'depths-detail-v1.bin'
+    reader_class = Directory
+
+    def __init__(self, home, data, depths):
+        super().__init__(home, data)
+        self.depths = depths
+        self._grid = self._identity = None
+
+    def compatible(self):
+        # A different installation can be selected for the base survey.
+        # Bytes are immutable, so hash once when the grid object changes.
+        grid = self.depths.get()
+        if self._grid is not grid:
+            self._grid = grid
+            self._identity = hashlib.sha256(grid).hexdigest() if grid is not None else None
+        return self._identity is None or self.directory.source == self._identity
 
     def game(self, selected):
         candidates = ([selected,selected/'romfs'] if selected else
@@ -513,26 +555,3 @@ class UnderworldJob(LandscapeJob):
             self.depths.grid, self.depths.source, self.depths.saved = grid, game, True
             path.replace(self.path)
             self.directory = d
-
-    def run(self, selected, offline):
-        issue = ''
-        try:
-            game, grid = self.game(selected)
-            self.check()
-            self.store.mkdir(exist_ok=True)
-            if not plain(self.store) or shutil.disk_usage(self.store).free < 640 << 20:
-                raise Problem('disk')
-            with tempfile.TemporaryDirectory(dir=self.store,prefix='depths-',ignore_cleanup_errors=True) as job:
-                tmp = Path(job)
-                reader = self.tools(tmp,offline).with_name('ReadMesh.exe')
-                self.generate(game,grid,reader,tmp)
-        except Problem as exc:
-            issue = str(exc)
-        except OSError:
-            issue = 'disk'
-        except Exception:
-            issue = 'invalid'
-        finally:
-            with self.lock:
-                self.busy, self.issue = False, issue
-                self.stage, self.percent = ('idle',0) if issue else ('done',100)

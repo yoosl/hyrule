@@ -34,7 +34,9 @@ class Navigation:
         require(type(obj['warp']) is bool and type(obj['show']) is bool)
         require(type(obj['pins']) is list and len(obj['pins'])<=200)
         for pin in obj['pins']:
-            fields(pin,'l x y title note color icon')
+            has_height=type(pin) is dict and pin.get('l')=='sky' and 'h' in pin
+            fields(pin,'l x y title note color icon'+(' h' if has_height else ''))
+            if has_height:number(pin['h'],0,4200)
             position(pin)
             text(pin['title'],36)
             text(pin['note'],180)
@@ -62,7 +64,7 @@ class Navigation:
 
     def check_relief(self,obj):
         require(type(obj) is dict)
-        switches=('sharp','detail','lines','models','depthDetail','depthBuildings','depthRocks')
+        switches=('sharp','detail','lines','models','depthDetail','depthBuildings','depthRocks','skyClouds','skySurface')
         fields(obj,'quality gain '+' '.join(key for key in (*switches,'brightness') if key in obj))
         if 'brightness' in obj:
             require(type(obj['brightness']) is int)
@@ -81,7 +83,7 @@ class Navigation:
         require(obj['remember'])
         keys='x y l k fit mode library route source slot state onlyHere favs q exploring category worldQ here expanded page'
         require(type(s) is dict)
-        def camera(v, allow_center=False):
+        def camera(v, allow_center=False, sky=False):
             has_center=allow_center and type(v) is dict and 'center' in v
             fields(v,'enabled yaw pitch'+(' center' if has_center else ''))
             require(type(v['enabled']) is bool)
@@ -89,7 +91,9 @@ class Navigation:
             number(v['pitch'],12,90)
             if has_center:
                 center=v['center']
-                fields(center,'x y k fit')
+                has_height=sky and type(center) is dict and 'h' in center
+                fields(center,'x y k fit'+(' h' if has_height else ''))
+                if has_height:number(center['h'],-500,4500)
                 number(center['x'],-6000,6000)
                 number(center['y'],-5000,5000)
                 number(center['k'],.001,9)
@@ -99,9 +103,10 @@ class Navigation:
             camera(s['relief'])
         if 'views' in s:
             keys+=' views'
-            fields(s['views'],'ground depths')
-            for view in s['views'].values():
-                camera(view,True)
+            require(type(s['views']) is dict)
+            fields(s['views'],'ground depths'+(' sky' if 'sky' in s['views'] else ''))
+            for name,view in s['views'].items():
+                camera(view,True,name=='sky')
         fields(s,keys)
         position(s)
         number(s['k'],.001,9)

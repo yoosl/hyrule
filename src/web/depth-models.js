@@ -18,7 +18,11 @@ function depthRockSupported(item,field){
 }
 
 function depthModels(gl,quality,models,zones,fetchData,problem,field){
- const [mb,maxTriangles,nearZoom,zoneLimit]={
+ const sky=!!field.sky
+ const [mb,maxTriangles,nearZoom,zoneLimit]=sky?{
+  low:[36,650000,3,10],medium:[60,1020000,2,16],auto:[86,1660000,1.4,22],
+  high:[115,2400000,1.18,28],ultra:[146,3500000,.9,36]
+ }[quality]:{
   low:[26,400000,2.3,15],medium:[40,780000,1.65,26],auto:[64,1440000,1.15,36],
   high:[80,2000000,1,48],ultra:[110,2900000,.78,60]
  }[quality]
@@ -55,20 +59,26 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
    float z=(p.y-center.z)*scale.z;
    gl_Position=vec4(u*scale.x,(v*rotation.z+z*rotation.w)*scale.y,
                     (v*rotation.w-z*rotation.z)/22000.-.0000018,1.);
+   // Keep the thin snow cover above the Wind Temple deck at shallow angles.
+   if(material==10)gl_Position.z-=.000002;
  }`)
  shader(gl.FRAGMENT_SHADER,`
  uniform highp sampler3D strata;
  uniform float brightness;
  uniform vec3 eye;
+ uniform vec4 sunshine;
+ uniform vec2 altitudeCut,skyTone;
  in vec3 p,N,paint;
  in float ambient;
  flat in int material;
  out vec4 color;
  float grain(vec3 pos){return textureLod(strata,pos/64.,0.).r-.5;}
  void main(){
+  if(sunshine.w>0.&&(p.y<altitudeCut.x||p.y>altitudeCut.y))discard;
   vec3 normal=dot(N,N)>.02?normalize(N):normalize(cross(dFdx(p),dFdy(p)));
   if(dot(normal,eye)<0.)normal=-normal;
   vec3 light=normalize(vec3(-.62,.84,-.46));
+  if(sunshine.w>0.)light=normalize(vec3(-sunshine.x,.9,-sunshine.y));
   float shade=.75+.36*dot(normal,light)+.08*normal.y;
   float edge=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
   float grainA=grain(p*.67),grainB=grain(p*.13);
@@ -95,16 +105,37 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
   vec3 result=albedo*shade*(.59+.41*ambient)+vec3(.024,.028,.049)+vec3(.068,.086,.13)*edge;
   if(material==1)result=mix(albedo,result,.25);
   if(material==2)result=mix(vec3(.53,.095,.048),vec3(.98,.44,.09),.43+grainB*1.2+.16*grainA);
+  if(sunshine.w>0.){
+   float rim=clamp(.5+.5*normal.y,0.,1.);
+   float lum=.56+.32*rim+.28*dot(light,normal);
+   if(material==8)albedo=mix(albedo,vec3(.76,.68,.35),smoothstep(.52,.94,normal.y)*.72);
+   if(material==9){
+    float wave=sin(p.x*.65+p.z*1.7+grainA*4.)*.5+.5;
+    albedo+=vec3(.07,.15,.16)*smoothstep(.88,1.,wave)*max(grainB+.35,0.);
+    albedo+=vec3(.14,.22,.19)*pow(max(0.,dot(normal,normalize(eye+light))),7.);
+   }
+   if(material==11){
+    float streak=grain(vec3(p.xz*1.8,p.y*.045))+grain(vec3(p.xz*.7,p.y*.08))*.5;
+    albedo=mix(albedo,vec3(.88,.96,.96),smoothstep(.06,.55,streak));
+    lum=mix(lum,1.,.6);
+   }
+   result=albedo*lum*mix(.7,1.,ambient)+vec3(.055,.069,.082)*(1.-rim)+vec3(.065,.075,.072)*edge;
+   result*=mix(vec3(1.),vec3(1.13,.89,.71),skyTone.x);
+   result=mix(result,result*vec3(.7,.79,.89)+vec3(.025,.035,.05),skyTone.y);
+   result=mix(result,result*vec3(.48,.6,.81)+vec3(.045,.064,.098),sunshine.z);
+  }
   color=vec4(result*brightness,1.);
  }`)
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  const loc=name=>gl.getUniformLocation(program,name)
- const uniforms=Object.fromEntries(['rotation','center','scale','brightness','eye','strata'].map(n=>[n,loc(n)]))
- const cells=new Map(),cache=new Map(),pending=new Map(),bad=new Set()
+ const uniforms=Object.fromEntries(['rotation','center','scale','brightness','eye','strata','sunshine','altitudeCut','skyTone'].map(n=>[n,loc(n)]))
+ const cells=new Map(),cache=new Map(),pending=new Map(),bad=new Set(),placed=new Set()
+ let selection=null,scopeRevision
  let revision=0,alive=true,bytes=0,ordered=[],wanted=new Set(),draws=[],visible=0,triangles=0,near=0,stamp
  function finish(name,key){
   if(/_Decal|_Effect|_Efe_|_EyeGlow|_Shadow|Invisible|_Alpha|_Add_|_GlowMask|_Vanish/i.test(key))return null
+  if(sky)return skyPigment(name,key)
   if(/CheckpointCore/.test(key))return /Core_A/.test(key)?[255,185,83,1]:[252,221,156,1]
   if(/CheckpointRoot|CheckPointRoots/.test(key))return [150,100,69,5]
   if(/AmosStatue/.test(name))return /Eye/.test(name)?[137,211,197,1]:[139,126,113,4]
@@ -168,12 +199,13 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
   gl.bindBuffer(gl.ARRAY_BUFFER,transforms)
   for(let i=0;i<4;i++){attr(i+4,3,gl.FLOAT,false,48,i*12);gl.vertexAttribDivisor(i+4,1)}
   gl.bindVertexArray(null)
-  cache.set(key,{vbo,vao,n});bytes+=n*20
+  cache.set(key,{vbo,vao,n,vertices:sky?new Float32Array(out.buffer,0,n*5):null});bytes+=n*20
  }
  function dispose(key,mesh){
   gl.deleteBuffer(mesh.vbo);gl.deleteVertexArray(mesh.vao);bytes-=mesh.n*20;cache.delete(key)
  }
- function group(buf){
+ function group(buf,key){
+  if(sky)return skyPlacements(buf,models,Number(key.slice(1)),field.scope)
   if(buf.byteLength%40||buf.byteLength>4000000)throw Error('sector')
   const out=[],f=new Float32Array(buf),u=new Uint32Array(buf)
   for(let k=0;k<f.length;k+=10){
@@ -200,7 +232,7 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
    pending.set(key,1)
    fetchData(key).then(buf=>{
     if(!alive||!wanted.has(key))return
-    if(key[0]==='s')cells.set(key,group(buf))
+    if(key[0]==='s'){cells.set(key,group(buf,key));selection=null}
     else upload(key,buf)
    }).catch(()=>{if(alive){bad.add(key);problem()}}).finally(()=>{
     pending.delete(key)
@@ -209,9 +241,12 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
   }
  }
  function plan(cam){
-  const tag=[cx,cy,k,w,h,cam.c,cam.s,cam.a,cam.anchor,cam.gain,revision,field.detail?.id,field.detail?.level].join()
-  if(cam.flight||tag===stamp)return
+  const view=[cx,cy,k,w,h,cam.c,cam.s,cam.a,cam.anchor,cam.gain,field.scope?.revision,field.detail?.id,field.detail?.level].join()
+  const tag=view+':'+revision
+  if(tag===stamp||cam.flight&&scopeRevision===field.scope?.revision)return
+  scopeRevision=field.scope?.revision
   stamp=tag
+  placed.clear()
   const {c,s,a,b,gain,anchor}=cam
   const screenW=(w/2+48)/k,screenH=(h/2+48)/k
   function intersects(x,y,z,r){
@@ -219,31 +254,41 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
    return Math.abs(c*dx-s*dy)<=screenW+r&&Math.abs((s*dx+c*dy)*a+(y-anchor)*gain*b)<=screenH+r*gain
   }
   const list=[]
-  if(k>=.19)for(const [id,count,x,y,z,X,Y,Z] of zones){
+  if(k>=(sky ? .215 : .19))for(const [id,count,x,y,z,X,Y,Z] of zones){
+   if(sky&&field.scope.group&&!field.catalog[4].cells[id].includes(field.scope.group))continue
    const u=(x+X)/2,v=(z+Z)/2
    if(!intersects(u,(y+Y)/2,v,Math.hypot(X-x,Y-y,Z-z)*.5))continue
-   list.push([id,Math.hypot(u-cx,v+cy)])
+   const center=sky?Math.hypot(u-cx,v+cy,((y+Y)/2-anchor)*b):Math.hypot(u-cx,v+cy)
+   list.push([id,center])
   }
   list.sort((a,b)=>a[1]-b[1])
-  const items=[]
+  // Upload completion does not change visibility. Reuse the sorted candidate
+  // list until a sector arrives or the camera moves.
+  const reuse=sky&&selection?.view===view
+  const items=reuse?selection.items:[]
   wanted=new Set()
   for(const [id] of list.slice(0,zoneLimit)){
    const key='s'+id
    wanted.add(key)
+   if(reuse)continue
    for(const item of cells.get(key)||[]){
     const {x,y,z,r}=item
-    if(r*k<1.35||!intersects(x,y,z,r))continue
+    if(sky&&!field.scope.allows(item.t.owner,y,item.half))continue
+    if(r*k<(sky?(item.main?0:2.8):1.35)||!intersects(x,y,z,r))continue
     if(item.rock&&!depthRockSupported(item,field))continue
-    const d=Math.hypot(x-cx,z+cy)
-    items.push({item,d,score:(35+Math.max(0,d-r))/(1+Math.sqrt(r))})
+    const d=sky?Math.hypot((x-cx)*c+(z+cy)*s,((x-cx)*s-(z+cy)*c)*a+(y-anchor)*gain*b):
+      Math.hypot(x-cx,z+cy)
+    const weight=sky?(item.main ? .005 : item.tree?4:1):1
+    items.push({item,d,score:weight*(35+Math.max(0,d-r))/(1+Math.sqrt(r))})
    }
   }
   for(const key of cells.keys())if(!wanted.has(key))cells.delete(key)
-  items.sort((a,b)=>a.score-b.score)
+  if(!reuse)items.sort((a,b)=>a.score-b.score)
+  if(sky)selection={view,items}
   const batch=new Map(),seen=new Set()
   let tris=0,cost=0
   visible=0;near=0
-  for(const {item:{id,t,r},d} of items){
+  for(const {item:{id,t,r,uid},d} of items){
    const [,hi,lo]=models[id]
    const close=k>=nearZoom&&d-r<Math.max(130,Math.min(600,Math.max(w,h)*.64/k))
    let key,tri
@@ -263,6 +308,7 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
     }
    }
    if(!cache.has(key))continue
+   if(sky&&cache.get(key).n)placed.add(uid)
    if(key==='m'+id*2)near++
    if(!batch.has(key))batch.set(key,[])
    batch.get(key).push(t);visible++
@@ -273,7 +319,7 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
    cache.delete(key);cache.set(key,mesh)
    const instances=new Float32Array(12*placements.length)
    placements.forEach((m,i)=>instances.set(m,i*12))
-   draws.push({mesh,instances})
+   draws.push({mesh,instances,placements:sky?placements:null})
   }
   // Reserve space for outstanding uploads before fetching the next batch.
   let reserve=0
@@ -290,6 +336,9 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
   if(!draws.length)return
   gl.useProgram(program);gl.uniform1i(uniforms.strata,4)
   gl.uniform1f(uniforms.brightness,brightness/100)
+  if(sky)gl.uniform2f(uniforms.altitudeCut,field.scope.floor,field.scope.ceiling)
+  if(sky)gl.uniform2f(uniforms.skyTone,cam.light.tone[2],cam.climate[1])
+  if(sky)gl.uniform4f(uniforms.sunshine,...cam.light.slope,cam.light.tone[1],1)
   gl.uniform4f(uniforms.rotation,cam.c,cam.s,cam.a,cam.b)
   gl.uniform3f(uniforms.center,cx,cy,cam.anchor)
   gl.uniform3f(uniforms.scale,2*k/w,2*k/h,cam.gain)
@@ -309,6 +358,11 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
   for(const [key,mesh] of cache)dispose(key,mesh)
   gl.deleteBuffer(transforms);gl.deleteProgram(program);cells.clear()
  }
- return {plan,draw,release,get loading(){return pending.size},get revision(){return revision},
+ function pick(ray){
+  for(const {mesh,placements} of draws){
+   for(const t of placements)if(ray.near(t.bounds))ray.mesh(mesh.vertices,t)
+  }
+ }
+ return {plan,draw,release,pick,placed,get loading(){return pending.size},get revision(){return revision},
   get stats(){return {bytes,triangles,near,visible,cells:cells.size,types:draws.length}}}
 }
