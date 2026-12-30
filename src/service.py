@@ -630,6 +630,8 @@ class Server(BrowserServer):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
+    # Send small loopback responses immediately, even when the header is unacknowledged.
+    disable_nagle_algorithm=True
     def handle(self):
         # WebView2 can cancel a keep-alive connection when hiding or resizing the form.
         try:

@@ -57,7 +57,7 @@ function makeCliffFaces(gl,program){
   gl.uniform1i(enabled,1)
   gl.uniform3f(extent,detail.x0+6000,detail.z0+5000,detail.size*10)
   const {a,b,c,s,gain,anchor}=cam,C=Math.abs(c),S=Math.abs(s)
-  const dx=w/(2*k)+1,dy=h/(2*k)+1
+  const dx=cam.width/(2*k)+1,dy=cam.height/(2*k)+1
   for(const f of faces){
    if(!pages.has(f))upload(f)
    gl.bindVertexArray(pages.get(f).vao)

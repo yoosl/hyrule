@@ -280,11 +280,11 @@ function skyBackdrop(quality){
  }
  function draw(cam){
   if(cam.skySurface&&!terrain&&!missing&&!loading)prepare()
-  const ratio=Math.min(1.25,Math.sqrt(budget*1e6/(w*h)))
-  const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
+  const ratio=Math.min(1.25,Math.sqrt(budget*1e6/(cam.width*cam.height)))
+  const width=Math.max(1,Math.round(cam.width*ratio)),height=Math.max(1,Math.round(cam.height*ratio))
   if(width!==canvas.width||height!==canvas.height||!frames)resize(width,height)
-  frame={...cam,x:cx,y:cy,width:w,height:h,zoom:k}
-  const key=[cx,cy,w,h,k,cam.c,cam.s,cam.a,cam.gain,cam.anchor].join()
+  frame={...cam,x:cx,y:cy,zoom:k}
+  const key=[cx,cy,cam.width,cam.height,k,cam.c,cam.s,cam.a,cam.gain,cam.anchor].join()
   if(terrain&&cam.skySurface&&groundStamp!==key){project(frame);groundStamp=key}
   const next=[key,cam.light.key,cam.clouds,cam.weather,cam.skySurface,terrain].join()
   if(next!==stamp||cam.snapshot){composite();stamp=next}

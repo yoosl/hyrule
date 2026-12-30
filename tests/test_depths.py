@@ -250,10 +250,27 @@ def check_ui(root, grid):
             layer('depths')
             active()
             assert js("checkPose()")==pose
-            layer('ground')
+            # Both views are now in 3D. The outgoing terrain should cover the
+            # asynchronous load even if another layer is selected immediately.
+            js("""window.choosePlane=name=>document.querySelector('[data-layer='+name+']').click()
+                window.switchMotion=motionEnabled('flight')
+                choosePlane('ground')""")
+            assert js("!switchMotion || (!$('reliefBlend').hidden && $('reliefBlend').width>1)")
+            active()
+            wait("$('reliefBlend').hidden")
+            assert js("checkPose()")==ground
+            assert js("""(()=>{
+              choosePlane('depths');choosePlane('ground');choosePlane('depths')
+              return layer==='depths' && (!switchMotion || relief.covered)
+            })()""")
+            active()
+            wait("!relief.covered && $('reliefBlend').width===1")
+            assert js("checkPose()")==pose
+            js("window.beforeFlight=desk.flight;desk.flight=false;choosePlane('ground')")
+            assert js("!relief.covered && $('reliefBlend').hidden")
             active()
             assert js("checkPose()")==ground
-            js("saveView();location.reload()")
+            js("desk.flight=beforeFlight;saveView();location.reload()")
             wait("typeof viewReady!=='undefined'&&viewReady&&desk.ready&&layer==='ground'&&relief.active")
             active()
             layer('depths')

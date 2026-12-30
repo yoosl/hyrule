@@ -341,7 +341,7 @@ function depthModels(gl,quality,models,zones,fetchData,problem,field){
   if(sky)gl.uniform4f(uniforms.sunshine,...cam.light.slope,cam.light.tone[1],1)
   gl.uniform4f(uniforms.rotation,cam.c,cam.s,cam.a,cam.b)
   gl.uniform3f(uniforms.center,cx,cy,cam.anchor)
-  gl.uniform3f(uniforms.scale,2*k/w,2*k/h,cam.gain)
+  gl.uniform3f(uniforms.scale,2*k/cam.width,2*k/cam.height,cam.gain)
   gl.uniform3f(uniforms.eye,-cam.s*cam.b,cam.a,cam.c*cam.b)
   gl.bindBuffer(gl.ARRAY_BUFFER,transforms)
   for(const {mesh,instances} of draws){

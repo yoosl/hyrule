@@ -1,4 +1,8 @@
 {
+ "实时定位与 3D 切层优化": "Live tracking and 3D layer transitions",
+ "跑动时，角色箭头和地图视角同步更新，跟随更流畅。": "The player marker and map now move together for smoother tracking while running.",
+ "在天空、地表和地底的 3D 地图之间切换时，画面平滑过渡，各层保留上次的视角。": "Switch smoothly between 3D views of the Sky, Surface and Depths. Each layer remembers your last camera position and angle.",
+ "将搜索框提示简化为「搜索服装、套装」，原有搜索功能保持不变。": "The search box now reads “Search gear and sets”. All previous search options still work.",
  "天空 3D 地图": "Sky 3D map",
  "在「设置中心 → 地图模型」生成天空模型，即可立体浏览各地空岛、三座空中迷宫、风之神殿和水之神殿。": "Generate the Sky model in Settings → Map models to explore sky islands, the three sky labyrinths, the Wind Temple and the Water Temple in 3D.",
  "从地标列表直达雷鸣之岛、龙头岛等地点。拉远可看岛群全貌，放大可看岛底、洞口、轨道和建筑细节。": "Jump to destinations such as the Thunderhead Isles and Dragonhead Island. Zoom out to see the archipelagos or zoom in to inspect cave mouths, rails, structures and the undersides of islands.",

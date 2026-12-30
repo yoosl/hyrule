@@ -255,7 +255,7 @@ function inspectPlace(p){
  if(trail.open&&!trail.pins)$('trailPins').click()
  if(trail.playing)trailStop()
  pauseFollow();closePop()
- if(layer!==p.l){layer=p.l;updateList(false)}
+ if(layer!==p.l){relief.selectPlane(p.l);updateList(false)}
  if(p.forage)forge.map.focus=p
  else a.focus=p
  const done=pointStatus(p)
@@ -378,7 +378,7 @@ $('worldList').addEventListener('click',e=>{
  }else if(id)toggleKind(id)
  else if(browse){
   a.historyTop=$('worldList').scrollTop;a.category=browse;worldRefresh(true)
-  if(a.matches.length&&!a.pins.length){layer=a.matches[0].l;fit();updateList(false)}
+  if(a.matches.length&&!a.pins.length){relief.selectPlane(a.matches[0].l);fit();updateList(false)}
  }else if(page){a.page+=Number(page);worldResults();$('worldList').scrollTop=0}
 })
 document.addEventListener('click',e=>{

@@ -269,7 +269,7 @@ function prepareSites(focus){
   const current=guidePlayer()
   const want=current?.l||layer
   const shown=all.filter(p=>p.l===want)
-  if(all.length)layer=shown.length?want:all[0].l
+  if(all.length)relief.selectPlane(shown.length?want:all[0].l)
  }else{
   const index=new Map(all.map(p=>[[p.x,p.y,p.h,p.l].join('/'),p]))
   const find=p=>index.get([p.x,p.y,p.h,p.l].join('/'))
@@ -433,7 +433,7 @@ function openForge(tab=forge.tab,name=null,entry=null){
  if(mobile())panel(tab==='sites'?'':'full')
 }
 function switchGatherLayer(l){
- pauseFollow();layer=l
+ pauseFollow();relief.selectPlane(l)
  forge.siteLayer=''
  refreshSitesLayer()
  if(forge.map.pins.length)frame(forge.map.pins)

@@ -1,4 +1,9 @@
 #skyAir,#reliefBlend,#reliefCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* Hide destination pins while the previous terrain still covers the map.
+   Controls and layer tabs remain interactive throughout the transition. */
+#reliefBlend:not([hidden])~:is(#markers,#navMarks,#guidePins,#guideHalo,#playerDot){opacity:0}
+#reliefBlend.revealing:not([hidden])~:is(#markers,#navMarks,#guidePins,#guideHalo,#playerDot){opacity:1;transition:opacity calc(var(--layer-fade) * .55) ease-in calc(var(--layer-fade) * .23)}
+#reliefBlend:not([hidden]):not(.revealing)~:is(#markers,#navMarks,#guidePins) *{pointer-events:none}
 #map.hasRelief{background:radial-gradient(ellipse at center,#344943,#152a2a 72%,#102123)}
 #map.skyChoosing #terrain{cursor:crosshair}
 #map.skyChoosing :is(#markers,#navMarks,#guidePins),#map.skyChoosing :is(#markers,#navMarks,#guidePins) *{pointer-events:none}

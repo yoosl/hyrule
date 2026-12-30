@@ -108,7 +108,7 @@ function restoreScene(s,record=null){
  if(navState.tab)setNav('')
  navState.link=null
  const a=atlasWorld
- layer=s.l;relief.restore(s.relief,s.views);catalogMode=s.mode;library=s.library;source=s.source;slot=s.slot;route=s.route;onlyHere=s.onlyHere;favs=s.favs
+ relief.selectPlane(s.l,s.views?.[s.l]?.enabled);relief.restore(s.relief,s.views);catalogMode=s.mode;library=s.library;source=s.source;slot=s.slot;route=s.route;onlyHere=s.onlyHere;favs=s.favs
  $('search').value=s.q;$('state').value=s.state
  $('worldSearch').value=s.worldQ;a.category=s.category;a.here=s.here;a.expanded=new Set(s.expanded);a.page=s.page
  if(record){

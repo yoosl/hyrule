@@ -352,7 +352,7 @@ function makeReliefRenderer(canvas,field,quality){
  function visible(cam,box,z){
   const span=z===7?200:256*2**(6-z),set=new Set(),list=[]
   const {c,s,a,b,gain,anchor}=cam
-  const px=w/(2*k)+92,py=h/(2*k)+92
+  const px=cam.width/(2*k)+92,py=cam.height/(2*k)+92
   for(let j=Math.floor(box.y0/10);j<=Math.floor(box.y1/10);j++){
    for(let i=Math.floor(box.x0/10);i<=Math.floor(box.x1/10);i++){
     const x=i*100-5950-cx,y=4950-j*100-cy
@@ -402,8 +402,8 @@ function makeReliefRenderer(canvas,field,quality){
    clearTimeout(restTimer)
    restTimer=setTimeout(()=>{if(live){budgetScale=1;slow=0;lastFrame=0;paint()}},195)
   }
-  const ratio=Math.min(dpr,preset[0],Math.sqrt(preset[1]*1e6/(w*h)))*budgetScale
-  const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio))
+  const ratio=Math.min(dpr,preset[0],Math.sqrt(preset[1]*1e6/(cam.width*cam.height)))*budgetScale
+  const width=Math.max(1,Math.round(cam.width*ratio)),height=Math.max(1,Math.round(cam.height*ratio))
   const {c,s,a,b,gain}=cam,res=k*ratio
   level=res*10>=preset[4]?1:res*20>=preset[4]?2:res*40>=preset[4]?4:8
   if(deep)level=Math.min(level,2)
@@ -435,6 +435,7 @@ function makeReliefRenderer(canvas,field,quality){
    focusHeight=f.reliefStart+(focus(f.x,f.y,f.goal)-f.reliefStart)*f.progress
   }else focusHeight=cam.manual?.z??focus(cx,cy,k)
   cam.anchor=focusHeight
+  if(cam.reuseFrame(cam))return
   const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight,deep?0:landscape.revision,lod,buildings?.revision,!!f].join()
   if(!cam.snapshot&&key===last&&cam.light.key===lastLight&&!changed)return
   if(cam.light.key!==lastLight){
@@ -467,7 +468,7 @@ function makeReliefRenderer(canvas,field,quality){
   chasms?.prepare(cam,level)
   gl.uniform1i(loc('sharpen'),prefs.sharp?1:0)
   gl.uniform1i(loc('contours'),prefs.lines&&res>2.5&&detail?1:0)
-  const box=cam.box(focusHeight)
+  const box=cam.box(focusHeight,cam.width,cam.height)
   if(stamp!==key){plan(cam,box,res);stamp=key}
   const id=60*(75+clamp(Math.floor((5000-cy)/200),0,49))+clamp(Math.floor((6000+cx)/200),0,59)
   $('hdBadge').hidden=res<1.05||!slots[id]
@@ -484,7 +485,7 @@ function makeReliefRenderer(canvas,field,quality){
   }
   gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.uniform4f(rotation,c,s,a,b);gl.uniform3f(center,cx,cy,focusHeight)
-  gl.uniform3f(scale,2*k/w,2*k/h,gain)
+  gl.uniform3f(scale,2*k/cam.width,2*k/cam.height,gain)
   function strip(x0,y0,x1,y1,stride){
    if(x0>=x1||y0>=y1)return
    const x=Math.floor(x0/stride)*stride,y=Math.floor(y0/stride)*stride
@@ -497,7 +498,7 @@ function makeReliefRenderer(canvas,field,quality){
    strip(x0,y0,x1,Math.min(y1,t),1);strip(x0,Math.max(y0,b),x1,y1,1)
    strip(x0,t,Math.min(x1,l),b,1);strip(Math.max(x0,r),t,x1,b,1)
    gl.uniform1i(loc('fine'),1)
-   if(deep)depthStrips(detail,cam,{x:cx,y:cy,dx:w/(2*k),dy:h/(2*k)},
+   if(deep)depthStrips(detail,cam,{x:cx,y:cy,dx:cam.width/(2*k),dy:cam.height/(2*k)},
     (l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,strip)
    else strip((l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,lod)
    gl.uniform1i(loc('fine'),0)
@@ -513,5 +514,5 @@ function makeReliefRenderer(canvas,field,quality){
   buildings?.draw(cam,program)
   if(check&&gl.getError()!==gl.NO_ERROR)throw Error('Terrain draw')
  }
- return {draw,release,get step(){return level},get anchor(){return focusHeight},get loading(){return pending.size||buildings?.loading||0},get mouths(){return chasms?.visible||[]},get buildings(){return buildings?.stats}}
+ return {draw,release,get ready(){return coarse.every(t=>slots[t.id]||failed.has(t.id))},get step(){return level},get anchor(){return focusHeight},get loading(){return pending.size||buildings?.loading||0},get mouths(){return chasms?.visible||[]},get buildings(){return buildings?.stats}}
 }

@@ -170,7 +170,7 @@ function focusGuide(mode){
  const guide=activeGuide()
  if(!guide)return
  const p=guide.entries[entryIndex],q=selected
- layer=mode==='entry'?p.l:q.l
+ relief.selectPlane(mode==='entry'?p.l:q.l)
  updateMap()
  if(mode==='both'){
   const spanX=Math.max(1,Math.abs(p.x-q.x)),spanY=Math.max(1,Math.abs(p.y-q.y))

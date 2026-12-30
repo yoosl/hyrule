@@ -260,7 +260,7 @@ function makeArchitecture(gl,quality){
   gl.uniform4f(loc('rotation'),cam.c,cam.s,cam.a,cam.b)
   gl.uniform3f(loc('viewDir'),-cam.s*cam.b,cam.a,cam.c*cam.b)
   gl.uniform3f(loc('center'),cx,cy,cam.anchor)
-  gl.uniform3f(loc('scale'),2*k/w,2*k/h,cam.gain)
+  gl.uniform3f(loc('scale'),2*k/cam.width,2*k/cam.height,cam.gain)
   for(const tile of cells){
    gl.bindVertexArray(tile.vao);gl.uniform2f(loc('origin'),tile.x,tile.z)
    let start=0,count=0
@@ -275,7 +275,7 @@ function makeArchitecture(gl,quality){
     const dx=(x0+x1)/2-cx,dy=-(z0+z1)/2-cy,r=(x1-x0+z1-z0)/2
     const u=cam.c*dx-cam.s*dy
     const v=(cam.s*dx+cam.c*dy)*cam.a+((datum-cam.anchor)*cam.gain+(y0+y1)/2-datum)*cam.b
-    if(Math.abs(u)>w/(2*k)+r||Math.abs(v)>h/(2*k)+r*cam.a+(y1-y0)/2+(cam.gain-1)*Math.max(Math.abs(y0-datum),Math.abs(y1-datum)))continue
+    if(Math.abs(u)>cam.width/(2*k)+r||Math.abs(v)>cam.height/(2*k)+r*cam.a+(y1-y0)/2+(cam.gain-1)*Math.max(Math.abs(y0-datum),Math.abs(y1-datum)))continue
     if(Math.max(r,y1-y0)*k<1.16)continue
     if(count&&start+count!==first)flush()
     if(!count)start=first
