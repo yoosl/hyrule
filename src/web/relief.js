@@ -67,9 +67,9 @@ const relief=(()=>{
  const canvas=$('reliefCanvas'),toggle=$('reliefToggle'),tune=$('reliefTune'),panel=$('reliefPanel'),north=$('north')
  const initial={enabled:false,yaw:0,pitch:42}
  const lights=makeLightCycle()
- const views={ground:{...initial},depths:{...initial}},centers={}
- let plane='ground',epoch=0
- let state=views.ground,options={depthDetail:true,depthBuildings:true,depthRocks:true,brightness:100,quality:'auto',gain:1,detail:true,models:true,sharp:true,lines:true},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
+ const views={sky:{...initial},ground:{...initial},depths:{...initial}},centers={}
+ let plane='ground',epoch=0,skyAim=null,skyLoader=null
+ let state=views.ground,options={skyClouds:true,skySurface:true,depthDetail:true,depthBuildings:true,depthRocks:true,brightness:100,quality:'auto',gain:1,detail:true,models:true,sharp:true,lines:true},field=null,gpu=null,loading=false,orbit=null,orbitMode=false
  let cos=1,sin=0,up=1,tilt=0,blockMenu=false,reset=null,manual=null
  try{Object.assign(options,prefs(null,'/relief'))}catch{}
  landscape.options=options
@@ -83,7 +83,173 @@ const relief=(()=>{
  const spatial=()=>!!views[layer]?.enabled&&!trail.open&&!desk.mini
  const surface=()=>layer==='ground'&&spatial()
  const active=()=>!!(plane===layer&&spatial()&&gpu)
+ let choosing=false,weather='clear',held=false,surfaceWarned=false
+ function setWeather(reading){
+  const next=reading.weather||'clear',pause=reading.source==='held'
+  if(next===weather&&pause===held)return
+  weather=next;held=pause
+  if(plane==='sky')requestLight()
+ }
+ function inScope(p){
+  const scope=field?.scope
+  return !scope?.active||!active()||scope.point(p.x,p.y,field.height(p.x,p.y,1,p.h))
+ }
+ function syncScope(on){
+  const scope=on&&field?.scope,bar=$('skyScopeBar')
+  if(!scope)choosing=false
+  $('map').classList.toggle('skyChoosing',choosing)
+  const hidden=!choosing&&!scope?.active
+  if(bar.hidden!==hidden)bar.hidden=hidden
+  function write(el,key){
+   const value=languageUI.text(key)
+   if(el.textContent!==value)el.textContent=value
+  }
+  if(!hidden){
+   const band=scope.range?scope.lo+'–'+scope.hi+' m':''
+   const title=choosing?'点击空岛选择岛群':scope.group?'仅此岛群':'高度筛选'
+   const desc=languageUI.text(title)+(band&&!choosing?' · '+band:'')
+   if(bar.firstChild.textContent!==desc)bar.firstChild.textContent=desc
+   write(bar.lastChild,choosing?'取消':'显示全部')
+  }
+  if(panel.hidden)return
+  write($('reliefLink').querySelector('span'),plane==='sky'?'查看正下方地表':'查看正上方天空')
+  if(!scope)return
+  for(const [key,value] of [['skySolo',choosing||!!scope.group],['skySlice',scope.range],
+     ['skyClouds',options.skyClouds],['skySurface',options.skySurface]]){
+   if($(key).getAttribute('aria-pressed')!==String(value))flip($(key),value)
+  }
+  if($('skyBand').hidden===scope.range)$('skyBand').hidden=!scope.range
+  if(scope.range){
+   if(+$('skyLow').value!==scope.lo)$('skyLow').value=scope.lo
+   if(+$('skyHigh').value!==scope.hi)$('skyHigh').value=scope.hi
+   $('lowValue').value=scope.lo+' m';$('highValue').value=scope.hi+' m'
+  }
+ }
+ function filter(id,range,lo,hi){
+  choosing=false
+  field.scope.set(id,range,lo,hi)
+  lastSignature='';closePop();syncScope(true);paint()
+ }
+ function clearScope(){
+  choosing=false
+  if(field?.scope?.active){field.scope.set();lastSignature=''}
+ }
+ $('skyScopeBar').onclick=()=>{
+  if(choosing){choosing=false;syncScope(active())}
+  else if(field?.scope)filter()
+ }
+ document.addEventListener('keydown',e=>{
+  if(choosing&&e.key==='Escape'&&!$('modal').open){
+   e.preventDefault();e.stopPropagation();choosing=false;syncScope(active())
+  }
+ },true)
+ for(const key of ['skyClouds','skySurface'])$(key).onclick=()=>{
+  options[key]=!options[key];syncScope(active());saveOptions();paint()
+ }
+ $('skySolo').onclick=()=>{
+  const scope=field?.scope
+  if(!scope?.available){notify('重新生成天空模型后可单独查看岛群。');return}
+  if(choosing){choosing=false;syncScope(true);return}
+  if(scope.group){filter(0,scope.range,scope.lo,scope.hi);return}
+  pauseFollow();stopGlide();flight=null;reset=null;closePop()
+  choosing=true;showPanel(false);syncScope(true)
+ }
+ $('skySlice').onclick=()=>{
+  const scope=field.scope
+  filter(scope.group,!scope.range,scope.lo,scope.hi)
+ }
+ for(const id of ['skyLow','skyHigh'])$(id).oninput=()=>{
+  const scope=field.scope,low=id==='skyLow'
+  const lo=low?Math.min(+$(id).value,scope.hi-25):scope.lo
+  const hi=low?scope.hi:Math.max(+$(id).value,scope.lo+25)
+  filter(scope.group,true,lo,hi)
+ }
+ function chooseAt(e){
+  const [x,y]=local(e)
+  const id=pick((x-w/2)/k,(h/2-y)/k,true)
+  if(!id){notify('请点击空岛的地面或建筑。');return}
+  const scope=field.scope
+  filter(id,scope.range,scope.lo,scope.hi)
+ }
+ // Only the explicit vertical jump and live crossings blend the two
+ // layers. The normal layer tabs still recall their independent views.
+ const blend=$('reliefBlend'),link=$('reliefLink')
+ let crossing=null,fade=null,destination='',expiry=0
+ function finishBlend(){
+  clearTimeout(expiry)
+  if(fade){fade.onfinish=null;fade.cancel();fade=null}
+  destination='';blend.hidden=true
+  blend.width=blend.height=1
+ }
+ function beginBlend(dest){
+  finishBlend()
+  if(!active()||plane==='depths'||dest==='depths'||dest===plane||!motionEnabled('flight')||document.hidden)return
+  try{
+   if(!render(performance.now(),true))return
+   const ratio=Math.min(1.5,Math.sqrt(3e6/(w*h)))
+   blend.width=Math.round(w*ratio);blend.height=Math.round(h*ratio)
+   const ctx=blend.getContext('2d',{alpha:false})
+   ctx.fillStyle='#5d8892';ctx.fillRect(0,0,blend.width,blend.height)
+   const air=$('skyAir')
+   if(!air.hidden)ctx.drawImage(air,0,0,blend.width,blend.height)
+   ctx.drawImage(canvas,0,0,blend.width,blend.height)
+   destination=dest;blend.hidden=false
+   expiry=setTimeout(finishBlend,3000)
+  }catch{finishBlend()}
+ }
+ function reveal(){
+  if(!destination||fade||plane!==destination)return
+  const sign=plane==='sky'?1:-1
+  fade=blend.animate([{opacity:1,transform:'none'},{opacity:0,
+   transform:'translateY('+(sign*6)+'%) scale('+(1-sign*.08)+')'}],
+   {duration:motionTime(480),easing:'ease-in-out'})
+  fade.onfinish=finishBlend
+ }
+ function cancelCrossing(){
+  crossing?.abort();crossing=null;link.disabled=false;link.removeAttribute('aria-busy')
+ }
+ link.onclick=async()=>{
+  if(!active()||plane==='depths'||crossing)return
+  const dest=plane==='sky'?'ground':'sky',controller=new AbortController()
+  crossing=controller;link.disabled=true;link.setAttribute('aria-busy','true')
+  const signal=controller.signal
+  try{
+   // Prepare the destination before releasing the current 3D renderer.
+   let next
+   if(dest==='sky'){
+    const status=await request('/map-models',{action:'status'})
+    if(signal.aborted)return
+    if(!status.sky.ready||!status.sky.version)throw Error('Missing Sky')
+    next=await loadSkyField(status.sky.version,signal)
+   }else{
+    const res=await fetch('/terrain/surface',{headers:auth,signal})
+    if(!res.ok)throw Error('Missing Surface')
+    const buffer=await res.arrayBuffer()
+    if(signal.aborted)return
+    next=reliefField(buffer)
+   }
+   if(signal.aborted||!active())return
+   cancelCrossing()
+   visit();pauseFollow();stopGlide();flight=null;reset=null;closePop();remember()
+   const view={...state},x=cx,y=cy,zoom=k
+   beginBlend(dest)
+   if(chosen){lastCamera=null;back(true)}
+   custom=null;layer=dest;cx=x;cy=y;k=zoom;forceFit=false
+   syncLayer();Object.assign(state,view);angles()
+   field=next
+   if(next.sky){
+    const old=centers.sky
+    next.aim(x,y,old&&Math.hypot(x-old.x,y-old.y)<.1?old.h:undefined)
+   }
+   makeGPU();syncOptions();syncUI();updateList(false);paint()
+  }catch(e){
+   if(!signal.aborted)notify(dest==='sky'?'请在「地图模型」中生成天空模型。':'未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
+  }finally{if(crossing===controller)cancelCrossing()}
+ }
  function unload(){
+  cancelCrossing();clearScope()
+  if(destination&&destination!==layer)finishBlend()
+  skyLoader?.abort();skyLoader=null
   epoch++;loading=false;reset=null;manual=null;orbit=null;lights.settle()
   if(flight)delete flight.reliefStart
   gpu?.release();gpu=null;field=null
@@ -92,14 +258,19 @@ const relief=(()=>{
  }
  function syncLayer(){
   if(plane===layer)return
+  if(plane==='sky')skyAim=null
   unload()
   plane=layer;state=views[layer]||{...initial}
   angles()
+  panel.classList.toggle('skyMode',plane==='sky')
   panel.classList.toggle('depthMode',plane==='depths')
   syncUI()
  }
  function remember(){
-  if(plane===layer&&state.enabled&&!trail.open&&!desk.mini&&k>=.001&&k<=9)centers[layer]={x:cx,y:cy,k,fit:forceFit}
+  // Do not discard a saved altitude while the next terrain worker is loading.
+  if(plane==='sky'&&!Number.isFinite(gpu?.anchor))return
+  if(plane===layer&&state.enabled&&!trail.open&&!desk.mini&&k>=.001&&k<=9)centers[layer]={x:cx,y:cy,k,fit:forceFit,
+   ...(plane==='sky'&&Number.isFinite(gpu?.anchor)?{h:gpu.anchor}:{})}
  }
  function recall(){
   syncLayer()
@@ -107,6 +278,7 @@ const relief=(()=>{
   if(!saved||!state.enabled)return false
   stopGlide();flight=null;closePop()
   cx=saved.x;cy=saved.y;forceFit=saved.fit;k=forceFit?minK():saved.k
+  if(plane==='sky')skyAim=[cx,cy,saved.h]
   paint();return true
  }
  function snapshots(){
@@ -125,6 +297,7 @@ const relief=(()=>{
  // remain accessible even behind a ridge. March from the label to the viewer.
  function obscured(x,y){
   if(!active())return false
+  if(field.sky)return !inScope({x,y})
   if(field.deep&&!field.valid(x,y))return true
   if(tilt<.06)return false
   const slope=up/(tilt*options.gain),step=gpu.step
@@ -143,10 +316,14 @@ const relief=(()=>{
  }
  // Intersect a ray with the first visible terrain, starting above the highest
  // mountain. Refining the crossing avoids drift when zooming around the mouse.
- function pick(dx,dy){
+ function pick(dx,dy,inspect=false){
   const ox=cx,oy=cy,z0=gpu.anchor
   const f=options.gain*tilt/up
   const x0=ox+cos*dx+sin*dy/up,y0=oy-sin*dx+cos*dy/up
+  if(field.sky){
+   const hit=gpu.pick(x0,y0,sin*f,cos*f,inspect)
+   return inspect?hit:hit??{x:x0,y:y0,void:true}
+  }
   if(f<.0001)return {x:x0,y:y0}
   const at=z=>({x:x0+sin*(z0-z)*f,y:y0+cos*(z0-z)*f})
   const delta=Math.min(80,(field.detail?.level*.625||4)/f)
@@ -185,7 +362,7 @@ const relief=(()=>{
   // The same feature stays exactly under the pointer, including after
   // release and while the terrain window is being replaced.
   const limit=.35*Math.hypot(tx-cx,ty-cy)/Math.max(1,f)
-  const dz=clamp(field.cameraHeight(tx,ty)-z0,-limit,limit)
+  const dz=field.sky?0:clamp(field.cameraHeight(tx,ty)-z0,-limit,limit)
   cx=tx-sin*dz*f;cy=ty-cos*dz*f
   manual={x:cx,y:cy,z:z0+dz}
  }
@@ -209,12 +386,15 @@ const relief=(()=>{
  }
  function fitScale(){
   const c=Math.abs(cos),s=Math.abs(sin)
+  if(layer==='sky')return Math.max(.008,Math.min((w-58)/(10400*c+8400*s),(h-106)/((8400*c+10400*s)*up+3200*tilt*options.gain)))
   if(layer==='depths')return Math.max(.008,Math.min((w-58)/(10000*c+8000*s),(h-106)/((8000*c+10000*s)*up+1500*tilt*options.gain)))
   return Math.max(.008,Math.min((w-58)/(12000*c+10000*s),(h-106)/((10000*c+12000*s)*up+1900*tilt*options.gain)))
  }
  function syncUI(){
   const on=active(),busy=loading&&state.enabled
   $('reliefTools').hidden=!views[layer]||trail.open||desk.mini
+  $('map').classList.toggle('skyRelief',on&&plane==='sky')
+  syncScope(on)
   $('map').classList.toggle('deepRelief',on&&plane==='depths')
   if(canvas.hidden===on){
    canvas.hidden=!on
@@ -240,21 +420,34 @@ const relief=(()=>{
   }
  }
  function fail(msg){
+  finishBlend()
   state.enabled=false
   unload()
   syncUI();notify(msg);paint()
  }
  function makeGPU(){
   gpu?.release();gpu=null
-  try{gpu=makeReliefRenderer(canvas,field,options.quality)}
+  try{gpu=field.sky?makeSkyRenderer(canvas,field,options.quality):makeReliefRenderer(canvas,field,options.quality)}
   catch{fail('当前设备无法显示三维地形，已返回二维地图。')}
  }
  async function load(){
   if(loading||gpu||!spatial()||plane!==layer)return
-  const ticket=++epoch,deep=plane==='depths'
+  const ticket=++epoch,deep=plane==='depths',sky=plane==='sky'
   loading=true;syncUI()
   try{
-   if(!field){
+   if(!field&&sky){
+    const status=await request('/map-models',{action:'status'})
+    if(ticket!==epoch)return
+    if(!status.sky.ready||!status.sky.version)throw Error('No local Sky survey')
+    skyLoader=new AbortController()
+    const next=await loadSkyField(status.sky.version,skyLoader.signal)
+    if(ticket!==epoch||plane!==layer)return
+    field=next
+    const saved=centers.sky
+    if(skyAim)field.aim(...skyAim)
+    else if(saved&&Math.abs(saved.x-cx)+Math.abs(saved.y-cy)<.1)field.aim(cx,cy,saved.h)
+    skyAim=null
+   }else if(!field){
     let version='',catalog=null
     if(deep){
      const status=await depthJob.open()
@@ -274,30 +467,33 @@ const relief=(()=>{
    if(spatial())makeGPU()
   }catch{
    if(ticket===epoch&&plane===layer&&state.enabled){
-    fail(deep?depthJob.message():'未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
+    fail(sky?'请在「地图模型」中生成天空模型。':deep?depthJob.message():'未找到兼容的本机游戏地形数据。请检查游戏目录后重试。')
     panel.classList.add('setupOnly')
     showPanel(true)
    }
   }finally{
    if(ticket!==epoch)return
-   loading=false
+   skyLoader=null;loading=false
    if(active()){
     panel.classList.remove('setupOnly')
     syncOptions()
     if(forceFit)k=fitScale()
-    if(!deep&&!groundCells.length&&!cityCells.length)showPanel(true)
+    if((sky&&forceFit)||(!deep&&!sky&&!groundCells.length&&!cityCells.length))showPanel(true)
    }
    syncUI();paint()
   }
  }
  function enable(on,announce=false){
   state.enabled=on;reset=null;manual=null
+  if(plane==='sky'&&on&&field?.sky&&announce)field.reset()
+  if(!on){cancelCrossing();finishBlend();clearScope()}
   if(on){
    panel.classList.remove('setupOnly')
    if(announce)notify('右键拖动旋转和俯仰，单击右键添加图钉。')
    load()
   }else{
    epoch++;loading=false
+   skyLoader?.abort();skyLoader=null
    gpu?.release();gpu=null
    if(forceFit)k=minK()
   }
@@ -307,14 +503,19 @@ const relief=(()=>{
   syncLayer()
   if(saved){
    for(const key of Object.keys(views)){
-    const {center,...view}=saved[key]
+    const {center,...view}=saved[key]||initial
     Object.assign(views[key],view)
     centers[key]=center&&{...center}
    }
   }else if(v){
    // Older scenes always stored the surface camera, even on a 2D layer.
    Object.assign(views.ground,v)
+   Object.assign(views.sky,initial)
    if(layer!=='ground')Object.assign(views.depths,initial)
+  }
+  if(plane==='sky'&&state.enabled){
+   skyAim=null
+   if(field?.sky)field.aim(cx,cy,centers.sky?.h)
   }
   angles();enable(state.enabled)
  }
@@ -334,18 +535,23 @@ const relief=(()=>{
   })
  }
  function setLighting(next,instant){
-  const moving=active()&&plane==='ground'&&!instant&&!document.hidden&&motionEnabled('smooth')
-  if(lights.change(next,performance.now(),moving?360:0)&&plane==='ground')requestLight()
+  const moving=active()&&plane!=='depths'&&!instant&&!document.hidden&&motionEnabled('smooth')
+  if(lights.change(next,performance.now(),moving?360:0)&&plane!=='depths')requestLight()
  }
- function render(now=performance.now()){
+ function render(now=performance.now(),snapshot=false){
   syncLayer()
   if(state.enabled&&!gpu&&!loading)load()
   syncUI()
-  if(!active()){manual=null;lights.settle();return false}
+  if(!active()){gpu?.suspend?.();manual=null;lights.settle();return false}
   if(flight||forceFit||manual&&(manual.x!==cx||manual.y!==cy))manual=null
   try{
    const light=field.deep?{key:'depths@'+options.brightness,slope:[.72,.48],tone:[0,0,0,.37]}:lights.value(now)
-   gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual,light})
+   gpu.draw({c:cos,s:sin,a:up,b:tilt,gain:options.gain,box,flight,manual,light,snapshot,
+    clouds:options.skyClouds,skySurface:options.skySurface,weather,paused:held})
+   if(!snapshot)reveal()
+   if(field.sky&&options.skySurface&&gpu.missingSurface&&!surfaceWarned){
+    surfaceWarned=true;notify('未找到地表数据，已保留天空视图。')
+   }
    if(!field.deep&&lights.moving)requestLight()
    if(!flight)remember()
    return true
@@ -384,6 +590,7 @@ const relief=(()=>{
  }
  function down(e){
   blockMenu=false;reset=null
+  if(choosing&&active()&&e.button===0){e.preventDefault();chooseAt(e);return true}
   if(!active()||pointers.size||orbit||!(e.button===2||e.button===0&&(e.shiftKey||orbitMode)))return false
   stopGlide();flight=null
   cv.setPointerCapture(e.pointerId)
@@ -455,9 +662,10 @@ const relief=(()=>{
    el.querySelector('output').value=options.gain.toFixed(1)+'×'
    el.querySelector('select').value=options.quality
    const isDeep=el.id==='reliefPrefs'&&plane==='depths'
-   const keys=isDeep?(field?.version?deep:deep.slice(0,1)):
+   const keys=el.id==='reliefPrefs'&&plane==='sky'?[]:isDeep?(field?.version?deep:deep.slice(0,1)):
     ground.filter(([key])=>key==='sharp'||previewAreas.length||(key==='models'&&cityCells.length)||(key==='detail'&&groundCells.length))
    const group=el.querySelector('.detailFlags'),stamp=keys.map(([k])=>k).join()
+   group.hidden=!keys.length
    if(group.dataset.layout!==stamp){
     group.dataset.layout=stamp
     group.innerHTML=keys.map(([key,label])=>'<button type="button" data-land="'+key+'"><i></i><span>'+label+'</span></button>').join('')
@@ -482,6 +690,7 @@ const relief=(()=>{
   if(index){landscape.reindex(index);landmarks()}
   const view=target==='base'?'depths':target
   if(target==='base'&&!ready)views.depths.enabled=false
+  if(target==='sky'&&!ready)views.sky.enabled=false
   if(view===plane){
    const resume=state.enabled
    unload()
@@ -494,6 +703,24 @@ const relief=(()=>{
  config($('reliefPrefs'))
  landmarks()
  const sampleViews={
+  windSky:[-2860,2994,2.5,36,34,1518],
+  waterSky:[3370,758,1.94,-24,47,1757],
+  mazeNorth:[-820,3535,1.96,30,47,1086],
+  mazeSouth:[-1795,-3458,1.96,-25,47,1086],
+  mazeEast:[4655,3650,1.96,30,47,1086],
+  thunder:[986,-3050,0.85,-32,38,758],
+  dragonhead:[1450,-3380,2.34,23,32,456],
+  springSky:[3537,519,1.21,22,44,1253],
+  fishSky:[4077,536,3.23,24,41,574],
+  forgeSky:[2355,-1760,1.22,-23,30,1650],
+  starSky:[-3488,-306,2.23,-26,38,2016],
+  lightSky:[-3607,1032,2.14,39,38,1787],
+  mineSky:[4552,2148,1.1,-37,37,1325],
+  courage:[-2297,810,0.54,-19,28,1140],
+  bravery:[205,2018,0.47,16,29,1380],
+  valor:[4567,-913,0.48,32,29,2060],
+  greatSky:[390,-1270,.55,22,47,1580],rising:[-3170,3315,.91,-32,34,1150],
+  skyTemple:[454,-800,2.05,19,33,1502],awakening:[361,-1650,1.73,-28,32,2290],
   root:[343,-1008,4.25,32,34],yiga:[-4500,-1009,3.45,40,33],
   bargainer:[880,-2383,2.8,-12,40],colosseum:[-1152,-1263,3.1,16,48],
   spirit:[1398,-3228,2.45,-153,48],factory:[869,-2174,2.3,32,41],
@@ -519,11 +746,12 @@ const relief=(()=>{
   lab:[4515,3179,6.6,102,27]
  }
  function jump(key){
-  const [x,y,zoom,yaw,pitch]=sampleViews[key]
+  const [x,y,zoom,yaw,pitch,alt]=sampleViews[key]
   visit();pauseFollow();stopGlide();closePop();showPanel(false);reset=null
-  orient(yaw,pitch);flyTo(x,y,Math.min(zoom,zoom*w/790,zoom*h/520))
+  orient(yaw,pitch);flyTo(x,y,Math.min(zoom,zoom*w/790,zoom*h/520),false,false,alt)
  }
- for(const button of all('#depthSamples [data-place]'))button.onclick=()=>jump(button.dataset.place)
+ for(const button of all('#depthSamples [data-place],#skySamples [data-place]'))button.onclick=()=>jump(button.dataset.place)
+ $('goSky').onclick=()=>jump($('skyChoice').value)
  $('goDeep').onclick=()=>jump($('deepChoice').value)
  $('goTown').onclick=()=>jump($('townChoice').value)
  for(const button of all('#reliefSamples [data-place]')){
@@ -531,15 +759,22 @@ const relief=(()=>{
   button.onclick=()=>jump(key)
  }
  function settings(el){
-  el.insertAdjacentHTML('beforeend','<h4 class="reliefHeading">三维地形</h4><div id="reliefSettings"></div><small class="reliefHelp">地表和地底可分别开启 3D。高度倍率为 1× 时显示真实高差。</small>')
+  el.insertAdjacentHTML('beforeend','<h4 class="reliefHeading">三维地形</h4><div id="reliefSettings"></div><small class="reliefHelp">天空、地表和地底可分别开启 3D。高度倍率为 1× 时显示真实高差。</small>')
   config($('reliefSettings'))
   const depth=document.createElement('div')
   depth.id='depthSettings';el.append(depth);depthJob.mount(depth)
   el.insertAdjacentHTML('beforeend','<button class="link" id="manageMaps">'+ico('stack')+'地图模型'+ico('right')+'</button>')
   $('manageMaps').onclick=()=>showSettings('models')
  }
- return {modelsChanged,get active(){return active()},get surface(){return surface()},get spatial(){return spatial()},get views(){return snapshots()},get enabled(){return state.enabled},get busy(){return !!gpu?.loading||loading||(plane==='ground'&&landscape.busy)},
+ return {modelsChanged,get active(){return active()},get surface(){return surface()},get spatial(){return spatial()},get views(){return snapshots()},get enabled(){return state.enabled},get busy(){return !!crossing||!!gpu?.loading||loading||(plane==='ground'&&landscape.busy)},
   get mouths(){return gpu?.mouths||[]},get buildings(){return gpu?.buildings},get yaw(){return state.yaw},get pitch(){return state.pitch},get orbiting(){return !!orbit},get camera(){return {...(views[layer]||initial)}},
   get lighting(){return active()&&field.deep?'depths@'+options.brightness:lights.key},get fading(){return !!lightFrame||lights.moving},
-  remember,recall,obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
+  aim(x,y,alt){
+   clearScope()
+   skyAim=null
+   if(layer!=='sky'||!views.sky.enabled)return
+   if(field?.sky)field.aim(x,y,alt)
+   else skyAim=[x,y,alt]
+  },
+  remember,recall,clearScope,beginBlend,inScope,setWeather,obscured,screenPoint,worldPoint,panPoint,centerAt,fitScale,frameScale,restore,settings,setLighting,render,step,down,move,end,showPanel}
 })()

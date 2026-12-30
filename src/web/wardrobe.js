@@ -178,7 +178,7 @@ function focusGuide(mode){
   flyTo((p.x+q.x)/2,(p.y+q.y)/2,scale)
  }else{
   const t=mode==='entry'?p:q
-  flyTo(t.x,t.y,Math.max(k,2))
+  flyTo(t.x,t.y,Math.max(k,2),false,false,t.h)
  }
 }
 $('record').addEventListener('change',e=>{

@@ -37,7 +37,11 @@ function finishDrag(e){
  dragSample=null
  if(!s||pointers.size||e.type!=='pointerup'){paint();return}
  if(!s.moved&&Math.hypot(...local(e).map((v,i)=>v-(i?s.oy:s.ox)))<=4){
-  if(navState.tab==='measure')addMeasure({...world(...local(e)),l:layer})
+  if(navState.tab==='measure'){
+   const point=world(...local(e))
+   if(point.void)notify('请选择一座空岛。')
+   else addMeasure({...point,l:layer})
+  }
  }else if(motionEnabled('inertia')&&e.timeStamp-s.last<75&&Math.hypot(s.vx,s.vy)>.09){
   glide={type:'pan',vx:s.vx,vy:s.vy,time:performance.now()}
  }
@@ -219,7 +223,7 @@ function drawOverview(){
  const viewport=new Path2D()
  if(relief.active){
   for(const [x,y] of [[0,0],[w,0],[w,h],[0,h]]){
-   const p=world(x,y)
+   const p=layer==='sky'?panAnchor(x,y):world(x,y)
    viewport.lineTo((p.x+6000)*f,(5000-p.y)*f)
   }
   viewport.closePath()

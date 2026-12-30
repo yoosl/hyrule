@@ -11,7 +11,7 @@ const environment=(()=>{
   shrine:'离开神庙后恢复同步。',interior:'返回大世界后恢复同步。'
  }
  const optionsList=[
-  ['lighting','3D 昼夜光照','地表的光线、阴影和窗灯随时间变化。关闭后使用固定光照。'],
+  ['lighting','3D 昼夜光照','天空和地表的光照随时间变化，地表的阴影和窗灯也会变化。关闭后使用固定光照。'],
   ['visible','显示时间天气组件','在地图上查看时钟和天气，点击可展开详情。'],
   ['clock','同步游戏时间','跟随游戏时钟，包括休息和读档后的时间变化。'],
   ['weather','同步当前天气','显示玩家所在位置的天气，移动地图不会改变读数。'],
@@ -54,6 +54,7 @@ const environment=(()=>{
   const key=[r.source,r.status,r.minute,r.weather,locale].join('|')
   if(!force&&key===previousKey)return
   previousKey=key
+  relief.setWeather(r)
   relief.setLighting(mapLight(r,options),instant)
   const empty=r.minute==null&&!r.weather
   dock.hidden=!options.visible||empty
@@ -80,7 +81,7 @@ const environment=(()=>{
  function editor(el,full){
   const toggle=([k,name,hint])=>'<button data-env="'+k+'"><span>'+name+
     (full?'<small>'+hint+'</small>':'')+'</span><i></i></button>'
-  const lightControls=full||(relief.active&&layer==='ground')?'<div class="trackOptions envControls envIllumination">'+
+  const lightControls=full||(relief.active&&layer!=='depths')?'<div class="trackOptions envControls envIllumination">'+
     toggle(optionsList[0])+'</div><div id="envPower"><div class="envEditHead">'+
     '<label for="envStrength">昼夜效果强度</label><output for="envStrength" id="envAmount"></output></div>'+
     '<input id="envStrength" type="range" min="10" max="100" step="1"></div>':''

@@ -1,7 +1,8 @@
-// The two 3D layers share a verified generator. Keep management and its
+// The three 3D layers share a verified generator. Keep management and its
 // progress in Settings even if the user navigates away during a job.
 const modelManager=(()=>{
  const catalog={
+  sky:['sky','天空精细模型','删除天空模型？地表和地底数据会保留。'],
   ground:['mountains','地表精细模型','删除地表精细地形、建筑和深穴模型？地底数据会保留。'],
   depths:['depths','地底精细模型','删除地底精细地形和建筑？地底基础地形会保留。'],
   base:['map','地底基础地形','删除地底基础地形？再次开启地底 3D 时会从游戏读取。'],
@@ -11,6 +12,7 @@ const modelManager=(()=>{
   surface:'正在读取基础地形',survey:'正在查找地表建筑',buildings:'正在生成建筑',
   regions:'正在细化地标',ground:'正在细化地形',cliffs:'正在构建岩壁',
   shafts:'正在绘制深穴入口',deepFloor:'正在细化地底地形',deepSurvey:'正在定位地底建筑',
+  skyFloor:'正在读取空岛地形',skySurvey:'正在定位空岛',skyModels:'正在生成空岛模型',
   deepModels:'正在生成地底模型',validate:'正在校验地图'}
  const issues={missing:'未找到游戏数据。请选择游戏目录或其中的 romfs 文件夹。',
   folder:'此目录缺少可用的 romfs.bin 和 index.json，请重新选择。',
@@ -19,12 +21,13 @@ const modelManager=(()=>{
   incompatible:'游戏数据不完整或版本不兼容，请重新选择游戏目录。',
   invalid:'地图校验未通过，请重新生成。',disk:'请检查目录权限和可用空间。',cancelled:'已取消操作。'}
  const notes={
+  sky:'包含各地空岛、三座空中迷宫、风之神殿和水之神殿。请预留 640 MiB。',
   ground:'包含地形、建筑、岩壁和深穴。请预留 1.2 GiB。',
   depths:'包含地形、建筑、岩壁和石柱。请预留 640 MiB。',
   base:'首次开启地底 3D 时自动生成。',
   tools:'可提前下载，也可导入离线工具包。'
  }
- const complete={ground:'地表三维地图已生成',depths:'地底精细地图已生成。',base:'地底三维地形已生成。',tools:'生成工具已就绪。'}
+ const complete={sky:'天空三维地图已生成。',ground:'地表三维地图已生成',depths:'地底精细地图已生成。',base:'地底三维地形已生成。',tools:'生成工具已就绪。'}
  const busy=()=>info&&Object.values(info).some(item=>item.busy)
  const size=n=>(n>=1073741824?(n/1073741824).toFixed(2)+' GiB':(n/1048576).toFixed(1)+' MiB')
  let info=null,timer,requesting='',confirming='',error=false
@@ -89,7 +92,10 @@ const modelManager=(()=>{
   clearTimeout(timer)
   requesting=target||'poll';error=false
   const previous=info
-  if(target){confirming='';draw()}
+  // A re-opened panel may still display the previous status. Keep its
+  // actions disabled until the refresh (or the current change) completes.
+  if(target)confirming=''
+  draw()
   try{
    info=await request('/map-models',target?{target,action}:{action})
    for(const key of Object.keys(catalog)){

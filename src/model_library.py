@@ -7,6 +7,7 @@ import threading
 
 from building_tiles import BuildingTiles
 from ground_tiles import GroundTiles
+from sky import SkyJob
 from landscape_job import (LandscapeJob, NAMES, PACKAGE, Problem, SHA256, SIZE,
                            current, fingerprint, load_snapshot, plain)
 
@@ -153,6 +154,7 @@ class ToolPackage(LandscapeJob):
 class ModelLibrary:
     """Coordinate jobs that share the same package and base maps."""
     actions = {
+        'sky': ('start','folder','cancel','clear'),
         'ground': ('start','folder','cancel','clear'),
         'depths': ('start','folder','cancel','clear'),
         'base': ('rebuild','folder','clear'),
@@ -162,11 +164,12 @@ class ModelLibrary:
     def __init__(self, atlas, home, data):
         self.atlas, self.data = atlas, data
         self.tools = ToolPackage(home,data)
+        self.sky = SkyJob(home,data)
         self.lock = threading.RLock()
         self.measured, self.ground_size = None, 0
 
     def jobs(self):
-        return dict(ground=self.atlas.landscape_job, depths=self.atlas.underworld,
+        return dict(sky=self.sky, ground=self.atlas.landscape_job, depths=self.atlas.underworld,
                     base=self.atlas.depths, tools=self.tools)
 
     def available(self, target):
@@ -184,6 +187,7 @@ class ModelLibrary:
     def status(self, force=False):
         jobs = self.jobs()
         result = {k:v.command({'action':'status'},None) for k,v in jobs.items()}
+        result['sky']['size'] = local_size(self.sky.path)
         result['base']['size'] = local_size(jobs['base'].file)
         result['depths']['size'] = local_size(jobs['depths'].path)
         snapshot = self.atlas.assets.landscape

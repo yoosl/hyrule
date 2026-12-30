@@ -241,7 +241,7 @@ def smoke(app):
                 wait_js(win,"!$('singleSettings').hidden && updateView.state.canExport")
             status['singleFile']=win.run_js("Boolean(updateView.state.canExport)")
             status['updates']=win.run_js("[updateView.state.current,updateView.state.latest,updateView.state.automatic]")
-            for key,check in [('models',"$('modelSummary') && !$('modelSummary').hidden && all('#mapLibrary [data-model]').length===4"),('environment',"$('envView') && $('envSelect').options.length===11 && all('[data-env]').length===5 && $('envStrength')"),('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
+            for key,check in [('models',"$('modelSummary') && !$('modelSummary').hidden && ['sky','ground','depths','base','tools'].every(id=>$('modelName-'+id))"),('environment',"$('envView') && $('envSelect').options.length===11 && all('[data-env]').length===5 && $('envStrength')"),('guidance',"$('guide-radius') && all('#settingsFields [data-scan]').length===6"),('window',"$('screenPick')&&$('range-opacity')"),('motion',"$('range-speed')"),('keys',"all('[data-bind]').length===5")]:
                 win.run_js("document.querySelector('[data-settings="+key+"]').click()")
                 wait_js(win,check)
             win.run_js("document.querySelector('[data-settings=backup]').click()")
@@ -325,7 +325,22 @@ def smoke(app):
                             raise RuntimeError('地表建筑分区自检失败')
                 win.run_js("$('reliefToggle').click()")
                 wait_js(win,"!dirty && !relief.active && $('reliefCanvas').hidden")
-            win.run_js("""document.querySelector('[data-layer=depths]').click();$('reliefToggle').click()""")
+            if app.model_library.sky.status()['ready']:
+                win.run_js("document.querySelector('[data-layer=sky]').click();$('reliefToggle').click()")
+                wait_js(win,"!dirty&&!relief.busy&&relief.active&&relief.buildings?.sky",35)
+                win.run_js("document.querySelector('#skySamples [data-place=greatSky]').click()")
+                wait_js(win,"!dirty&&!flight&&!relief.busy&&relief.active",35)
+                status['sky3D']=win.run_js("relief.buildings")
+                assert win.run_js("relief.buildings.visible>0&&relief.buildings.terrainCount>0&&!relief.buildings.failed&&$('reliefCanvas').getContext('webgl2').getError()===0")
+                for place in ('windSky','waterSky','mazeNorth','thunder'):
+                    win.run_js(f"$('skyChoice').value='{place}';$('goSky').click()")
+                    wait_js(win,"!dirty&&!flight&&!relief.busy&&relief.active",35)
+                    check=win.run_js("relief.buildings")
+                    if not check['visible'] or check['failed'] or not check['triangles']:
+                        raise RuntimeError('天空地标自检失败 '+place)
+                    status.setdefault('skyLandmarks',{})[place]=check['visible']
+                win.run_js("$('reliefToggle').click()")
+            win.run_js("document.querySelector('[data-layer=depths]').click();$('reliefToggle').click()")
             wait_js(win,"!relief.busy && !dirty && (!relief.enabled || relief.active)",25)
             status['depths3D']=win.run_js("relief.active")
             if status['depths3D']:

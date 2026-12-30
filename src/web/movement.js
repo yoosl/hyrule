@@ -56,12 +56,13 @@ function playerFrame(now){
  const q=motion.from
  const t=!motionEnabled('smooth')||!q||motion.end<=motion.start?1:clamp((now-motion.start)/(motion.end-motion.start),0,1)
  motion.view=t>=1?p:{...p,x:q.x+(p.x-q.x)*t,y:q.y+(p.y-q.y)*t,
+  h:p.l==='sky'&&Number.isFinite(q.h)&&Number.isFinite(p.h)?q.h+(p.h-q.h)*t:p.h,
   yaw:p.yaw==null||q.yaw==null?p.yaw:q.yaw+(((p.yaw-q.yaw)%360+540)%360-180)*t}
  if(tracking.follow&&!motion.paused&&!trail.review&&layer===p.l){
   if(flight?.player){
    flight.x=motion.view.x;flight.y=motion.view.y
    flight.dx=flight.x-flight.x0;flight.dy=flight.y-flight.y0
-  }else if(!flight&&(cx!==motion.view.x||cy!==motion.view.y)){
+  }else if(!flight&&(cx!==motion.view.x||cy!==motion.view.y||layer==='sky'&&relief.active&&motion.view.h!==relief.buildings?.anchor)){
    cx=motion.view.x;cy=motion.view.y;forceFit=false;paint()
   }
  }

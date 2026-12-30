@@ -209,6 +209,7 @@ function setTracking(key){
 function alignPlane(p){
  if(layer===p.l)return
  relief.remember()
+ if(relief.active&&relief.views[p.l]?.enabled)relief.beginBlend(p.l)
  layer=p.l
  if(custom)custom=null
  updateList(false)
@@ -224,7 +225,7 @@ function locatePlayer(explicit){
  if(explicit)motion.paused=false
  if(custom){custom=null;updateList(false)}
  alignPlane(p);closePop()
- flyTo(p.x,p.y,Math.max(k,1.2),false,true)
+ flyTo(p.x,p.y,Math.max(k,1.2),false,true,p.h)
  if(explicit){panel('');updatePlayerDock();notify(playerCaption(p)+' · '+placeLabel(p)+' · '+coords(p))}
 }
 function onPlayerSave(old){

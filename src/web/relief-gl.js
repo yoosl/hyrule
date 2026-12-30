@@ -436,7 +436,7 @@ function makeReliefRenderer(canvas,field,quality){
   }else focusHeight=cam.manual?.z??focus(cx,cy,k)
   cam.anchor=focusHeight
   const key=[width,height,cx,cy,k,c,s,a,gain,focusHeight,deep?0:landscape.revision,lod,buildings?.revision,!!f].join()
-  if(key===last&&cam.light.key===lastLight&&!changed)return
+  if(!cam.snapshot&&key===last&&cam.light.key===lastLight&&!changed)return
   if(cam.light.key!==lastLight){
    lighting(cam.light)
    if(deep)gl.uniform1f(loc('brightness'),prefs.brightness/100)

@@ -142,6 +142,7 @@ class Resources:
                          envicons='weather.js',envcss='environment.css')
         web_files.update(groundbuilder='ground-builder.js',cliffs='cliffs.js',groundstream='ground.js',shafts='shafts.js')
         web_files.update(daylightjs='daylight.js',landscape='landscape.js',architecture='architecture.js',buildings='buildings.js')
+        web_files.update(skyjs='sky.js', skyair='sky-air.js', skybuilder='sky-builder.js')
         web_files.update(reliefsurface='relief-surface.js',reliefjs='relief.js',reliefgl='relief-gl.js',reliefcss='relief.css')
         web_files.update(symbols='symbols.js',symbolcss='symbols.css')
         web_files.update(leveljs='world-level.js',levelcss='world-level.css')
@@ -150,6 +151,7 @@ class Resources:
         web_files.update(updatejs='updates.js',updatecss='updates.css',forgejs='workshop.js',forgecss='workshop.css')
         parts={k:(WEB/v).read_text('utf8') for k,v in web_files.items()}
         self.terrain_builder=parts['groundbuilder'].encode('utf8')
+        self.sky_builder=parts['skybuilder'].encode('utf8')
         self.depth_builder=parts['depthbuilder'].encode('utf8')
         adventure,self.lookup['quests']=quests.catalog(WEB)
         self.local_logs={}
@@ -302,7 +304,7 @@ class Atlas:
         self.monitor=Monitor(resources.lookup,discover or (lambda:automatic(HOME)))
         self.intro=FirstRun(home,self.monitor)
         self.tracking=Tracking(home,resources.items)
-        self.live=LiveTracker(resources.shrines)
+        self.live=LiveTracker(resources.shrines, self.model_library.sky.near)
         self.environment=Environment(home)
         self.marker=MarkerFeed(self)
         self.trail=Trails(home)
@@ -616,6 +618,7 @@ class Server(BrowserServer):
 
     def server_close(self):
         super().server_close()
+        self.atlas.model_library.sky.close()
         self.atlas.underworld.close()
         self.atlas.landscape_job.close()
         self.atlas.model_library.tools.close()
@@ -663,6 +666,8 @@ class Handler(BaseHTTPRequestHandler):
         app=srv.atlas
         if not post and url.path=='/':
             return self.send(app.assets.page,'text/html; charset=utf-8')
+        if not post and self.path=='/sky-builder.js':
+            return self.send(app.assets.sky_builder,'text/javascript; charset=utf-8')
         if not post and self.path=='/depth-builder.js':
             return self.send(app.assets.depth_builder,'text/javascript; charset=utf-8')
         if not post and self.path=='/terrain-builder.js':
@@ -678,6 +683,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(pack.read(entry),'image/webp')
         if not secrets.compare_digest(self.headers.get('X-Atlas-Session','').encode(),srv.secret.encode()):
             return self.send(status=403)
+        if not post and url.path.startswith('/terrain/sky/') and not url.query:
+            key=re.fullmatch(r'/terrain/sky/([a-f0-9]{20})/(catalog|c0|[hms][0-9]{1,5})',url.path)
+            data=app.model_library.sky.read(*key.groups()) if key else None
+            if data is None:return self.send(status=404)
+            return self.send(data,'application/octet-stream')
         if not post and url.path.startswith('/terrain/under/') and not url.query:
             key=re.fullmatch(r'/terrain/under/([a-f0-9]{20})/(catalog|[hms][0-9]{1,5})',url.path)
             data=app.underworld.read(*key.groups()) if key else None

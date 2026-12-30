@@ -370,7 +370,8 @@ const minK=()=>relief.spatial?relief.fitScale():$('trailPanel').hidden?
  Math.max(.016,Math.min((w-110)/10000,(h-310)/8000))
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let flight=null,popAnchor=null
-function flyTo(x,y,scale,overview=false,player=false){
+function flyTo(x,y,scale,overview=false,player=false,alt){
+ relief.aim(x,y,alt)
  stopGlide()
  if(!player&&!trail.review)pauseFollow()
  const goal=clamp(scale,minK(),9),dx=x-cx,dy=y-cy
@@ -412,7 +413,7 @@ function bounds(){
  const offset=$('trailPanel').hidden?0:115/k
  cx=clamp(cx,-hx,hx);cy=clamp(cy,-hy-offset,hy+offset)
 }
-function fit(){stopGlide();flight=null;cx=cy=0;k=minK();forceFit=true;closePop();paint()}
+function fit(){relief.clearScope();stopGlide();flight=null;cx=cy=0;k=minK();forceFit=true;closePop();paint()}
 function resize(){
  const nw=cv.clientWidth,nh=cv.clientHeight,ratio=Math.min(2,devicePixelRatio)
  if(!nw||!nh||nw===w&&nh===h&&ratio===dpr)return
@@ -427,14 +428,14 @@ function frame(pts,minZoom=0){
  if(!pts.length)return
  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys)
  const scale=relief.active?relief.frameScale(pts,(x1+x2)/2,(y1+y2)/2):Math.min(Math.max(w-150,160)/Math.max(1,x2-x1),Math.max(h-150,130)/Math.max(1,y2-y1),1.45)
- closePop();flyTo((x1+x2)/2,(y1+y2)/2,Math.max(scale,minZoom))
+ closePop();flyTo((x1+x2)/2,(y1+y2)/2,Math.max(scale,minZoom),false,false,pts.length===1?pts[0].h:undefined)
 }
 function moveToPoint(p){
  if(p){
   layer=p.l
   if(activeGuide()){focusGuide('both');return}
   const distance=Math.hypot(p.near[0]-p.x,p.near[1]-p.y)
-  flyTo(p.x,p.y,clamp(Math.min(w,h)*.38/Math.max(80,distance),.62,2.2))
+  flyTo(p.x,p.y,clamp(Math.min(w,h)*.38/Math.max(80,distance),.62,2.2),false,false,p.h)
  }else flight=null
  closePop();updateMap()
 }
@@ -560,6 +561,7 @@ function updateMap(){
 function cluster(){
  let results=[]
  for(const o of pins){
+  if(!o.focus&&!relief.inScope(o.p))continue
   if(desk.mini&&currentGoal()&&o.p!==guideRun.target.p)continue
   if(desk.mini&&!currentGoal()&&(selected||custom)&&!o.focus)continue
   const [x,y]=screen(o.p)
@@ -714,7 +716,7 @@ cv.onpointerdown=e=>{if(relief.down(e)||relief.orbiting||e.button!==0)return;beg
 cv.onpointermove=e=>{
  if(relief.move(e))return
  const [x,y]=local(e)
- if(!pointers.has(e.pointerId)){const a=world(x,y);$('coords').textContent=fmt(a.x)+' , '+fmt(a.y);return}
+ if(!pointers.has(e.pointerId)){const a=world(x,y);$('coords').textContent=a.void?'—':fmt(a.x)+' , '+fmt(a.y);return}
  pointers.set(e.pointerId,[x,y])
  sampleDrag(e)
  const [[a,b],[u,v]=[a,b]]=[...pointers.values()]
@@ -818,14 +820,23 @@ function doFilter(focus=false){
   fit()
  }
 }
-$('search').oninput=e=>{if(!e.isComposing)doFilter(true)}
-$('search').oncompositionend=()=>doFilter(true)
-$('search').onkeydown=e=>{
- if(e.key==='Enter'&&!e.isComposing){
-  const n=$('list').querySelector('.open')||$('list').querySelector('[data-go]')
-  if(n)n.click()
- }
+// WebView2 can send its final input with isComposing still true. Listen for
+// the commit itself, even when no further input event follows it.
+function bindSearchInput(id,current,refresh,open){
+ const input=$(id)
+ let composing=false
+ const commit=()=>{if(input.value.trim()!==current())refresh()}
+ input.addEventListener('compositionstart',()=>{composing=true})
+ input.addEventListener('compositionend',()=>{composing=false;commit()})
+ input.addEventListener('input',e=>{if(!composing&&!e.isComposing)commit()})
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!composing&&!e.isComposing&&e.keyCode!==229)open()
+ })
 }
+bindSearchInput('search',()=>query,()=>doFilter(true),()=>{
+ const n=$('list').querySelector('.open')||$('list').querySelector('[data-go]')
+ if(n)n.click()
+})
 $('erase').onclick=()=>{$('search').value='';doFilter();$('search').focus()}
 $('source').onchange=()=>{
  source=$('source').value
