@@ -44,8 +44,12 @@
 .vmPages span{font-size:12px;font-variant-numeric:tabular-nums}
 .vmPages small{margin-right:auto}
 #vmView .vmEmpty{text-align:center;padding:36px 0}
-#vmView details{margin:14px 0}
-#vmView summary{cursor:pointer;color:var(--jade);font-weight:600}
+#vmSources{margin:14px 0 4px;border-radius:7px;border:1px solid var(--line);background:var(--rune-tint);padding:0 13px}
+#vmSources summary{cursor:pointer;color:var(--jade);font-weight:600;padding:10px 0}
+#vmSources summary:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+#vmSources p{user-select:text;overflow-wrap:anywhere;margin:0 0 10px;line-height:1.6}
+#vmSources[hidden],#vmListening p[hidden],#voiceNow p[hidden]{display:none}
+#vmDone{font-variant-numeric:tabular-nums}
 .vmNotice{padding:8px 10px;border:1px solid var(--rune-edge);color:var(--gold);border-radius:6px;margin-bottom:12px;flex-wrap:wrap}
 .vmNotice button:first-of-type{margin-left:auto}
 .vmRow progress{max-width:22%;height:8px;accent-color:var(--jade)}

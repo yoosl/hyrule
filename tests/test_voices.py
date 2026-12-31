@@ -82,6 +82,10 @@ class VoiceTests(unittest.TestCase):
         audio=b'RIFF1234WAVE'+bytes(40)
         run('en','dir/'+self.code+'.wav',audio)
         self.assertEqual((audio,'audio/wav'),self.lib.read('en',self.code))
+        prior=self.lib.job
+        dismissed=self.lib.command(dict(action='import',key='en'),None,lambda *args:None)
+        self.assertTrue(dismissed['dismissed'])
+        self.assertIs(self.lib.job,prior)
         run('en','../'+self.code+'.mp3',b'invalid','badfile')
         self.assertEqual((audio,'audio/wav'),self.lib.read('en',self.code))
         self.assertFalse((self.path/(self.code+'.mp3')).exists())
@@ -219,7 +223,7 @@ def check_ui():
             if data and data['action']=='caption':
                 lines.append(bool(data.get('line')))
                 return {}
-            return lib.command(data,scope,app.choose)
+            return lib.command(data,scope,lambda *args:None)
         app.memories=command
         results=[]
         def run(win):
@@ -308,6 +312,24 @@ def check_ui():
                 click('toggle')
                 assert js("$('vmListening').innerText.includes('已暂停')")
                 capture('preview')
+                js('''window.cursor=$('vmListening').querySelector('progress').value
+                    window.chooseText=key=>{
+                      const field=document.querySelector('[data-vfield=text]')
+                      field.value=key;field.dispatchEvent(new Event('change',{bubbles:true}))
+                    }
+                    chooseText('text-en')''')
+                wait(r"/[a-zA-Z]/.test($('vmListening')?.querySelector('p')?.textContent||'')")
+                js("chooseText('text-zh');chooseText('off')")
+                time.sleep(.25)
+                assert js("$('vmListening').querySelector('p').hidden && $('vmListening').innerText.includes('已暂停')")
+                js("chooseText('text-zh')")
+                wait(r"/[一-鿿]/.test($('vmListening')?.querySelector('p')?.textContent||'')")
+                assert js("Math.abs($('vmListening').querySelector('progress').value-cursor)<.001")
+                click('tab:packs')
+                click('import:zh');click('yes')
+                wait('!document.querySelector(\'[data-vcmd="import:zh"]\').disabled')
+                assert js("$('vmListening')?.innerText.includes('已暂停')") and lib.job is None
+                click('tab:listen')
                 click('stop')
                 assert lib.history=={scope:[mem['id']]}
                 click('opt:pins')
@@ -378,15 +400,51 @@ def check_ui():
                 assert not lib.file('zh').exists() and lib.options['voice']=='ja'
                 assert lib.history=={scope:[mem['id']]}
                 # Reinstall the removed speech pack via the actual manager, offline.
+                from threading import Event
+                release=Event()
                 def cached(url,limit):
+                    if not url.endswith('_001.webm'):assert release.wait(18)
                     self_path=url.removeprefix(vm.BASE+'audio/')
                     assert '/' not in self_path and self_path.endswith('.webm')
                     with zipfile.ZipFile(ROOT/'data/.voices/zh.zip') as z:
                         return z.read(self_path)
                 with patch.object(vm,'read_url',cached):
                     click('all')
+                    try:
+                        wait("document.querySelector('.vmRow progress')")
+                        js('''window.sourceHelp=document.querySelector('#vmView details')
+                            window.sourceToggle=sourceHelp.querySelector('summary')
+                            sourceToggle.click();sourceToggle.focus()
+                            $('settingsPage').scrollTop=$('settingsPage').scrollHeight
+                            window.helpOffset=$('settingsPage').scrollTop''')
+                        time.sleep(1.1)
+                        assert js("sourceHelp.isConnected && sourceHelp.open && sourceToggle===document.activeElement"),'progress replaced the open disclosure'
+                        assert js("Math.abs($('settingsPage').scrollTop-helpOffset)<=1")
+                        js("sourceToggle.click()")
+                        assert js('!sourceHelp.open')
+                        js("sourceToggle.click()")
+                        wait("document.querySelector('.vmRow progress')?.value>0")
+                        capture('download-help')
+                        click('tab:book')
+                        js('''window.voiceFilter=$('vmQuery');voiceFilter.focus()
+                            voiceFilter.setSelectionRange(1,4)''')
+                        time.sleep(.9)
+                        assert js("voiceFilter===document.activeElement && voiceFilter.selectionStart===1 && voiceFilter.selectionEnd===4")
+                        click('tab:packs')
+                        assert js("sourceHelp.open && sourceHelp.isConnected")
+                        click('cancel')
+                        wait("$('vmDone')?.textContent.includes('正在取消') && document.querySelector('[data-vcmd=cancel]').disabled")
+                    finally:
+                        release.set()
+                        lib.worker.join(5)
+                    wait("!$('vmJob') && $('vmView').innerText.includes('已取消')")
+                    assert not lib.file('zh').exists() and js("sourceHelp.open")
+                    assert lib.partial['zh']>0 and js("$('vmView').innerText.includes('继续下载')")
+                    click('all')
                     wait("document.querySelector('[data-vcmd=\"remove:zh\"]') && !document.querySelector('.vmRow progress')",20)
                     assert lib.file('zh').exists()
+                    assert js("sourceHelp.isConnected && sourceHelp.open")
+                    assert 'zh' not in lib.partial
                 click('tab:book');click('reset');click('yes')
                 wait("$('vmTotal').textContent.includes(' 0 / 240')")
                 assert not lib.history
@@ -405,7 +463,10 @@ def check_ui():
                 for w,h in [(300,72),(1363,151),(2000,290)]:
                     image=draw.Invoke(None,Array[Object]([FontFamily.GenericSansSerif,'声之记忆\n'+('Caption test. '*5),Int32(w),Int32(h)]))
                     try:
-                        assert image.Width==w and image.Height==h and image.GetPixel(1,1).A>100
+                        assert image.Width==w and image.Height==h
+                        assert image.GetPixel(1,1).A==0 and image.GetPixel(w-2,h-2).A==0
+                        assert image.GetPixel(w//2,h//2).A>160
+                        assert any(image.GetPixel(x,y).R>220 for y in range(h//2,h,2) for x in range(w//4,3*w//4,4))
                         if '--screens' in sys.argv and w==1363:
                             from System.Drawing.Imaging import ImageFormat
                             image.Save(str(ROOT/'.build/screens/vm-overlay.png'),ImageFormat.Png)

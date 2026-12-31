@@ -54,6 +54,10 @@ def check():
             wait("$('releaseStatus').dataset.phase==='idle'")
             assert js("!$('updateResult').hidden && $('updateResult').textContent")==receipt
             capture('upgrade-first')
+            js("paintUpdate({...updateView.state,phase:'available',latest:'v9.9.9',total:1024,done:0,notes:[]})")
+            assert js("$('updateResult').hidden && !$('updateResult').textContent"),'old receipt next to new update'
+            js("paintUpdate(updateView.state);showUpdateNotice()")
+            assert js("$('updateResult').hidden")
             js("showSettings('appearance');showSettings('updates')")
             assert js("$('updateResult').hidden && !$('updateResult').textContent")
             js("$('cancel').click()")

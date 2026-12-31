@@ -187,7 +187,9 @@ class VoiceLibrary:
                     if not items or not local and items.keys()!=IDS:raise ValueError()
                 self.installed[key]=dict(size=size,local=local,items=items)
         except (OSError,ValueError,TypeError,zipfile.BadZipFile,KeyError,RuntimeError):
-            self.installed[key]=dict(size=0,damaged=True,items={})
+            try:size=file.stat().st_size
+            except OSError:size=0
+            self.installed[key]=dict(size=size,damaged=True,items={})
 
     def status(self,scope):
         with self.lock:
@@ -311,7 +313,8 @@ class VoiceLibrary:
         finally:
             with self.lock:
                 self.count_parts(key)
-                self.job=dict(self.job,state=result)
+                if result!='ready' and self.cancel.is_set():result='cancelled'
+                self.job=dict(self.job,state=result,cancelling=False)
 
     def command(self,payload,scope,choose):
         if payload is None:return self.status(scope)
@@ -320,7 +323,7 @@ class VoiceLibrary:
         key=payload.get('key')
         if action=='import' and key in PACKS:
             path=choose('voices',self.folder)
-            if not path:return self.status(scope)
+            if not path:return dict(self.status(scope),dismissed=True)
         else:path=None
         with self.lock:
             if action in ('config','complete','mark','reset'):
@@ -346,7 +349,9 @@ class VoiceLibrary:
                 self.atomic(self.home,dict(options=opts,heard=heard))
                 self.options,self.history=opts,heard
             elif action=='cancel':
-                self.cancel.set()
+                if self.job and self.job['state']=='running':
+                    self.cancel.set()
+                    self.job=dict(self.job,cancelling=True)
             elif action=='clear':
                 if self.job and self.job['state']=='running':raise ValueError()
                 for item in VOICE:self.clear_parts(item)
@@ -363,7 +368,8 @@ class VoiceLibrary:
                     self.clear_parts(key)
                 elif action=='import' or (action=='download' and key in ('ja','zh','text-zh','text-en')):
                     self.cancel.clear()
-                    self.job=dict(key=key,done=0,total=240 if key in VOICE else 1,state='running')
+                    self.job=dict(key=key,done=0,total=len(IDS) if key in VOICE else 1,
+                                  importing=bool(path),cancelling=False,state='running')
                     self.worker=threading.Thread(target=self.run_job,args=(key,path),daemon=True,name='Voice pack')
                     self.worker.start()
                 else:raise ValueError()
