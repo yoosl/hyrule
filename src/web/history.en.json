@@ -1,4 +1,10 @@
 {
+ "声之记忆感应器": "Voice Memory sensor",
+ "开启自动播放后，距未听记忆的触发区域 120 米内会响起提示音。默认远处每次响一声，靠近后连响两声。": "With autoplay on, the sensor chimes within 120 m of an unheard memory’s trigger area. By default, a single pulse becomes a double pulse up close.",
+ "地图和游戏画面左下角会随提示音泛起金色波纹。到达时光圈闪亮，随后淡出。": "Golden ripples pulse with the chime at the lower left of the map and game screen. On arrival the ring glows, then fades out.",
+ "游戏内字幕左上角显示讲述人肖像，右侧分两行显示地区和姓名。肖像来自本机游戏的人物图鉴。": "In-game subtitles show a portrait with the region above the speaker’s name. Portraits come from the character profiles in your local game.",
+ "「感应节奏」也可选「随距离加快」。到达地点、打开菜单或切出游戏时，提示音会停止。": "Choose “Faster up close” under Sensor rhythm for a gradual increase in tempo. The chime stops on arrival, in menus or when switching away from the game.",
+ "在「设置中心 → 声之记忆 → 播放设置」可单独关闭感应器，保留到达时自动播放。": "Turn off the sensor under Settings → Voice Memories → Playback to keep autoplay without the chime.",
  "声之记忆字幕与资源管理": "Voice Memory subtitles and packs",
  "游戏内字幕采用渐隐底色，区分讲述者与台词，长句自动分行。": "In-game subtitles use a soft backdrop, separate the speaker from the dialogue and wrap long lines.",
  "试听过程中可以切换字幕语言或关闭字幕，播放进度和暂停状态会保留。": "Change the subtitle language or turn subtitles off during a preview without losing playback position or pause state.",

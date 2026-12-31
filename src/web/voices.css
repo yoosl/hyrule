@@ -16,8 +16,7 @@
 .vmRange{gap:12px;margin:14px 0}
 .vmRange input{flex:1;width:0;min-width:42px;margin:0}
 .vmRange output{min-width:39px;text-align:right;font-variant-numeric:tabular-nums;color:var(--jade)}
-.vmDistance{padding:1px 0 4px;flex-wrap:wrap}
-.vmDistance select{width:auto}
+.vmDistance{padding:1px 0 4px}
 #vmView .border{font-size:13px;font-weight:500;min-height:32px;padding:4px 9px;color:var(--jade);gap:6px}
 #vmView .border:disabled{color:var(--mut);opacity:.55}
 #vmView .border:has(svg:only-child){min-width:32px}
@@ -58,6 +57,7 @@
 #voiceMarks button svg{width:16px;height:16px}
 #voiceMarks .heard{opacity:.74;color:#fff}
 #voiceMarks :is(.active,button:hover,button:focus-visible){color:#ffe07e;opacity:1;outline:2px solid #ffe07e;outline-offset:3px;z-index:1}
+#voiceSensor{position:absolute;z-index:3;pointer-events:none;user-select:none;height:auto;filter:drop-shadow(0 1px 2px #02101299)}
 #voiceNow,#vmListening{background:var(--bg);border:1px solid var(--rune-edge);border-radius:8px;padding:8px 13px 12px;box-shadow:var(--rune-inlay);font-size:14px;line-height:1.5;overflow:hidden;position:relative}
 /* Use the map's width, not the full app window, as the centering reference. */
 #voiceStack{

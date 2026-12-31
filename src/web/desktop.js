@@ -264,7 +264,7 @@ function keySettings(el){
  syncDesktopControls()
 }
 const settingHints={
- voices:'声之记忆 语音 旁白 音量 日语 中文配音 字幕 自动播放 记忆图鉴 资源包 下载 试听 声の記憶 音声 ボイス 自動再生 字幕 voice memories narration subtitles audio volume captions playback packs',
+ voices:'声之记忆 感应器 提示音 波纹 センサー 通知音 sensor chime 语音 旁白 音量 日语 中文配音 字幕 自动播放 记忆图鉴 资源包 下载 试听 声の記憶 音声 ボイス 自動再生 字幕 voice memories narration subtitles audio volume captions playback packs',
  environment:'时间 天气 时钟 环境 预览 同步 雨雪 晴天 手机 共有 時刻 天気 昼夜 光照 日落 夜景 3D 光 ライティング time weather clock preview environment rain snow sync day night light sunset',
  save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 新手引导 世界等级 积分 怪物 技巧 ワールドレベル ポイント world level xp save tx setup welcome',
  phone:'局域网 手机 地图 扫码 二维码 平板 共享 共有 スマホ 携帯 mobile phone tablet QR LAN',

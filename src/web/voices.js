@@ -1,38 +1,111 @@
-// Voice locations use map coordinates (east, north, HUD altitude). Test the
-// actual observation, never the smoothed map arrow, save or shrine entrance.
-function voiceDistance(p,m,radius){
- if(!p||!Number.isFinite(p.h)||!Number.isFinite(p.x)||!Number.isFinite(p.y))return Infinity
+// Measure against the same shapes as playback. "distance" ranks overlapping
+// arrivals, "gap" is the distance still to travel before reaching a trigger.
+const memoryReach=120
+function voiceZone(p,m,radius){
+ if(!p||!Number.isFinite(p.h)||!Number.isFinite(p.x)||!Number.isFinite(p.y))return null
  const vertical=Math.abs(p.h-m.h)
- // A few low islands get an estimated Surface label when the sky cache is absent.
- if(p.l!==m.l&&!(p.estimated&&p.l==='ground'&&m.l==='sky'&&m.h<880&&vertical<16))return Infinity
+ // Some low islands have an estimated Surface label until sky data is ready.
+ if(p.l!==m.l&&!(p.estimated&&p.l==='ground'&&m.l==='sky'&&m.h<880&&vertical<16))return null
  if(Array.isArray(m.area)){
-  const [[lo,hi],...xy]=m.area
-  if(p.h<lo-.55||p.h>hi+.55)return Infinity
-  let inside=false
-  for(let i=0,j=xy.length-1;i<xy.length;j=i++){
-   const [x,y]=xy[i],[a,b]=xy[j]
-   if((y>p.y)!==(b>p.y)&&p.x<(a-x)*(p.y-y)/(b-y)+x)inside=!inside
+  const room=m.area,[lo,hi]=room[0]
+  if(p.h<lo-.55||p.h>hi+.55)return null
+  let inside=false,edge=Infinity
+  for(let i=1,j=room.length-1;i<room.length;j=i++){
+   const [x,y]=room[i],[a,b]=room[j],dx=a-x,dy=b-y
+   if((y>p.y)!==(b>p.y)&&p.x<dx*(p.y-y)/dy+x)inside=!inside
+   const u=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy||1)))
+   edge=Math.min(edge,Math.hypot(p.x-x-u*dx,p.y-y-u*dy))
   }
-  return inside?0:Infinity
+  return inside?{gap:0,distance:0}:{gap:edge,distance:Infinity}
  }
- const d=Math.hypot(p.x-m.x,p.y-m.y,vertical)
- const limit=radius||m.area
- if(vertical<=Math.min(22,limit+1)&&d<=limit+.55)return d
- if(m.stand&&Math.hypot(p.x-m.stand[0],p.y-m.stand[1],p.h-m.stand[2])<=3)return d
+ const limit=radius||m.area,r=limit+.55,cap=Math.min(22,limit+1)
+ const stand=m.stand&&Math.abs(p.h-m.stand[2])<=15?
+  Math.hypot(p.x-m.stand[0],p.y-m.stand[1],p.h-m.stand[2]):Infinity
+ // Avoid sounding directly above a cliff or through another floor.
+ if(vertical>cap+12&&stand>memoryReach+3)return null
+ const horizontal=Math.hypot(p.x-m.x,p.y-m.y),d=Math.hypot(horizontal,vertical)
+ if(vertical<=cap&&d<=r||stand<=3)return {gap:0,distance:d}
+ // Large custom radii have a flat top and bottom at the height limit.
+ let gap=d-r
+ if(r>cap&&vertical*r>cap*d){
+  gap=Math.hypot(vertical-cap,Math.max(0,horizontal-Math.sqrt(r*r-cap*cap)))
+ }
+ return {gap:Math.min(vertical>cap+12?Infinity:gap,stand-3),distance:Infinity}
+}
+function voiceDistance(p,m,radius){
+ return voiceZone(p,m,radius)?.distance??Infinity
+}
+
+// One pulse clock driven by fresh game fixes, including when the map is
+// minimized. Never schedule future beeps from a saved or interpolated point.
+const memoryCadence=[[0,400],[10,460],[30,750],[50,1200],[80,1800],[memoryReach,2500]]
+function memoryPeriod(gap){
+ for(let i=1;i<memoryCadence.length;i++){
+  const [x,a]=memoryCadence[i-1],[y,b]=memoryCadence[i]
+  if(gap<=y)return a+(b-a)*(gap-x)/(y-x)
+ }
  return Infinity
 }
 
 function memorySensor(){
  let previous=null,last=0,candidate=null,since=0,rest=0
+ let signal=null,arrival=null,challenger=null,leadSince=0,anchor=null,movedAt=0,lastPing=-Infinity
  const visited=new Set()
- function clear(){candidate=previous=null;since=last=0}
- function reset(){clear();visited.clear();rest=0}
+ function silence(){signal=arrival=challenger=anchor=null}
+ function clear(){candidate=previous=null;since=last=0;silence()}
+ function reset(){clear();visited.clear();rest=0;lastPing=-Infinity}
+ function approach(m,gap,p,now,opts){
+  if(!signal||signal.row!==m){
+   signal={row:m,from:now,next:now+180}
+   challenger=anchor=null
+  }
+  signal.gap=gap
+  signal.level=memoryLevel(gap,signal.level)
+  signal.pulse=false
+  if(opts.rhythm==='ramp'){
+   if(!anchor||Math.hypot(p.x-anchor.x,p.y-anchor.y,p.h-anchor.h)>=1){
+    anchor=p;movedAt=now
+   }
+   const still=now-movedAt
+   signal.period=Math.max(memoryPeriod(gap),still>10000?6000:still>4000?3000:0)
+   signal.pulse=now-signal.from>=180&&now-lastPing>=signal.period
+  }else{
+   // Estimate proximity to the actual spot, or to the boundary for rooms
+   // and user-defined trigger zones. Allow 2 m of slack when moving away.
+   let distance=gap
+   if(!opts.radius&&!Array.isArray(m.area)){
+    distance=Math.hypot(p.x-m.x,p.y-m.y,p.h-m.h)
+    if(m.stand&&Math.abs(p.h-m.stand[2])<=15)
+     distance=Math.min(distance,Math.hypot(p.x-m.stand[0],p.y-m.stand[1],p.h-m.stand[2]))
+   }
+   signal.near=distance<=(signal.near?42:40)
+   if(!signal.near)signal.echoAt=null
+   // Keep the second tap off the main clock. Drop overdue echoes instead
+   // of playing them after a stall, target change or lost game focus.
+   signal.period=2500
+   if(now>=signal.next&&now-lastPing>=400){
+    signal.pulse=true
+    signal.next=(signal.beat==null?now:signal.next)+signal.period
+    signal.echoAt=signal.near?now+300:null
+   }else if(signal.echoAt!=null&&now>=signal.echoAt-25){
+    signal.pulse=now<=signal.echoAt+100
+    signal.echoAt=null
+   }
+  }
+  if(signal.pulse){
+   // Carry a still-visible prior wave across the second tap. Never inherit
+   // a previous target's pulse or emit an echo without a fresh game fix.
+   const spacing=Math.round(now-signal.beat)
+   signal.spacing=spacing>=275&&spacing<memoryWaveMs?spacing:0
+   signal.beat=lastPing=now
+  }
+ }
  function next(rows,p,now,opts,heard,available,busy){
   const jump=!previous||now-last>650||previous.l!==p.l||
    Math.hypot(p.x-previous.x,p.y-previous.y,p.h-previous.h)>100
+  if(jump)clear()
   previous=p;last=now
-  if(jump)candidate=null
-  let best=null,near=Infinity
+  let best=null,near=Infinity,closest=null,gap=Infinity,held=Infinity
   for(const m of rows){
    if(visited.has(m.id)){
     const far=Math.hypot(p.x-m.x,p.y-m.y,p.h-m.h)>Math.max(opts.radius||0,Array.isArray(m.area)?18:m.area)*1.4+4
@@ -40,15 +113,51 @@ function memorySensor(){
     else continue
    }
    if(busy||now<rest||opts.once&&heard.has(m.id)||!available.has(m.id))continue
-   const d=voiceDistance(p,m,opts.radius)
-   if(d<near){near=d;best=m}
+   const zone=voiceZone(p,m,opts.radius)
+   if(!zone)continue
+   if(Number.isFinite(zone.distance)){
+    // A real arrival always wins over a more distant lock. Keep a stable
+    // candidate while dwelling inside two overlapping trigger volumes.
+    if(!best||m===candidate||best!==candidate&&zone.distance<near){near=zone.distance;best=m}
+   }else if(opts.sensor&&!heard.has(m.id)&&zone.gap<=memoryReach){
+    if(m===signal?.row)held=zone.gap
+    if(zone.gap<gap){gap=zone.gap;closest=m}
+   }
+  }
+  if(!best&&closest){
+   arrival=null
+   if(Number.isFinite(held)&&gap+Math.max(4,held*.14)<held){
+    if(challenger!==closest){challenger=closest;leadSince=now}
+   }else challenger=null
+   if(Number.isFinite(held)&&(!challenger||now-leadSince<320))approach(signal.row,held,p,now,opts)
+   else approach(closest,gap,p,now,opts)
+  }else{
+   // Gold acknowledges a real approach, never a warp, a lost fix or a replay.
+   const found=best&&opts.sensor&&!heard.has(best.id)&&
+    (signal?.row===best?{row:best,from:now}:arrival?.row===best?arrival:null)
+   silence();arrival=found||null
   }
   if(!best||best!==candidate){candidate=best;since=now;return null}
   if(now-since<900)return null
-  visited.add(best.id);candidate=null
+  visited.add(best.id);candidate=arrival=null
   return best
  }
- return {clear,reset,next,finish(now){rest=now+8000}}
+ return {clear,reset,next,silence,get signal(){return signal},get arrival(){return arrival},finish(now){silence();rest=now+8000}}
+}
+
+// A single glassy sonar tap. The short attack, decaying inharmonic partials
+// and tapered tail avoid clicks even at the closest repeat interval.
+function memoryChirp(rate){
+ const samples=new Float32Array(Math.round(rate*.22)),tau=2*Math.PI
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate,sweep=1-Math.exp(-t*105)
+  const attack=1-Math.exp(-t*930),tail=Math.min(1,(samples.length-1-i)/(.025*rate))
+  const core=.52*Math.sin(tau*(1120*t-2.15*sweep))*Math.exp(-21*t)
+  const sheen=.16*Math.sin(tau*(2390*t-1.4*sweep))*Math.exp(-38*t)
+  const body=.17*Math.sin(tau*724*t)*Math.exp(-29*t)
+  samples[i]=(core+sheen+body)*attack*tail
+ }
+ return samples
 }
 
 // The published transcripts are untimed. Break on punctuation and align the
@@ -88,6 +197,241 @@ function voiceCues(text,buffer,lang){
  return result
 }
 
+// The stationary dial indicates proximity. Each confirmed pulse sends out
+// its own wave from the edge of the dial. Match GameMarker.DrawSensor in
+// 112 design units, including room for the largest wave on all sides.
+const memoryWaveMs=880
+// One profile per wave. Vary thickness along a continuous rim and let the
+// small dimples travel at different speeds. The native renderer uses the
+// same angles, easing and colours.
+const crestSamples=224
+const crest=Array.from({length:crestSamples},(_,i)=>{
+ const a=2*Math.PI*i/crestSamples
+ return {a,x:Math.cos(a),y:Math.sin(a),radius:0,half:0}
+})
+function drawMemoryWave(g,ms){
+ if(ms>=memoryWaveMs)return
+ function smooth(v){
+  v=Math.min(1,Math.max(0,v))
+  return v*v*(3-2*v)
+ }
+ function notch(angle,span){
+  const x=Math.sin(angle)/span
+  return Math.max(0,1-x*x)**2
+ }
+ function band(scale,shift,color,alpha){
+  g.beginPath()
+  for(const c of crest){
+   const r=c.radius+c.half*(shift+scale)
+   g.lineTo(r*c.x,r*c.y)
+  }
+  g.closePath()
+  for(let i=crestSamples-1;i>=0;i--){
+   const c=crest[i],r=c.radius+c.half*(shift-scale)
+   if(i===crestSamples-1)g.moveTo(r*c.x,r*c.y)
+   else g.lineTo(r*c.x,r*c.y)
+  }
+  g.closePath();g.globalAlpha=alpha;g.fillStyle=color;g.fill('evenodd')
+ }
+ const t=ms/memoryWaveMs,tail=1-t
+ const r=34+18*(1-tail**4),width=4.7-2.25*t
+ const fade=(.25+.75*smooth(ms/54))*smooth(tail/.245)
+ const fray=smooth((t-.08)/.66)
+ g.beginPath();g.arc(0,0,r,0,2*Math.PI)
+ g.globalAlpha=.23*fade;g.strokeStyle='#211403';g.lineWidth=width+2;g.stroke()
+ g.globalAlpha=.16*fade*(1-fray*.65);g.strokeStyle='#ffdd50';g.lineWidth=width+3;g.stroke()
+ for(const c of crest){
+  const a=c.a
+  const grain=Math.sin(13*a+6*t)+.56*Math.sin(27*a-8*t)+.42*Math.sin(52*a+12*t)
+  const swirl=Math.sin(4*a-4*t+.55*Math.sin(3*a+5*t))
+  const cut=Math.max(
+   (.25+1.18*smooth(t/.48))*notch(a-.24-.88*t+.10*Math.sin(3*a+.5),.15),
+   (.21+1.13*fray)*notch(a+.22+.8*t+.09*swirl,.165),
+   1.28*fray*notch(2*a-.84+.84*t+.13*swirl,.24))
+  const weight=Math.max(0,1-cut)*(.98+.065*swirl+(.04+.07*fray)*grain)
+  c.radius=r+.14*swirl+.11*grain
+  c.half=.5*width*weight
+ }
+ band(1.35,0,'#ffce3a',.26*fade)
+ band(1,0,'#fff165',(.92-.20*fray)*fade)
+ band(.55,-.05,'#ffffb3',(.74-.20*fray)*fade)
+}
+// At the fastest cadence (400 ms), retire the older wave smoothly before
+// a third one can arrive. Classic paired taps keep the full 880 ms decay.
+function previousWaveAge(age,spacing){
+ const elapsed=age+spacing
+ return spacing>=400&&spacing<480?elapsed+Math.max(0,elapsed-640)*.5:elapsed
+}
+function drawMemoryDial(canvas,level,age,found,reduced,spacing=0){
+ const g=canvas.getContext('2d'),scale=canvas.width/112
+ g.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2)
+ g.clearRect(-56,-56,112,112)
+ function ring(r,width,color,alpha){
+  if(alpha<=0)return
+  g.beginPath();g.arc(0,0,r,0,2*Math.PI)
+  g.globalAlpha=alpha;g.strokeStyle=color;g.lineWidth=width;g.stroke()
+ }
+ function disc(r,color,alpha=1){
+  g.globalAlpha=alpha;g.fillStyle=color
+  g.beginPath();g.arc(0,0,r,0,2*Math.PI);g.fill()
+ }
+ g.save()
+ if(found){
+  const zoom=reduced?1.18:1+.18*(1-Math.max(0,1-age/260)**3)
+  g.scale(zoom,zoom)
+ }
+ const halo=g.createRadialGradient(0,0,33,0,0,47)
+ halo.addColorStop(0,'#ffe47128');halo.addColorStop(1,'#ffe47100')
+ disc(47,halo)
+ disc(34,'#050305')
+ ring(34,1.8,'#ffe992',.31)
+ // Successive steps light the central dot, then the three fixed rings.
+ const active=found?5:level
+ for(let i=0;i<3;i++){
+  const r=10.55+5.5*i,lit=active>=i+3
+  if(lit){
+   ring(r,10,'#ff9300',.10)
+   ring(r,6,'#ffad0c',.19)
+  }
+  ring(r,2.85,lit?'#ffec80':'#77734a',1)
+ }
+ if(active>=2)ring(6,5,'#ff9900',.18)
+ disc(6,active>=2?'#fff174':'#716f39')
+ g.restore()
+ if(!found&&!reduced){
+  if(spacing)drawMemoryWave(g,previousWaveAge(age,spacing))
+  drawMemoryWave(g,age)
+ }
+ g.globalAlpha=1
+}
+
+function memoryLevel(gap,previous=0){
+ // A metre of slack on the way out keeps the glow from flickering at its edge.
+ for(let i=1;i<memoryCadence.length;i++){
+  const level=memoryCadence.length-i
+  if(gap<=memoryCadence[i][0]+(previous===level?1:0))return level
+ }
+ return 1
+}
+
+function memoryDial(send){
+ const canvas=$('voiceSensor'),map=$('map')
+ let state=null,animation=0,expires=0,sent=0,pending=null,sending=false
+ // Stack above the legend, overview or lower drawers, even in a narrow mini window.
+ const obstacles=['legend','miniWrap','warpInfo','voiceStack','compactCompass','trailPanel',
+  'skyScopeBar','showList','navStack','playerDock','locationStrip','tools','reliefPanel','environmentDock',
+  'miniBar','toast','pop'].map($).filter(Boolean)
+ function position(){
+  if(!state)return
+  const area=map.getBoundingClientRect()
+  const d=Math.round(Math.min(108,Math.max(62,Math.min(area.width,area.height)*.15)))
+  const pad=area.width<540?5:area.width<840?10:16
+  const blocks=obstacles.map(el=>el.getBoundingClientRect())
+   .filter(r=>r.height&&r.width).sort((a,b)=>b.bottom-a.bottom)
+  // If a tall navigation panel occupies the whole left edge, tuck the dial beside it.
+  const columns=[area.left+pad,...blocks.map(r=>r.right+2).sort((a,b)=>a-b)]
+  for(const x of columns){
+   if(x<area.left+pad||x+d>area.right)continue
+   let y=area.bottom-pad
+   for(const r of blocks)if(r.right>x&&r.left<x+d&&y>r.top&&y-d<r.bottom)y=r.top-2
+   if(y-d<area.top+pad)continue
+   canvas.style.left=Math.round(x-area.left)+'px'
+   canvas.style.bottom=Math.round(area.bottom-y)+'px'
+   canvas.style.width=d+'px'
+   canvas.style.visibility='visible'
+   return
+  }
+  canvas.style.visibility='hidden'
+ }
+ const resize=new ResizeObserver(position)
+ // One in-flight update. If the local service is delayed, only deliver the latest
+ // state, with the actual age of the beat. A heartbeat never starts a pulse.
+ async function flush(){
+  if(sending)return
+  sending=true
+  while(pending){
+   const {scope,level,found,reduced,beat,at,spacing=0}=pending
+   pending=null
+   const now=performance.now(),age=Math.min(1000,Math.max(0,Math.round(now-beat)))
+   const stale=now-at>650||found&&age>=640
+   try{await send({scope,level:stale?0:level,age,found,reduced,spacing})}catch{}
+  }
+  sending=false
+ }
+ function clear(){
+  if(!state)return
+  pending={scope:state.scope,level:0,beat:0,found:false,reduced:false,at:0}
+  state=null;flush()
+  resize.disconnect()
+  cancelAnimationFrame(animation);animation=0
+  clearTimeout(expires);expires=0
+  canvas.hidden=true
+ }
+ function timeout(){
+  if(!state)return
+  const left=Math.min(state.at+650,state.found?state.beat+640:Infinity)-performance.now()
+  if(left<=0)clear()
+  else expires=setTimeout(timeout,Math.ceil(left))
+ }
+ function paint(){
+  animation=0
+  if(!state)return
+  const {at,beat,found,reduced,level}=state,now=performance.now(),age=Math.max(0,now-beat)
+  if(now-at>650||found&&age>=640){clear();return}
+  drawMemoryDial(canvas,level,age,found,reduced,state.spacing)
+  canvas.style.opacity=found&&!reduced?Math.min(1,(640-age)/300):1
+  if(!reduced&&age<(found?640:memoryWaveMs))animation=requestAnimationFrame(paint)
+ }
+ function update(signal,arrival,now,scope){
+  if(!signal&&(!arrival||now-arrival.from>=640)){clear();return}
+  const level=signal?signal.level:5,found=!!arrival,reduced=reducedMotion.matches
+  const beat=arrival?.from??signal?.beat??-Infinity
+  const start=!state,changed=start||state.level!==level||state.beat!==beat||state.found!==found||state.reduced!==reduced
+  state={scope,level,found,reduced,beat,at:now,spacing:signal?.spacing||0}
+  if(start){
+   canvas.hidden=false
+   for(const el of [map,...obstacles])resize.observe(el)
+   position()
+  }
+  if(changed){
+   clearTimeout(expires);timeout()
+   cancelAnimationFrame(animation);paint()
+  }
+  if(state&&(changed||now-sent>=250)){sent=now;pending=state;flush()}
+ }
+ return {update,clear}
+}
+
+// Number ranges are the Voice Memories region headings. Kohga's three
+// chapters are story titles, so use each actual underground location instead.
+const memoryRegions={
+ ground:[[1,'castle'],[14,'central'],[21,'forest'],[22,'eldin'],[23,'hebra'],[36,'central'],
+  [41,'gerudo'],[58,'central'],[73,'forest'],[74,'eldin'],[75,'forest'],[76,'eldin'],[87,'akkala'],
+  [89,'eldin'],[90,'akkala'],[99,'lanayru'],[110,'necluda'],[111,'central'],[112,'faron'],
+  [115,'necluda'],[136,'lanayru'],[137,'necluda'],[148,'forest']],
+ sky:[[1,'island'],[14,'necluda'],[16,'lanayru'],[21,'akkala'],[24,'central'],
+  [25,'hebra'],[28,'central'],[29,'hebra'],[30,'gerudo'],[33,'faron']]
+}
+const memoryNames={
+ castle:['海拉鲁城堡','Hyrule Castle','ハイラル城'],forest:['海拉鲁大森林','Great Hyrule Forest','ハイラル大森林'],
+ island:['初始空岛','Great Sky Island','始まりの空島'],central:['中央海拉鲁','Central Hyrule','中央ハイラル'],
+ eldin:['奥尔汀','Eldin','オルディン'],hebra:['海布拉','Hebra','ヘブラ'],gerudo:['格鲁德','Gerudo','ゲルド'],
+ akkala:['阿卡莱','Akkala','アッカレ'],lanayru:['拉聂尔','Lanayru','ラネール'],
+ necluda:['哈特尔','Necluda','ハテール'],faron:['费罗尼','Faron','フィローネ']
+}
+function memoryRegion(row,locale,location){
+ const ranges=memoryRegions[row.l]
+ if(!ranges)return location
+ let key
+ const n=Number(row.id.slice(-3))
+ for(const [first,area] of ranges){if(first>n)break;key=area}
+ if(!key)return location
+ const i=locale==='en'?1:locale==='ja'?2:0
+ const suffix=row.l==='sky'&&key!=='island'?['空域',' Sky','空域']:
+  row.l==='ground'&&!['castle','forest','central'].includes(key)?['地区','','地方']:['','','']
+ return memoryNames[key][i]+suffix[i]
+}
+
 window.voiceUI=(()=>{
  const rows=read('voiceData'),byCode=new Map(rows.map(m=>[m.id,m]))
  const sensor=memorySensor(),t=(zh,en,ja)=>languageUI.locale==='en'?en:languageUI.locale==='ja'?ja:zh
@@ -106,18 +450,24 @@ window.voiceUI=(()=>{
  let status={packs:{},heard:[],options:{enabled:false,volume:70}},heard=new Set(),available=new Set()
  let owner=null,tab='listen',filter='',plane='all',progress='all',page=0,focused='',pinNodes=new Map()
  let current=null,context=null,gain=null,uiTimer=0,jobTimer=0,lastDraw=0,lastSample=0,lastGood=0,ready=false
- let subtitleSeq=0,lastSubtitle='',lastSend=0,confirming='',error='',saving=false,jobRevision=0
+ let lastSubtitle='',lastSend=0,confirming='',error='',saving=false,jobRevision=0
  const opts=()=>status.options,has=key=>!!status.packs[key]?.ids.length
  const capable=()=>!!(opts().enabled&&available.size)
  const watching=()=>capable()&&tracking.realtime&&isLinked()
  const timeoutMsg=()=>t('播放失败，请检查资源包并重新试听。','Playback failed. Check the pack and try again.','再生に失敗しました。パックをご確認ください。')
  const send=(action,data={})=>request('/voices',{action,...data})
+ const dial=memoryDial(data=>send('sensor',data))
  const samePlayer=()=>owner&&owner===status.scope
  function accept(result){
   status=result
   heard=new Set(owner?(samePlayer()?result.heard:[]):result.manualHeard)
   available=new Set(result.packs[opts().voice]?.ids||[])
   if(gain)gain.gain.value=opts().volume/100
+  if(!opts().volume)stopPing()
+  const target=(sensor.signal||sensor.arrival)?.row
+  if(!capable()||!opts().sensor||target&&(!available.has(target.id)||heard.has(target.id))){
+   sensor.silence();stopPing();dial.clear()
+  }
   if(!capable()&&current?.auto)stop()
   if(!opts().overlay)subtitle('')
   watchJob()
@@ -126,6 +476,7 @@ window.voiceUI=(()=>{
   if((scope||null)===owner)return
   confirming=''
   owner=scope||null
+  stopPing();dial.clear()
   if(current?.auto)stop()
   sensor.reset()
   heard=new Set(owner?[]:status.manualHeard)
@@ -138,13 +489,15 @@ window.voiceUI=(()=>{
   const playing=current
   const now=performance.now()
   if(!playing?.auto||!opts().overlay||!playing.on||!ready)line=''
-  if(line===lastSubtitle&&(!line||now-lastSend<360))return
-  lastSend=now;lastSubtitle=line
-  const seq=++subtitleSeq
-  send('caption',{title:line?narrator(playing.row)+'   ·   '+title(playing.row):'',line,scope:owner,seq}).catch(()=>{})
+  const row=line?playing.row:null
+  const stamp=row?[row.id,languageUI.locale,line].join('|'):''
+  if(stamp===lastSubtitle&&(!line||now-lastSend<360))return
+  lastSend=now;lastSubtitle=stamp
+  send('caption',{code:row?.id||'',place:row?memoryRegion(row,languageUI.locale,place(row)):'',person:row?narrator(row):'',
+   line:line.replace(/[\r\n]+/g,' '),scope:owner}).catch(()=>{})
  }
  function reset(){
-  ready=false;sensor.clear()
+  ready=false;sensor.clear();stopPing();dial.clear()
   if(current?.auto)stop()
  }
  function sample(signal,matched,now){
@@ -152,7 +505,7 @@ window.voiceUI=(()=>{
   ready=!!(matched&&signal.voiceLive&&signal.status==='live'&&p&&samePlayer()&&watching()&&!sync.error&&!sync.selecting)
   lastSample=now
   if(!ready){
-   sensor.clear()
+   sensor.clear();stopPing();dial.clear()
    if(current?.auto){
     if(!matched||!['live','loading','disconnected'].includes(signal.status))stop()
     else pauseForGame(now)
@@ -167,6 +520,10 @@ window.voiceUI=(()=>{
    pulse()
   }
   const choice=sensor.next(rows,p,now,opts(),heard,available,!!current)
+  if(!sensor.signal)stopPing()
+  else if(sensor.signal.pulse)playPing(now)
+  else if(sensor.signal.from===now&&opts().volume)primePing()
+  dial.update(sensor.signal,sensor.arrival,now,owner)
   if(choice)play(choice,true)
  }
  function pauseForGame(now){
@@ -181,6 +538,61 @@ window.voiceUI=(()=>{
    gain.connect(context.destination)
   }
   return context
+ }
+ // A ping is one short sound, never a looping timer. A delayed AudioContext
+ // resume must not replay a stale fix over a menu, a preview or a narration.
+ let ping=null,pingBuffer=null,pingGain=null
+ function detachPing(){
+  if(ping){
+   const old=ping
+   ping=null;old.onended=null
+   old.disconnect()
+   if(old.buffer)old.stop()
+  }
+ }
+ function stopPing(){
+  if(!pingGain)return
+  detachPing()
+  pingGain.disconnect();pingGain=null
+  if(!current)context.suspend().catch(()=>{})
+ }
+ function pingGraph(){
+  const ctx=audio()
+  if(!pingGain){
+   pingGain=ctx.createGain()
+   pingGain.gain.value=.5
+   pingGain.connect(gain)
+  }
+  if(!pingBuffer){
+   const samples=memoryChirp(ctx.sampleRate)
+   pingBuffer=ctx.createBuffer(1,samples.length,ctx.sampleRate)
+   pingBuffer.copyToChannel(samples,0)
+  }
+  return ctx
+ }
+ // Use the initial position lock to wake the audio device before the first
+ // tap. No source is started until a later fix confirms the beat.
+ function primePing(){
+  try{pingGraph().resume().catch(()=>{})}catch{}
+ }
+ async function playPing(now){
+  if(!opts().volume)return
+  let node
+  try{
+   const ctx=pingGraph()
+   // A delayed onended event from the 220 ms tap must not swallow its echo.
+   detachPing()
+   node=ping=ctx.createBufferSource()
+   if(ctx.state!=='running')await ctx.resume()
+   if(ping!==node)return
+   if(!ready||current||!sensor.signal||performance.now()-now>300){stopPing();return}
+   node.buffer=pingBuffer
+   node.connect(pingGain)
+   node.onended=()=>{node.disconnect();if(ping===node)ping=null}
+   node.start()
+  }catch{
+   if(ping===node)stopPing()
+  }
  }
  async function load(key,id){
   const res=await fetch('/voices/'+key+'/'+id,{headers:auth,cache:'no-store'})
@@ -200,6 +612,7 @@ window.voiceUI=(()=>{
   }
  }
  async function play(row,auto=false){
+  sensor.silence();stopPing();dial.clear()
   stop()
   if(!available.has(row.id)){
    error=t('请选择已安装的语音，或前往资源管理。','Select an installed voice pack or open Packs.','音声パックを選択するか、管理画面で追加してください。')
@@ -268,8 +681,9 @@ window.voiceUI=(()=>{
   render()
  }
  function pulse(){
-  if(!current)return
   const now=performance.now()
+  if((sensor.signal||sensor.arrival)&&now-lastSample>650){sensor.clear();stopPing();dial.clear()}
+  if(!current)return
   if(current.auto&&now-lastSample>1000){ready=false;sensor.clear();pauseForGame(now)}
   if(!current)return
   if(current.auto&&!ready&&now-lastGood>30000){stop();return}
@@ -337,6 +751,7 @@ window.voiceUI=(()=>{
  const missing=()=>!has(opts().voice)||opts().text!=='off'&&!has(opts().text)
  function playback(){
   const o=opts(),sample=rows.find(m=>available.has(m.id)&&m.l==='ground')||rows.find(m=>available.has(m.id))
+  const rhythm=t('感应节奏','Sensor rhythm','感知リズム')
   const level=t('音量','Volume','音量'),distance=t('触发距离','Trigger range','再生範囲')
   const state=!o.enabled?t('仍可在图鉴里试听。','Previews are still available.','一覧からの試聴は可能です。'):
    !sample?t('请先安装语音包。','Install a voice pack to begin.','音声パックを追加してください。'):
@@ -349,8 +764,13 @@ window.voiceUI=(()=>{
    '<label>'+t('字幕','Subtitles','字幕')+select('text',t('字幕','Subtitles','字幕'),[...texts,'off'].map(installed),o.text)+'</label></div>'+
    '<div class="vmRange"><label for="vmVolume">'+level+'</label><input id="vmVolume" data-vfield="volume" type="range" min="0" max="100" value="'+o.volume+'"><output id="vmLevel">'+o.volume+'%</output>'+
    (sample?preview(sample):'')+'</div>'+
-   '<div class="spread vmDistance"><label>'+distance+'</label>'+select('radius',distance,[[0,t('按地点自动调整','Per location','場所に合わせる')],...[10,20,35,50,80].map(v=>[v,v+' m'])],o.radius)+'</div>'+
-   '<div class="trackOptions">'+check('once',t('仅自动播放未听过的记忆','Only play unheard memories','未再生の記憶のみ自動再生'),
+   '<div class="vmPair vmDistance"><label>'+distance+select('radius',distance,[[0,t('按地点自动调整','Per location','場所に合わせる')],...[10,20,35,50,80].map(v=>[v,v+' m'])],o.radius)+'</label>'+
+   '<label>'+rhythm+select('rhythm',rhythm,[['echo',t('经典 · 远单近双','Classic · single / double','標準・遠くで1回、近くで2回')],['ramp',t('随距离加快','Faster up close','近づくほど速く')]],o.rhythm)+'</label></div>'+
+   '<div class="trackOptions">'+check('sensor',t('声之记忆感应器','Voice Memory sensor','声の記憶センサー'),
+    t('自动播放开启时，距未听记忆 120 米内，地图和游戏左下角会出现波纹。','With autoplay on, a sensor appears at the lower left of the map and game within 120 m of an unheard memory. ','自動再生中、未再生の記憶まで120 m以内に入ると、マップとゲーム画面の左下にセンサーが現れます。')+
+    (o.rhythm==='ramp'?t('越靠近，波纹和提示音越快。','Pulses and chimes speed up as you approach.','近づくほど波紋と音の間隔が短くなります。'):
+     t('远处每次响一声，约 40 米内连响两声。','A single pulse becomes a double pulse within about 40 m.','遠くでは1回、約40 m以内では続けて2回鳴ります。')))+
+    check('once',t('仅自动播放未听过的记忆','Only play unheard memories','未再生の記憶のみ自動再生'),
     t('完整听完后计入当前玩家的进度，试听不计入。','Only finished visits count for this player. Previews do not count.','最後まで聞くと記録されます。試聴は対象外です。'))+
     check('pins',t('地图显示记忆地点','Show memories on the map','マップに記憶の場所を表示'))+
     check('overlay',t('在游戏画面上显示字幕','Show subtitles over the game','ゲーム画面に字幕を表示'))+'</div>'+
@@ -614,7 +1034,8 @@ window.voiceUI=(()=>{
    accept(prefs({action:'config',options:{...opts(),[key]:value}},'/voices'))
    if(key==='voice')stop()
    if(key==='text'&&current)loadCaptions(current)
-   if(key==='voice'||key==='enabled'||key==='radius')sensor.reset()
+   if(key==='voice'||key==='enabled'||key==='radius'){sensor.reset();stopPing();dial.clear()}
+   if(key==='rhythm'){sensor.silence();stopPing();dial.clear()}
    if(key==='pins')focused=''
    if(key==='overlay')subtitle(current?.line||'')
    error='';paint()
@@ -667,7 +1088,7 @@ window.voiceUI=(()=>{
    if(action==='download'||action==='import')pendingPack=key
    if(action==='reset'){
     accept(prefs(null,'/voices'))
-    if(scope===owner){sensor.reset();progress='all';page=0}
+    if(scope===owner){sensor.reset();stopPing();dial.clear();progress='all';page=0}
    }else{
     // A late resource response must not undo a change of player or language.
     accept({...status,job:result.job,packs:result.packs,partial:result.partial})
