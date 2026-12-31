@@ -83,6 +83,10 @@ def attach_desktop(app,win,dll,hidden):
     app.desktop.SetLanguage(lang,DISPLAY_NAMES[lang],VERSION)
     app.desktop.SetVoiceEnabled(bool(app.voices.enabled))
     app.updates.exit=app.desktop.ExitForUpdate
+    # Load the three small in-memory views once, never in the live sample path.
+    from map_icons import local_portraits
+    for key,(size,pixels) in local_portraits(HOME).items():
+        app.desktop.SetVoicePortrait(key,size,base64.b64encode(pixels).decode('ascii'))
 
 def launch(app,verify=None,hidden=False,show_intro=None):
     import webview
@@ -228,6 +232,7 @@ def smoke(app):
             wait_js(win,"all('#vmList .vmName').length===6 && $('vmList').innerText.includes('240 / 240')")
             win.run_js("document.querySelector('[data-vcmd=\"tab:packs\"]').click()")
             wait_js(win,"all('#vmView .vmRow').length===6")
+            status['voicePortraits']=app.desktop.VoicePortraitCount
             status['voicePacks']=win.run_js("Object.fromEntries(Object.entries(prefs(null,'/voices').packs).map(([k,v])=>[k,v.ids.length]))")
             win.run_js("showSettings('save')")
             # Exercise the packaged QR encoder without listening on a LAN interface.

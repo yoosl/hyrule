@@ -67,25 +67,32 @@ def _textures(data):
             yield key, u(off+36), u(off+40), u(off+28), 1 << (u(off+52) & 7), u(u(off+112))
 
 
+def _blocks(data, full_width, unit, height, origin, left, top, w, h):
+    # Read a block-aligned rectangle from a Tegra block-linear texture.
+    nx, ny = (w+3)//4, (h+3)//4
+    pitch = ((full_width+3)//4*unit+63)//64
+    blocks = bytearray(nx*ny*unit)
+    for row in range(ny):
+        y = top//4+row
+        base = y//(8*height)*512*height*pitch + (y//8 % height)*512 + (y%8//2)*64 + y%2*16
+        for x in range(nx):
+            b = (left//4+x)*unit
+            pos = origin + base + b//64*512*height + (b%64//32)*256 + (b%32//16)*32 + b%16
+            i = (row*nx+x)*unit
+            blocks[i:i+unit] = data[pos:pos+unit]
+    return bytes(blocks)
+
+
 def _pixels(decoder, data, w, h, fmt, height, origin):
     # Rearrange Tegra block-linear 4x4 tiles into scanline order for the decoder.
     if fmt not in (0x1d01, 0x2d06) or not (0 < w <= 192 and 0 < h <= 192):
         raise ValueError('Unsupported map icon')
     unit = 8 if fmt == 0x1d01 else 16
-    nx, ny = (w+3)//4, (h+3)//4
-    pitch = (nx*unit+63)//64
-    blocks = bytearray(nx*ny*unit)
-    for y in range(ny):
-        base = y//(8*height)*512*height*pitch + (y//8 % height)*512 + (y%8//2)*64 + y%2*16
-        for x in range(nx):
-            b = x*unit
-            pos = origin + base + b//64*512*height + (b%64//32)*256 + (b%32//16)*32 + b%16
-            i = (y*nx+x)*unit
-            blocks[i:i+unit] = data[pos:pos+unit]
+    blocks = _blocks(data, w, unit, height, origin, 0, 0, w, h)
     if unit == 8:
-        alpha = decoder.decode_bc4(bytes(blocks), w, h)[2::4]
+        alpha = decoder.decode_bc4(blocks, w, h)[2::4]
         return bytes([255])*(w*h), alpha
-    bgra = decoder.decode_astc(bytes(blocks), w, h, 4, 4)
+    bgra = decoder.decode_astc(blocks, w, h, 4, 4)
     return bgra[2::4], bgra[3::4]
 
 
@@ -166,3 +173,54 @@ def local_icons(home):
         # Optional codecs and launcher metadata must never prevent offline startup.
         pass
     return {}
+
+
+# Fixed, verified character-directory illustrations from the player's own game.
+# Pixel windows are aligned to ASTC blocks. Only decode the part used by the HUD.
+PORTRAITS = {
+    'zelda': ('Dm_Npc_Zelda_Search_Improve', 15055225488, 438728,
+              '571bfdda42967d341a48d5a0ba0291d56cc067c85e12179a8f6f46a649ac4060', 640, 128, 320),
+    'rauru': ('Dm_Npc_Raul', 15054324624, 522947,
+              '0376ca6f68a0b8dc3c69a92c9a715f46ad8d8326bad3fcdaefb87a4fdbe52e6f', 644, 72, 400),
+    'kohga': ('Enemy_Assassin_Senior', 15055686208, 284387,
+              '7ecf71364857c462df54b54a68f8f6cf654e993f7b908e067e33fa6dce3fa5da', 592, 64, 468),
+}
+
+
+def _portrait(stream, folder, spec):
+    import texture2ddecoder
+    import zstandard
+    actor, offset, length, digest, left, top, side = spec
+    name = 'UI/Tex/CharaDirectory/'+actor+'_Picture.bntx.zs'
+    packed = _member(stream, folder, (name, offset, length, digest))
+    raw = zstandard.ZstdDecompressor().decompress(packed, max_output_size=3 << 20)
+    h = raw.index(b'BRTI')
+    fmt, w, height = struct.unpack_from('<I4xII', raw, h+28)
+    if (fmt, w, height) != (0x2d06, 1310, 1080) or left+side>w or top+side>height:
+        raise ValueError('Unsupported directory portrait')
+    ptr = struct.unpack_from('<Q', raw, h+112)[0]
+    origin = struct.unpack_from('<Q', raw, ptr)[0]
+    tiles = _blocks(raw, w, 16, 1 << (raw[h+52] & 7), origin, left, top, side, side)
+    return side, texture2ddecoder.decode_astc(tiles, side, side, 4, 4)
+
+
+def local_portraits(home):
+    # Each speaker can fall back independently. Never cache illustrations on disk.
+    result = {}
+    for folder in local_folders(home):
+        try:
+            with (folder/'romfs.bin').open('rb') as stream:
+                for key, spec in PORTRAITS.items():
+                    if key in result:
+                        continue
+                    try:
+                        result[key] = _portrait(stream, folder, spec)
+                    except Exception:
+                        # Optional native codecs may also raise their own errors.
+                        # One unsupported picture must not break the other speakers.
+                        continue
+            if len(result) == len(PORTRAITS):
+                break
+        except OSError:
+            continue
+    return result

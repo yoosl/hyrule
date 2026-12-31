@@ -28,8 +28,8 @@ SUBS = ('text-zh','text-en','text-ja')
 PACKS = VOICE + SUBS
 TYPES = {'webm':'audio/webm','mp3':'audio/mpeg','wav':'audio/wav','ogg':'audio/ogg','m4a':'audio/mp4'}
 MAX_CLIP = 8 * 1024 * 1024
-DEFAULTS = dict(enabled=True, pins=False, once=True, overlay=True, volume=70, radius=0,
-                voice='ja', text='text-zh')
+DEFAULTS = dict(enabled=True, pins=False, once=True, overlay=True, sensor=True, volume=70, radius=0,
+                voice='ja', text='text-zh', rhythm='echo')
 
 
 def options(obj):
@@ -37,7 +37,7 @@ def options(obj):
         raise ValueError()
     if (any(type(obj[k]) is not type(v) for k,v in DEFAULTS.items()) or
         not 0<=obj['volume']<=100 or obj['radius'] not in (0,10,20,35,50,80) or
-        obj['voice'] not in VOICE or obj['text'] not in (*SUBS,'off')):
+        obj['rhythm'] not in ('echo','ramp') or obj['voice'] not in VOICE or obj['text'] not in (*SUBS,'off')):
         raise ValueError()
     return obj.copy()
 
@@ -151,7 +151,9 @@ class VoiceLibrary:
         self.front=False
         try:
             state=json.loads(self.home.read_bytes())
-            self.options=options(state['options'])
+            self.options=options({'sensor':DEFAULTS['sensor'],'rhythm':DEFAULTS['rhythm'],**state['options']})
+            if type(state.get('sensor')) is bool:self.options['sensor']=state['sensor']
+            if state.get('rhythm') in ('echo','ramp'):self.options['rhythm']=state['rhythm']
             for key,ids in state['heard'].items():
                 if (key=='manual' or re.fullmatch('[0-9a-f]{24}',key)) and isinstance(ids,list):
                     self.history[key]=sorted(IDS.intersection(ids))
@@ -346,7 +348,12 @@ class VoiceLibrary:
                         else:entries.discard(key)
                         if entries:heard[bucket]=sorted(entries)
                         else:heard.pop(bucket,None)
-                self.atomic(self.home,dict(options=opts,heard=heard))
+                # v1.8.6 rejects any extra key inside options, including on
+                # rollback. Keep sensor preferences alongside the legacy fields.
+                stored=opts.copy()
+                sensor=stored.pop('sensor')
+                rhythm=stored.pop('rhythm')
+                self.atomic(self.home,dict(options=stored,heard=heard,sensor=sensor,rhythm=rhythm))
                 self.options,self.history=opts,heard
             elif action=='cancel':
                 if self.job and self.job['state']=='running':

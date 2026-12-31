@@ -14,7 +14,7 @@ from model_library import ModelLibrary
 import quests
 import world_level
 from realtime import LiveTracker, Unavailable
-from voice_memories import VoiceLibrary, INDEX as VOICES
+from voice_memories import VoiceLibrary, INDEX as VOICES, IDS as VOICE_IDS
 from environment import Environment
 from marker import MarkerFeed
 from first_run import FirstRun
@@ -430,14 +430,29 @@ class Atlas:
         v=self.voices
         with self.lock:
             scope=self.tracking.baseline[0] if self.current and self.tracking.baseline else None
-        if type(payload) is dict and payload.get('action')=='caption':
-            title,line=payload.get('title'),payload.get('line')
-            if type(title) is not str or type(line) is not str or len(line)>180 or len(title)>100:
-                raise ValueError()
-            if self.desktop:
-                ok=(v.enabled and v.options['overlay'] and v.front and v.pid and
-                    time.monotonic()-v.checked_at<.65 and scope and scope==payload.get('scope'))
-                self.desktop.SetVoiceCaption(v.pid if ok else 0,title,line)
+        action=payload.get('action') if type(payload) is dict else None
+        if action in ('caption','sensor'):
+            # Only the live reader can supply a game process and a fresh HUD check.
+            pid=v.pid if (v.enabled and v.front and time.monotonic()-v.checked_at<.65 and
+                          scope and scope==payload.get('scope')) else None
+            if action=='sensor':
+                level,age=payload.get('level'),payload.get('age')
+                found,reduced=payload.get('found'),payload.get('reduced')
+                spacing=payload.get('spacing',0)
+                if (type(level) is not int or not 0<=level<=5 or type(age) is not int or not 0<=age<=1000
+                        or type(spacing) is not int or (spacing!=0 and not 275<=spacing<=879)
+                        or type(found) is not bool or type(reduced) is not bool):
+                    raise ValueError()
+                if self.desktop:
+                    self.desktop.SetVoiceSensor(pid if pid and v.options['sensor'] and level else 0,level,age,found,reduced,spacing)
+            else:
+                code,place,person,line=(payload.get(k,'') for k in ('code','place','person','line'))
+                if (any(type(s) is not str or '\n' in s or '\r' in s for s in (code,place,person,line))
+                        or len(line)>180 or len(person)>48 or len(place)>100 or line and code not in VOICE_IDS):
+                    raise ValueError()
+                if self.desktop:
+                    speaker=code.split('_')[1] if line else ''
+                    self.desktop.SetVoiceCaption(pid if pid and line and v.options['overlay'] else 0,speaker,place,person,line)
             return {}
         result=v.command(payload,scope,self.choose)
         if self.desktop:self.desktop.SetVoiceEnabled(bool(result['active']))

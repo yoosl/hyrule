@@ -145,7 +145,7 @@ namespace AtlasDesktop {
         readonly bool[] bound = new bool[5];
         readonly BearingStrip strip;
         readonly GameMarker marker;
-        readonly GameMarker captions;
+        readonly GameMarker captions,voiceSensor;
         bool voiceEnabled;
         public bool VoiceForeground(int pid) { return GameMarker.Foreground(pid)!=IntPtr.Zero; }
         public void SetVoiceEnabled(bool on) {
@@ -157,11 +157,19 @@ namespace AtlasDesktop {
             }
             voiceEnabled=on;
             captions.Enable(on);
+            voiceSensor.Enable(on);
             pulse.Enabled=on||cfg.marker||strip.Visible;
         }
-        public void SetVoiceCaption(int pid,string title,string text) {
+        public void SetVoiceSensor(int pid,int level,int age,bool found,bool reduced,int spacing) {
+            voiceSensor.Current=pid<=0||level<=0?null:new GameMarker.Frame(pid,level,age,found,reduced,spacing);
+        }
+        public int VoicePortraitCount { get { return captions.PortraitCount; } }
+        public void SetVoicePortrait(string speaker,int size,string pixels) {
+            captions.SetPortrait(speaker,size,Convert.FromBase64String(pixels));
+        }
+        public void SetVoiceCaption(int pid,string speaker,string place,string person,string text) {
             captions.Current=pid<=0||String.IsNullOrEmpty(text)?null:
-                new GameMarker.Frame(pid,0,0,0,"voice",0,16.0/9,title+"\n"+text);
+                new GameMarker.Frame(pid,speaker,place,person,text);
         }
         public bool MarkerEnabled { get { return marker.EnabledForGame; } }
         public bool MarkerForeground(int pid) { return marker.EnabledForGame && GameMarker.Foreground(pid)!=IntPtr.Zero; }
@@ -255,6 +263,7 @@ namespace AtlasDesktop {
                 strip.Font=menu.Font=uiFont;
             }
             captions=new GameMarker(uiFont??menu.Font,testing);
+            voiceSensor=new GameMarker(uiFont??menu.Font,testing);
             marker=new GameMarker(uiFont??menu.Font,testing);
             ToggleMarker(cfg.marker);
             menu.Items.Add("显示地图",null,delegate { Reveal(true); });
@@ -607,7 +616,7 @@ namespace AtlasDesktop {
             form.FormClosing-=Closing; form.FormClosed-=Closed;
             form.Move-=Moved; form.Resize-=Moved;
             settle.Stop(); settle.Dispose();
-            pulse.Stop();pulse.Dispose();strip.Dispose();marker.Dispose();captions.Dispose();
+            pulse.Stop();pulse.Dispose();strip.Dispose();marker.Dispose();captions.Dispose();voiceSensor.Dispose();
             tray.Visible=false;tray.Dispose();menu.Dispose();icon.Dispose();
             if(uiFont!=null)uiFont.Dispose();
             faces.Dispose();
