@@ -1,14 +1,20 @@
 // The host does all I/O and signature checks. Render only signed notes as text.
 const updateView={state:null,timer:0,seq:0,notified:''}
 const updateBytes=n=>n>=1048576?(n/1048576).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B'
-// Keep the receipt on this page until the user leaves. Background checks
-// and progress repaints must neither consume it nor bring it back.
-function showUpdateNotice(){
+// The receipt belongs to the last install, never to the next update.
+function dismissUpdateNotice(){
  const notice=$('updateResult')
- if(!notice?.hidden||!settingsOpen())return
+ if(!notice)return
+ notice.hidden=true
+ notice.textContent=''
+ notice.dataset.dismissed='true'
+}
+function showUpdateNotice(superseded=false){
+ const notice=$('updateResult')
+ if(!notice?.hidden||notice.dataset.dismissed||!settingsOpen())return
  try{
   const {result}=prefs({action:'notice'},'/updates')
-  if(result){notice.textContent=result;notice.hidden=false}
+  if(result&&!superseded){notice.textContent=result;notice.hidden=false}
  }catch{} // A missing notice must not block the update controls.
 }
 function updateSettings(el){
@@ -83,7 +89,6 @@ function updateSettings(el){
   selectSource($('feedKind').value+$('feedInput').value.trim())
  }
  if(updateView.state)paintUpdate(updateView.state)
- showUpdateNotice()
  updateTask('status')
 }
 function paintUpdate(s){
@@ -94,6 +99,11 @@ function paintUpdate(s){
  $('settingsButton')?.classList.toggle('hasRelease',news&&!repair)
  if(!$('releaseStatus'))return
  $('releaseStatus').dataset.phase=phase
+ if(news||s.latest&&s.latest!==s.current){
+  // Visiting this page also retires an unread receipt in the host.
+  showUpdateNotice(true)
+  dismissUpdateNotice()
+ }else if(!checking)showUpdateNotice()
  const prepared=!repair&&s.done===s.total
  $('updateMessage').textContent=prepared&&down?'正在准备安装…':
    prepared&&offer?'更新文件已就绪，无需再次下载。':s.message
@@ -162,6 +172,7 @@ function paintUpdate(s){
  $('updateStats').innerHTML=html
 }
 async function updateTask(action,options={}){
+ if(['check','folder','zip','repairZip','download','install','rollback'].includes(action))dismissUpdateNotice()
  const seq=++updateView.seq
  clearTimeout(updateView.timer)
  try{

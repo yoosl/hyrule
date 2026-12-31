@@ -155,27 +155,91 @@ namespace AtlasDesktop {
             }
             Place(pos,width,height);
         }
+        // Keep the letters readable over both snow and dark terrain. DrawString
+        // uses the same glyph fallback as the rest of the native overlay.
+        static void CaptionText(Graphics g,string text,Font font,Brush ink,RectangleF box,StringFormat format) {
+            float r=Math.Max(1f,(float)Math.Round(font.Size*.047f));
+            using(var shadow=new SolidBrush(Color.FromArgb(200,0,8,10))) {
+                foreach(var v in new[]{new PointF(0,r*1.6f),new PointF(-r,0),new PointF(r,0),new PointF(0,-r)}) {
+                    var offset=box;offset.Offset(v);
+                    g.DrawString(text,font,shadow,offset,format);
+                }
+            }
+            g.DrawString(text,font,ink,box,format);
+        }
+        static void CaptionRule(Graphics g,float x,float y,float length,float px,int direction) {
+            float r=px*.16f;
+            float end=x+direction*length;
+            var gold=Color.FromArgb(255,227,157);
+            using(var fade=new LinearGradientBrush(new PointF(x,y),new PointF(end,y),gold,Color.FromArgb(0,gold)))
+            using(var line=new Pen(fade,Math.Max(1f,px*.038f)))
+            using(var rim=new Pen(gold,Math.Max(1f,px*.037f)))
+            using(var gem=new SolidBrush(Color.FromArgb(154,243,213))) {
+                g.DrawLine(line,x+direction*r,y,end-direction,y);
+                g.DrawPolygon(rim,new[]{new PointF(x-r,y),new PointF(x,y-r),new PointF(x+r,y),new PointF(x,y+r)});
+                g.FillEllipse(gem,x-r*.36f,y-r*.36f,r*.72f,r*.72f);
+                float k=x+direction*r*2.6f;
+                g.FillPolygon(fade,new[]{new PointF(k-r,y),new PointF(k,y-r*.45f),new PointF(k+r,y),new PointF(k,y+r*.45f)});
+            }
+        }
         internal static Bitmap DrawCaption(FontFamily face,string text,int width,int height) {
             string[] lines=text.Split(new[]{'\n'},2);
+            string title=lines.Length==2?lines[0].Trim():"";
+            string body=lines[lines.Length-1].Replace('\n',' ').Replace('\r',' ').Trim();
             var image=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
-            float px=Math.Min(width/36f,height/4.45f);
+            float px=Math.Min(height/4.35f,Math.Max(13f,width/37f));
+            float cx=width*.5f,cy=height*.52f;
             using(var g=Graphics.FromImage(image))
-            using(var small=new Font(face,px*.68f,FontStyle.Regular,GraphicsUnit.Pixel))
-            using(var gold=new SolidBrush(Color.FromArgb(255,225,153)))
-            using(var plate=new LinearGradientBrush(new Rectangle(0,0,width,height),
-                        Color.FromArgb(157,6,24,25),Color.FromArgb(216,6,22,23),90f))
-            using(var format=new StringFormat {Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center}) {
+            using(var small=new Font(face,Math.Max(10f,px*.65f),FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var gold=new SolidBrush(Color.FromArgb(255,226,155)))
+            using(var ivory=new SolidBrush(Color.FromArgb(255,252,239)))
+            using(var header=new StringFormat(StringFormat.GenericTypographic) {
+                Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,
+                FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
+            using(var format=new StringFormat(StringFormat.GenericTypographic) {
+                Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,
+                Trimming=StringTrimming.None,FormatFlags=StringFormatFlags.NoClip}) {
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                g.FillRectangle(plate,0,0,width,height);
-                var body=lines.Length==2?lines[1]:text;
-                var room=new RectangleF(width*.035f,height*.30f,width*.93f,height*.64f);
-                g.DrawString(lines.Length==2?lines[0]:"",small,gold,
-                            new RectangleF(3,0,width-6,height*.33f),format);
-                for(float size=px;;size-=1) {
+                var name=g.MeasureString(title,small,PointF.Empty,header);
+                float headWidth=Math.Min(width*.62f,name.Width+4);
+                float gap=name.Height>0?px*.14f:0;
+                for(float size=px;;size-=.5f) {
                     using(var font=new Font(face,size,FontStyle.Regular,GraphicsUnit.Pixel)) {
-                        if(size>9&&g.MeasureString(body,font,(int)room.Width,format).Height>room.Height)continue;
-                        g.DrawString(body,font,Brushes.White,room,format);
+                        int limit=(int)(width*.79f);
+                        var measured=g.MeasureString(body,font,limit,format);
+                        float textHeight=name.Height+gap+measured.Height;
+                        if(size>8 && textHeight>height*.82f)continue;
+                        // Narrow a wrapped paragraph to balance its lines without
+                        // cutting a word or leaving a single trailing character.
+                        if(measured.Height>font.GetHeight(g)*1.5f) {
+                            int low=limit/3;
+                            while(limit-low>2) {
+                                int mid=(limit+low)/2;
+                                if(g.MeasureString(body,font,mid,format).Height>measured.Height)low=mid;
+                                else limit=mid;
+                            }
+                            limit+=2;
+                            measured=g.MeasureString(body,font,limit,format);
+                        }
+                        float rule=Math.Min(px*3.35f,(width-headWidth)*.28f);
+                        float w=Math.Min(width-2,Math.Max(measured.Width,headWidth+rule*2)+px*9);
+                        float h=Math.Min(height*.96f,textHeight+px*1.75f);
+                        float top=cy-textHeight/2;
+                        using(var shape=Capsule(cx-w/2,cy-h/2,w,h))
+                        using(var shade=new PathGradientBrush(shape)) {
+                            shade.CenterPoint=new PointF(cx,cy);
+                            shade.CenterColor=Color.FromArgb(210,4,22,23);
+                            shade.SurroundColors=new[]{Color.FromArgb(0,4,22,23)};
+                            shade.FocusScales=new PointF(Math.Max(.48f,1-px*10/w),.34f);
+                            g.FillPath(shade,shape);
+                        }
+                        if(title.Length>0) {
+                            foreach(var d in new[]{-1,1})
+                                CaptionRule(g,cx+d*(headWidth/2+px*.55f),top+name.Height*.51f,rule,px,d);
+                            CaptionText(g,title,small,gold,new RectangleF(cx-headWidth/2,top,headWidth,name.Height+1),header);
+                        }
+                        CaptionText(g,body,font,ivory,new RectangleF(cx-limit/2f,top+name.Height+gap,limit,measured.Height+1),format);
                         break;
                     }
                 }

@@ -156,7 +156,12 @@ class Updates:
                 stamp=os.fstat(f.fileno()).st_mtime_ns
         except (OSError,ValueError,UpdateError):return ''
         match=re.fullmatch(r'(?:升级成功，已从 v[0-9.]+ 更新到 |更新成功，当前版本为 )(v[0-9.]+)。',text)
-        if not match:return text
+        if not match:
+            # Never show an unrecognised success as a persistent error.
+            if text.startswith(('升级成功','更新成功')):return ''
+            target=re.match(r'(?:已回退到 |更新失败，已保留 )(v[0-9.]+)。',text)
+            if target and manifest_version(target[1])!=self.version:return ''
+            return text
         if manifest_version(match[1])!=self.version:return ''
         # The same version pair can be installed again after a rollback.
         key=hashlib.sha256(f'{self.root}\n{stamp}\n{text}'.encode()).hexdigest()
@@ -170,6 +175,9 @@ class Updates:
         if key in history:return ''
         try:atomic(seen,json.dumps(history[-31:]+[key]).encode())
         except OSError:pass  # Still show at most once in this session.
+        # A verified newer release supersedes even an unread success. Retire
+        # the receipt so cancelling the new download cannot revive it.
+        if self.view.get('latest',self.version)!=self.version:return ''
         return text
 
     def installed(self):

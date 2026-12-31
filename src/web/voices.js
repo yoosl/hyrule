@@ -106,7 +106,7 @@ window.voiceUI=(()=>{
  let status={packs:{},heard:[],options:{enabled:false,volume:70}},heard=new Set(),available=new Set()
  let owner=null,tab='listen',filter='',plane='all',progress='all',page=0,focused='',pinNodes=new Map()
  let current=null,context=null,gain=null,uiTimer=0,jobTimer=0,lastDraw=0,lastSample=0,lastGood=0,ready=false
- let subtitleSeq=0,lastSubtitle='',lastSend=0,confirming='',error='',saving=false
+ let subtitleSeq=0,lastSubtitle='',lastSend=0,confirming='',error='',saving=false,jobRevision=0
  const opts=()=>status.options,has=key=>!!status.packs[key]?.ids.length
  const capable=()=>!!(opts().enabled&&available.size)
  const watching=()=>capable()&&tracking.realtime&&isLinked()
@@ -187,6 +187,18 @@ window.voiceUI=(()=>{
   if(!res.ok)throw Error('voice')
   return key.startsWith('text-')?(await res.json()).text:res.arrayBuffer()
  }
+ async function loadCaptions(c){
+  const lang=opts().text,revision=++c.captionRevision
+  c.words='';c.cues=[];c.missingText=false
+  if(c.buffer)nowPlaying()
+  const text=lang!=='off'&&has(lang)?await load(lang,c.row.id).catch(()=>''):''
+  if(current!==c||revision!==c.captionRevision)return
+  c.words=text;c.missingText=lang!=='off'&&!text
+  if(c.buffer){
+   c.cues=voiceCues(text,c.buffer,lang)
+   render();nowPlaying()
+  }
+ }
  async function play(row,auto=false){
   stop()
   if(!available.has(row.id)){
@@ -194,16 +206,14 @@ window.voiceUI=(()=>{
    tab='packs';render();return
   }
   error=''
-  const c=current={row,auto,owner,offset:0,on:false,manualPause:false,cues:[],text:'',line:'',mode:opts().text}
+  const c=current={row,auto,owner,offset:0,on:false,manualPause:false,cues:[],line:'',captionRevision:0}
   uiTimer=setInterval(pulse,110)
   render();nowPlaying()
   try{
    const ctx=audio(),resumed=ctx.resume()
-   const caption=c.mode!=='off'&&has(c.mode)?load(c.mode,row.id).catch(()=>''):''
-   const [buffer,text]=await Promise.all([load(opts().voice,row.id).then(data=>ctx.decodeAudioData(data)),caption])
+   const [buffer]=await Promise.all([load(opts().voice,row.id).then(data=>ctx.decodeAudioData(data)),loadCaptions(c)])
    if(c!==current)return
-   c.cues=voiceCues(text,buffer,c.mode);c.text=text;c.buffer=buffer
-   if(c.mode!=='off'&&!text)error=t('该条字幕不可用，可在资源管理中补充。','Subtitle missing. Check Packs.','この字幕はありません。パック管理で追加できます。')
+   c.cues=voiceCues(c.words,buffer,opts().text);c.buffer=buffer
    await Promise.race([resumed,new Promise((_,bad)=>setTimeout(()=>bad(Error('audio')),2600))])
    if(c!==current)return
    if(!auto||ready&&performance.now()-lastSample<800)start(c)
@@ -241,8 +251,10 @@ window.voiceUI=(()=>{
  }
  function toggle(){
   if(!current?.buffer)return
-  if(current.on)pause()
-  else{current.manualPause=false;if(!current.auto||ready)start(current)}
+  if(current.on){pause();return}
+  // Manual resume outside the game is a preview, never a completed visit.
+  if(current.auto&&!ready){current.auto=false;sensor.finish(performance.now())}
+  current.manualPause=false;start(current)
  }
  function stop(){
   if(!current)return
@@ -275,17 +287,28 @@ window.voiceUI=(()=>{
   updateTransport()
   const m=c.row,state=!c.buffer?t('正在载入','Loading','読み込み中'):c.auto&&!ready?t('等待返回游戏','Waiting for the game','ゲーム待ち'):
    !c.on?t('已暂停','Paused','一時停止'):c.auto?t('声之记忆','Voice Memories','声の記憶'):t('试听','Preview','試聴')
-  const stamp=[state,m.id,c.line,c.on,languageUI.locale].join('|')
-  if(stamp!==c.stamp){
-   c.stamp=stamp
-   dock.innerHTML='<div><strong>'+esc(state+'  ·  '+narrator(m))+'</strong><span>'+esc(title(m))+'</span>'+
-    '<button data-vcmd="toggle" aria-label="'+t('播放或暂停','Play or pause','再生・一時停止')+'">'+ico(c.on?'pause':'play')+'</button>'+
-    '<button data-vcmd="stop" aria-label="'+t('停止','Stop','停止')+'">'+ico('x')+'</button></div>'+
-    (c.line?'<p>'+esc(c.line)+'</p>':'')+'<progress max="1"></progress>'
-   dock.hidden=shown===c.row
-  }
+  dock.hidden=shown===m
   for(const el of [dock,$('vmListening')])if(el){
-   if(el!==dock&&el.dataset.stamp!==stamp){el.innerHTML=dock.innerHTML;el.dataset.stamp=stamp}
+   // Keep the playback controls mounted across subtitle cues and pauses.
+   if(!el.firstChild){
+    delete el.dataset.stamp
+    el.innerHTML='<div><strong></strong><span></span><button data-vcmd="toggle"></button>'+
+     '<button data-vcmd="stop" aria-label="'+t('停止','Stop','停止')+'">'+ico('x')+'</button></div>'+
+     '<p hidden></p><progress max="1"></progress>'
+   }
+   const stamp=[state,m.id,c.on,languageUI.locale].join('|')
+   if(el.dataset.stamp!==stamp){
+    el.dataset.stamp=stamp
+    el.querySelector('strong').textContent=state+'  ·  '+narrator(m)
+    el.querySelector('span').textContent=title(m)
+    const button=el.querySelector('button')
+    button.disabled=!c.buffer
+    button.title=c.on?t('暂停','Pause','一時停止'):t('播放','Play','再生')
+    button.setAttribute('aria-label',button.title)
+    button.innerHTML=ico(c.on?'pause':'play')
+   }
+   const line=el.querySelector('p')
+   if(line.textContent!==c.line){line.textContent=c.line;line.hidden=!c.line}
    if(c.buffer)el.querySelector('progress').value=Math.min(1,seconds/c.buffer.duration)
   }
  }
@@ -487,12 +510,7 @@ window.voiceUI=(()=>{
   if(cmd==='stop')stop()
   if(cmd==='play'){
    if(current?.row!==m)play(m)
-   else{
-    // Clicking in the companion brings it to the foreground. A paused
-    // in-game visit can be resumed here as a preview without claiming credit.
-    if(current.auto&&!current.on&&!ready){current.auto=false;sensor.finish(performance.now())}
-    toggle()
-   }
+   else toggle()
   }
   if(cmd==='words'){
    const target=$('vmFull')
@@ -508,6 +526,15 @@ window.voiceUI=(()=>{
  }
  const size=n=>n>=1048576?(n/1048576).toFixed(1)+' MiB':Math.ceil(n/1024)+' KiB'
  const running=()=>status.job?.state==='running'
+ const missingDownloads=()=>downloads.filter(k=>!status.packs[k])
+ const jobHint=j=>j.cancelling?t('正在取消…','Cancelling…','中止中…'):
+  j.importing?t('正在导入…','Importing…','追加中…'):j.done+' / '+j.total
+ function paintJob(){
+  const j=status.job,bar=$('vmJob')
+  if(!bar||bar.dataset.key!==j.key)return
+  if(!j.importing)bar.value=j.done
+  $('vmDone').textContent=jobHint(j)
+ }
  function packs(){
   const job=status.job,busy=running()||saving
   const cached=Object.values(status.partial||{}).reduce((s,k)=>s+k,0)
@@ -522,8 +549,9 @@ window.voiceUI=(()=>{
    const install=resume?t('继续下载','Resume','再開'):exists?t('重新下载','Reinstall','再取得'):t('下载','Download','取得')
    const active=j&&running()
    return '<div class="vmRow"><div class="vmName"><span class="vmIcon">'+ico(key.startsWith('text-')?'captions':'voice')+'</span><span><b>'+label(key)+tag+'</b><small>'+
-    (active?j.done+' / '+j.total:hint)+'</small></span></div>'+
-    (active?'<progress max="'+j.total+'" value="'+j.done+'"></progress>'+action('cancel','x',t('取消','Cancel','中止'),true):
+    (active?'<span id="vmDone">'+jobHint(j)+'</span>':hint)+'</small></span></div>'+
+    (active?'<progress id="vmJob" data-key="'+key+'" aria-label="'+esc(label(key))+'" max="'+j.total+'"'+
+     (j.importing?'':' value="'+j.done+'"')+'></progress>'+action('cancel','x',t('取消','Cancel','中止'),false,saving||j.cancelling):
      (remote?action('download:'+key,'download',install,exists,busy):'')+
      action('import:'+key,'folder',t('导入 ZIP','Import ZIP','ZIP を追加'),remote&&!exists,busy)+
      (exists?action('remove:'+key,'trash',t('删除','Delete','削除'),true,busy):''))+'</div>'
@@ -532,11 +560,13 @@ window.voiceUI=(()=>{
    badfile:t('导入失败，请检查 ZIP 内容。','Import failed. Check the ZIP.','ZIP の内容を確認してください。'),
    ready:t('已安装','Installed','追加しました'),cancelled:t('已取消','Cancelled','中止しました')}
   return '<div class="vmFoot"><small>'+t('本机占用','On disk','使用容量')+'　'+size(total)+'</small>'+
-   (downloads.some(k=>!status.packs[k])?action('all','download',t('下载缺少的资源','Get missing packs','未導入分を取得'),false,busy):'')+'</div>'+
+   (missingDownloads().length?action('all','download',t('下载缺少的资源','Get missing packs','未導入分を取得'),false,busy):'')+'</div>'+
    (cached&&!busy?'<div class="vmFoot"><small>'+t('未完成的下载','Partial downloads','取得中のデータ')+'　'+size(cached)+'</small>'+action('clear','trash',t('清理缓存','Clear cache','キャッシュ削除'))+'</div>':'')+
    (feedback[job?.state]?'<p role="status">'+label(job.key)+' · '+feedback[job.state]+'</p>':'')+
-   [...voices,...texts].map(row).join('')+
-   '<details><summary>'+t('资源来源和导入格式','Sources and import format','提供元と追加方法')+'</summary><p>'+
+   [...voices,...texts].map(row).join('')
+ }
+ function sources(){
+  return '<details id="vmSources" hidden><summary>'+t('资源来源与导入格式','Sources and import format','提供元と追加方法')+'</summary><p>'+
    t('语音和双语台词来自 yalincc/totkmap，坐标参考 stonelantern/totk-notes。中文配音为合成语音。下载仅访问公开资源，不上传存档。',
    'Audio and transcripts from yalincc/totkmap. Locations from stonelantern/totk-notes. Downloaded Chinese voices are synthetic. No saves are uploaded.',
    '音声と台詞は yalincc/totkmap、位置は stonelantern/totk-notes を参照。中国語は合成音声です。セーブデータは送信しません。')+
@@ -557,26 +587,39 @@ window.voiceUI=(()=>{
     (cmd==='remove'?t('删除','Delete ','削除 '):t('替换','Replace ','置き換え '))+label(key)+'?'
    confirm='<div class="vmNotice"><span>'+esc(msg)+'</span>'+action('no','',t('取消','Cancel','キャンセル'))+action('yes','check',t('确认','Confirm','確定'))+'</div>'
   }
-  const keep=$('vmQuery')===document.activeElement,pos=keep?$('vmQuery').selectionStart:null
-  el.innerHTML='<div class="vmTabs">'+categories().map(([id,name])=>'<button data-vcmd="tab:'+id+'" aria-pressed="'+(tab===id)+'">'+name+'</button>').join('')+'</div>'+
-   (error?'<p class="warn" role="alert">'+esc(error)+'</p>':'')+confirm+
-   (current?'<div class="vmPlayer" id="vmListening"></div>':'')+
-   (tab==='listen'?playback():tab==='book'?gallery():packs())
-  if(tab==='book'){
-   listing()
-   if(keep){$('vmQuery').focus({preventScroll:true});$('vmQuery').setSelectionRange(pos,pos)}
+  for(const button of el.querySelectorAll('.vmTabs button'))button.setAttribute('aria-pressed',button.dataset.vcmd==='tab:'+tab)
+  const issue=error||(current?.missingText?t('该条字幕不可用，可在资源管理中补充。','Subtitle missing. Check Packs.','この字幕はありません。パック管理で追加できます。'):'')
+  $('vmFeedback').innerHTML=(issue?'<p class="warn" role="alert">'+esc(issue)+'</p>':'')+confirm
+  if(current&&!$('vmListening'))$('vmPlayerSlot').innerHTML='<div class="vmPlayer" id="vmListening"></div>'
+  if(!current)$('vmListening')?.remove()
+  // The disclosure lives outside the replaceable rows, even between packs.
+  $('vmSources').hidden=tab!=='packs'
+  const panel=$('vmPanel'),html=tab==='listen'?playback():tab==='book'?gallery():packs()
+  const focus=document.activeElement,keep=panel.contains(focus)
+  const range=keep&&focus.id==='vmQuery'?[focus.selectionStart,focus.selectionEnd]:null
+  if(panel.vmHtml!==html){
+   panel.innerHTML=html;panel.vmHtml=html
+  }
+  if(tab==='book')listing()
+  if(keep&&!focus.isConnected){
+   const target=range?$('vmQuery'):Array.from(panel.querySelectorAll('[data-vcmd],[data-vfield]')).find(b=>
+    focus.dataset.vcmd?b.dataset.vcmd===focus.dataset.vcmd:focus.dataset.vfield&&b.dataset.vfield===focus.dataset.vfield)
+   target?.focus({preventScroll:true})
+   if(range&&target)target.setSelectionRange(...range)
   }
   nowPlaying()
  }
  function saveChoice(key,value){
-  if(key==='voice'||key==='text')stop()
   try{
    accept(prefs({action:'config',options:{...opts(),[key]:value}},'/voices'))
+   if(key==='voice')stop()
+   if(key==='text'&&current)loadCaptions(current)
    if(key==='voice'||key==='enabled'||key==='radius')sensor.reset()
    if(key==='pins')focused=''
    if(key==='overlay')subtitle(current?.line||'')
    error='';paint()
   }catch{
+   if($('vmPanel'))delete $('vmPanel').vmHtml
    if(gain)gain.gain.value=opts().volume/100
    error=t('未能保存播放设置。','Could not save these settings.','設定を保存できませんでした。')
   }
@@ -588,41 +631,57 @@ window.voiceUI=(()=>{
   const key=pendingPack
   pendingPack=''
   if(status.job?.state!=='ready'||status.job.key!==key){queue=[];return}
+  if(current&&key===opts().text)loadCaptions(current)
   if(!has(opts().voice)&&voices.includes(key))saveChoice('voice',key)
   if(opts().text!=='off'&&!has(opts().text)&&texts.includes(key))saveChoice('text',key)
   if(queue.length)task('download',queue.shift())
  }
  function watchJob(){
+  const revision=++jobRevision
   clearTimeout(jobTimer)
-  if(!running()){if(pendingPack&&!saving)queueMicrotask(finishPack);return}
+  if(saving)return
+  if(!running()){if(pendingPack)queueMicrotask(finishPack);return}
   jobTimer=setTimeout(async()=>{
-   if(saving){watchJob();return}
    try{
-    // Keep preferences and per-player history from the active window.
     const result=await send('status')
-    if(saving)return
+    if(revision!==jobRevision)return
+    if(result.job?.state==='running'&&result.job.key===status.job.key){
+     // Polling must not reset a slider, search selection or keyboard focus.
+     status.job=result.job
+     paintJob();watchJob()
+     return
+    }
     accept({...status,job:result.job,packs:result.packs,partial:result.partial})
-    if(!running())paint()
-    if(tab==='packs'||!running())render()
-   }catch{watchJob()}
+    paint();render()
+   }catch{if(revision===jobRevision)watchJob()}
   },420)
  }
  async function task(action,key){
   if(saving)return
   if(action==='cancel'){queue=[];pendingPack=''}
-  if(action==='download'||action==='import')pendingPack=key
-  if(['remove','import','download'].includes(action)&&(opts().voice===key||opts().text===key))stop()
-  saving=true;error='';render()
+  saving=true;error='';watchJob();render()
   try{
    const scope=owner
    const result=await send(action,{key,scope:scope||'manual'})
-   accept(scope===owner?result:prefs(null,'/voices'))
-   if(action==='reset'){sensor.reset();progress='all'}
-   if(action==='remove'&&key===opts().voice){
-    const fallback=voices.find(has)
-    if(fallback)saveChoice('voice',fallback)
+   if(result.dismissed)return
+   if(action==='download'||action==='import')pendingPack=key
+   if(action==='reset'){
+    accept(prefs(null,'/voices'))
+    if(scope===owner){sensor.reset();progress='all';page=0}
+   }else{
+    // A late resource response must not undo a change of player or language.
+    accept({...status,job:result.job,packs:result.packs,partial:result.partial})
    }
-   if(action==='remove'&&key===opts().text)saveChoice('text',texts.find(has)||'off')
+   if(action==='remove'){
+    if(key===opts().voice){
+     stop()
+     if(voices.some(has))saveChoice('voice',voices.find(has))
+    }
+    if(key===opts().text){
+     if(texts.some(has))saveChoice('text',texts.find(has))
+     else if(current)loadCaptions(current)
+    }
+   }
    paint()
   }catch{
    pendingPack='';queue=[];error=t('操作未完成，请重试。','Could not finish. Try again.','操作を完了できませんでした。')
@@ -630,7 +689,12 @@ window.voiceUI=(()=>{
  }
  function settings(el){
   $('pageTitle').insertAdjacentHTML('afterend','<small id="vmTotal" translate="no"></small>')
-  el.innerHTML='<div id="vmView" translate="no"></div>'
+  el.innerHTML='<div id="vmView" translate="no"><div class="vmTabs">'+
+   categories().map(([id,name])=>'<button data-vcmd="tab:'+id+'">'+name+'</button>').join('')+
+   '</div><div id="vmFeedback"></div><div id="vmPlayerSlot"></div><div id="vmPanel"></div>'+sources()+'</div>'
+  $('vmSources').ontoggle=e=>{
+   if(e.target.open&&!e.target.hidden)e.target.scrollIntoView({block:'nearest'})
+  }
   confirming=''
   el.oninput=e=>{
    const a=e.target
@@ -654,12 +718,13 @@ window.voiceUI=(()=>{
    if(!cmd)return
    const confirmed=cmd==='yes'&&confirming
    if(confirmed)cmd=confirming
+   if(confirming||error)$('vmFeedback').replaceChildren()
    confirming='';error=''
    const [act,key]=cmd.split(':'),m=byCode.get(key)
    if(act==='toggle'){toggle();return}
    if(act==='stop'){stop();return}
    if(act==='preview'&&m){play(m);$('settingsPage').scrollTop=0;return}
-   if(act==='details'&&m){expanded=expanded===m.id?'':m.id;listing();return}
+   if(act==='details'&&m){expanded=expanded===m.id?'':m.id;render();return}
    if((act==='locate'||act==='guide')&&m){
     $('modal').close()
     destination(m,act==='guide');return
@@ -668,7 +733,7 @@ window.voiceUI=(()=>{
    if(act==='back'||act==='next'){page+=act==='next'?1:-1;expanded=''}
    if(act==='tab')tab=key
    if(act==='all'){
-    queue=downloads.filter(k=>!status.packs[k])
+    queue=missingDownloads()
     if(queue.length)task('download',queue.shift())
     return
    }
@@ -676,7 +741,8 @@ window.voiceUI=(()=>{
     if(!confirmed&&(act==='reset'||key&&status.packs[key]))confirming=cmd
     else{task(act,key);return}
    }
-   render();$('settingsPage').scrollTop=0
+   render()
+   if(confirming||['tab','back','next'].includes(act))$('settingsPage').scrollTop=0
   }
   render()
  }

@@ -1,4 +1,10 @@
 {
+ "声之记忆字幕与资源管理": "Voice Memory subtitles and packs",
+ "游戏内字幕采用渐隐底色，区分讲述者与台词，长句自动分行。": "In-game subtitles use a soft backdrop, separate the speaker from the dialogue and wrap long lines.",
+ "试听过程中可以切换字幕语言或关闭字幕，播放进度和暂停状态会保留。": "Change the subtitle language or turn subtitles off during a preview without losing playback position or pause state.",
+ "下载语音包时可以展开「资源来源与导入格式」。进度刷新时保留展开状态和阅读位置。": "You can read Sources and import format while packs download. Progress updates keep it open and preserve your scroll position.",
+ "取消导入不再打断试听。取消下载时显示处理状态，已下载的语音可继续使用。": "Cancelling file selection keeps previews playing. Pack downloads show when cancellation is in progress and preserve installed audio.",
+ "「关于与更新」只显示一次当前版本的升级成功提示，发现新版本后自动收起。": "About & updates shows the current version’s success message once and clears it when a new update is available.",
  "声之记忆、寻宝导航与地底地形": "Voice Memories, navigation and Depths terrain",
  "点击地图上的声之记忆标记，在底部卡片里播放、查看字幕、标记已听或导航到该地点。": "Select a Voice Memory on the map to play it, read its transcript, mark it as heard or navigate there from the bottom card.",
  "声之记忆": "Voice Memories",
