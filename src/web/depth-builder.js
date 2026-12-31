@@ -76,8 +76,10 @@ function cleanDepthPage(a){
 // lake surfaces over a second, lower stratum.
 function depthGuide(src,coverage,u,v,pages,id){
  const floor=new Float32Array(127*127),flat=new Float32Array(floor.length)
+ const support=new Float32Array(floor.length),crests=new Map()
  const near=[-1201,-1200,-1199,-1,1,1199,1200,1201]
  const axes=[[1,1],[1200,260],[1199,259],[1201,261]]
+ function agreement(z,h){return Math.max(0,Math.min(1,(45-Math.abs(z-h))/35))}
  for(let j=-1;j<=125;j++)for(let i=-1;i<=125;i++){
   const t=(j+1)*127+i+1,p=(v+j)*1200+u+i,z=src[p]
   floor[t]=z
@@ -90,30 +92,89 @@ function depthGuide(src,coverage,u,v,pages,id){
    if(delta>45){lower++;lo=Math.min(lo,src[p+d]);hi=Math.max(hi,src[p+d])}
   }
   flat[t]=Math.min(1,Math.max(0,(level-3)/3))
-  if(i<0||i>124||j<0||j>124||lower<4)continue
+  if(i<0||i>124||j<0||j>124)continue
   const x=Math.round((i+.5)*256/25),y=Math.round((j+.5)*256/25)
   const q=pages.get(id-82+(y>>8)*40+(x>>8))
   if(!q)continue
   const k=((y&255)+2)*260+(x&255)+2,h=q[k]
-  if(!(z>h+52))continue
+  if(!Number.isFinite(h))continue
+  // Measure agreement at survey vertices, not just at pixels on the
+  // interpolated ramp. Both banks of a real cliff can agree with the
+  // detailed survey even when the interpolated ramp is far from either.
+  support[t]=agreement(z,h)
+  if(z<=h+45)continue
   let visible=0
-  for(const [step,d] of axes){
+  if(lower>=4)for(const [step,d] of axes){
    if(coverage[p+step]!==255||coverage[p-step]!==255)continue
    const a=src[p+step],b=src[p-step]
-   if(z-Math.max(a,b)>45&&Math.abs((a+b)*.5-h)<30&&
+   const ridge=z-Math.max(a,b)
+   // A thin return above two unequal banks may cross a real slope. The
+   // measured altitude can lie anywhere between those banks.
+   if(ridge>45&&(Math.abs((a+b)*.5-h)<30||
+      ridge>110&&lower>=6&&h>=Math.min(a,b)&&h<=Math.max(a,b))&&
       Math.abs(q[k-d]-h)<12&&Math.abs(q[k+d]-h)<12)visible++
   }
   const consistent=hi-lo<28&&Math.abs((hi+lo)*.5-h)<15
-  if(visible>=2||visible&&(lower>=5||consistent))floor[t]=h
+  if(visible>=2||visible&&(lower>=5||consistent)){
+   floor[t]=h;support[t]=1
+  }else if(near.every(d=>coverage[p+d]===255)){
+   crests.set(t,h)
+  }
  }
- return {floor,flat}
+ // Removing a narrow rail can leave one to three disconnected roof hits
+ // on a slope. Check the entire cluster against the completed floor. A
+ // connection to a wider shelf or a measured high point vetoes the cut.
+ const steps=[-128,-127,-126,-1,1,126,127,128],caps=[]
+ scan:for(const t of crests.keys()){
+  const z=floor[t],group=[t]
+  let lo=Infinity,hi=-Infinity
+  for(const i of group)for(const d of steps){
+   const j=i+d,y=floor[j]
+   if(y<z-24){lo=Math.min(lo,y);hi=Math.max(hi,y);continue}
+   if(group.includes(j))continue
+   // Start only at the highest cell, breaking ties by grid index.
+   if(y>z||y===z&&j<t||group.length===3||!crests.has(j))continue scan
+   group.push(j)
+  }
+  if(z-hi<=35)continue
+  // A roof straddling two distinct banks must not cut through the
+  // upper shelf to a much deeper floor. Keep the whole group together.
+  const onShelf=group.some(i=>z-hi<(z-crests.get(i))/3)
+  for(const i of group){
+   const measured=crests.get(i)
+   caps.push([i,onShelf?hi:Math.max(lo,Math.min(hi,measured)),measured])
+  }
+ }
+ // Apply together so scan direction cannot change the result.
+ function apply(){
+  for(const [t,z,h] of caps){
+   floor[t]=z
+   support[t]=agreement(z,h)
+   crests.delete(t)
+  }
+  caps.length=0
+ }
+ apply()
+ // Two adjacent returns can have very different altitudes. If trimming
+ // the taller one leaves a tip with at most one diagonal contact, cap
+ // it at its highest adjoining bank. Never shorten a connected ridge.
+ for(const [t,h] of crests){
+  const z=floor[t]
+  const bank=Math.max(floor[t-1],floor[t+1],floor[t-127],floor[t+127])
+  if(z-bank<=45)continue
+  let corners=0
+  for(const d of [-128,-126,126,128])if(floor[t+d]>=z-45)corners++
+  if(corners<2)caps.push([t,Math.max(bank,h),h])
+ }
+ apply()
+ return {floor,flat,support}
 }
 
 // Match the 256 intervals of each 250 m page to the atlas grid. At native
 // scale an unmeasured sample, a subfloor and a real cliff need different
 // treatment. Interpolate only *after* choosing the visible stratum.
 function depthHeights(pages,id,src,coverage,u,v){
- const {floor,flat}=depthGuide(src,coverage,u,v,pages,id)
+ const {floor,flat,support}=depthGuide(src,coverage,u,v,pages,id)
  const side=1280,heights=new Float32Array(side*side)
  const tmp=new Float32Array(heights.length),edge=new Uint8Array(heights.length)
  const index=new Int32Array(side),fraction=new Float32Array(side)
@@ -148,7 +209,13 @@ function depthHeights(pages,id,src,coverage,u,v){
     const distance=Math.abs(delta)-Math.min(Math.abs(delta)*.48,relief)
     const level=((1-a)*flat[p]+a*flat[p+1])*(1-b)+((1-a)*flat[p+127]+a*flat[p+128])*b
     const protect=level*Math.max(0,Math.min(1,(Math.abs(delta)-1.5)/5))
-    const w=mask*(1-protect)*Math.max(0,Math.min(1,(89-distance)/54))
+    // Across platforms and cut rock the two surveys sometimes describe
+    // different floors. Avoid a sharp transition partway up every 10 m
+    // cell. Keep small relief and steep cliffs supported by both banks.
+    const agree=((1-a)*support[p]+a*support[p+1])*(1-b)+((1-a)*support[p+127]+a*support[p+128])*b
+    const mismatch=Math.max(0,distance-9)
+    const blend=1/(1+mismatch*mismatch*.002)
+    const w=mask*(1-protect)*Math.min(Math.max(0,(89-distance)/54),blend+(1-blend)*agree)
     heights[t]=bed+delta*w*w*(3-2*w)
     edge[t]=10
     if(w>.8)valid++
@@ -172,15 +239,17 @@ function depthHeights(pages,id,src,coverage,u,v){
  // surrounding samples to round off single-texel teeth in either direction.
  for(let pass=0;pass<3;pass++){
   const a=pass%2?tmp:heights,out=pass%2?heights:tmp
-  const margin=1+pass,start=pass===2?4:.6
+  // A wider final stencil rounds the tips of unsupported cones. Both
+  // flat ground and a continuous ramp have zero second difference.
+  const stride=pass===2?2:1,dy=stride*side,margin=pass+stride,start=pass===2?3:.6
   for(let y=margin;y<side-margin;y++)for(let t=y*side+margin;t<(y+1)*side-margin;t++){
-   const z=a[t],l=a[t-1],r=a[t+1],s=a[t+side],n=a[t-side]
+   const z=a[t],l=a[t-stride],r=a[t+stride],s=a[t+dy],n=a[t-dy]
    const d=Math.max(Math.abs(l+r-2*z),Math.abs(n+s-2*z))
    // The final pass only affects abrupt ledges, not subtle changes in
    // measured relief or flat water. Use the same margin on all sides.
    if(d<=start){out[t]=z;continue}
-   const sum=a[t-side-1]+a[t-side+1]+a[t+side-1]+a[t+side+1]
-   const blend=Math.min(1,(d-start)/5)
+   const sum=a[t-dy-stride]+a[t-dy+stride]+a[t+dy-stride]+a[t+dy+stride]
+   const blend=Math.min(1,(d-start)/(pass===2?10:5))
    out[t]=z+blend*((sum+2*(l+r+s+n)+z*4)/16-z)
   }
  }

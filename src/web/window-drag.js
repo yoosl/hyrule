@@ -87,6 +87,7 @@ const floatingPanels=(()=>{
  bind($('trailPanel'),'#trailPanel > .trailRow:first-child,#trailPanel > .trailFacts')
  bind($('reliefPanel'),'#reliefPanel > .spread:first-child')
  bind(pop,'#pop > .spread:first-child')
+ bind($('voiceCard'),'.vmHead')
  bind($('warpInfo'),'#warpInfo')
  return {reset,restore:place,moved:panel=>positions.has(panel)}
 })()

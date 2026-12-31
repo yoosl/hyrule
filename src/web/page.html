@@ -30,7 +30,8 @@
 @@controlcss@@
 @@reliefcss@@
 @@envcss@@
-@@levelcss@@</style>
+@@levelcss@@
+@@voicecss@@</style>
 <!-- Hyrule Heading · @@license@@ -->
 </head>
 <body>
@@ -107,6 +108,11 @@
 <button type="button" class="border" id="skyScopeBar" hidden><span></span><b></b></button>
 <div id="navMarks"></div>
 <div id="guideHalo" hidden></div>
+<div id="voiceMarks" translate="no"></div>
+<div id="voiceStack" translate="no">
+ <aside id="voiceNow" hidden></aside>
+ <aside id="voiceCard" aria-labelledby="vmHeading" hidden></aside>
+</div>
 <button id="compactCompass" hidden></button>
 <div id="guidePins" hidden><button id="entrancePin" data-guide="entry"></button><button id="projectionPin" data-guide="target"></button></div>
 <div id="playerDot" hidden aria-hidden="true">
@@ -315,6 +321,7 @@
  <div id="themeOptions" role="group" aria-label="选择配色主题"></div>
  <span id="themeHint" role="status">选择后自动保存</span>
 </section>
+<script type="application/json" id="voiceData">@@voiceindex@@</script>
 <script type="application/json" id="guideData">@@bookdata@@</script>
 <script type="application/json" id="forgeData">@@forge@@</script>
 <script type="application/json" id="themeData">@@themes@@</script>
@@ -375,6 +382,7 @@
 @@sidebarjs@@
 @@questjs@@
 @@leveljs@@
+@@voicejs@@
 startNavigation()</script>
 </body>
 </html>

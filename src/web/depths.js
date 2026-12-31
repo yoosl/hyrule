@@ -197,21 +197,69 @@ function rockRims(field){
  field.rims=total
 }
 
+// Close views add bounded midpoints on the GPU. No second height texture
+// or denser download is needed. depthSample() uses the same construction
+// for the pointer, labels, live positions and building contact tests.
+const depthVertices=`
+ out vec2 depthSlope;
+ uniform bool refineDepth;
+ vec2 offset=vec2(0.);
+ float depthAt(ivec2 p){
+   vec2 local=vec2(p)+offset;
+   ivec2 limit=textureSize(samples,0)-1;
+   if(all(greaterThanEqual(local,vec2(0.)))&&all(lessThanEqual(local,vec2(limit)))){
+     if(refineDepth)return textureLod(samples,(local+.5)/vec2(limit+1),0.).r;
+     return texelFetch(samples,p,0).r;
+   }
+   // Continue slope and shadow rays onto the neighbouring coarse
+   // triangle instead of clamping them to the moving window.
+   vec2 uv=(corner-5.)*.1+local/float(subdivision);
+   ivec2 i=ivec2(floor(uv));
+   vec2 f=fract(uv);
+   float e=texelFetch(heights,i+ivec2(1,0),0).r;
+   float s=texelFetch(heights,i+ivec2(0,1),0).r;
+   if(f.x+f.y<=1.)return (1.-f.x-f.y)*texelFetch(heights,i,0).r+f.x*e+f.y*s;
+   return (f.x+f.y-1.)*texelFetch(heights,i+1,0).r+(1.-f.y)*e+(1.-f.x)*s;
+ }
+ float depthMid(ivec2 p,ivec2 d){
+   ivec2 limit=textureSize(samples,0)-1;
+   float a=texelFetch(samples,clamp(p-d,ivec2(0),limit),0).r;
+   float b=texelFetch(samples,p,0).r,c=texelFetch(samples,p+d,0).r;
+   float e=texelFetch(samples,clamp(p+2*d,ivec2(0),limit),0).r;
+   return clamp((9.*(b+c)-a-e)/16.,min(b,c),max(b,c));
+ }
+ float depthVertex(ivec2 p){
+   ivec2 d=ivec2(offset*2.);
+   if(all(equal(d,ivec2(0))))return texelFetch(samples,p,0).r;
+   // Match the coarse exterior exactly at the boundary, including
+   // every extra vertex between the two original edge endpoints.
+   ivec2 limit=textureSize(samples,0)-1;
+   if((d.x==0&&(p.x==0||p.x==limit.x))||(d.y==0&&(p.y==0||p.y==limit.y)))
+     return .5*(texelFetch(samples,p,0).r+texelFetch(samples,p+d,0).r);
+   float z=depthMid(p,d);
+   if(d.x==1&&d.y==1)z=.5*(z+depthMid(p+ivec2(1,0),ivec2(-1,1)));
+   return z;
+ }
+`
+
 // Retain the map's contours, gloom and water. On near-vertical faces
 // switch to striated basalt, lit independently of surface time and weather.
 const depthFragment=`
  uniform highp sampler2D coverage;
  uniform float brightness;
+ in vec2 depthSlope;
  void main(){
    vec2 uv=mapUV/vec2(12000.,10000.);
    float mask=texture(coverage,uv).r;
    vec3 p=vec3(mapUV,altitude);
-   vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+   // Interpolate the surface gradient, not each triangle's face normal.
+   // This keeps the dark rock boundary continuous along diagonal ridges.
+   vec3 n=normalize(vec3(depthSlope,1.));
    float side=1.-smoothstep(.23,.71,abs(n.z));
    vec3 c=paper();
    float wall=1.-smoothstep(.47,.95,mask);
    float cliff=mix(grade,side,.35+.65*side);
-   float key=dot(n*sign(n.z),normalize(vec3(-.68,-.48,.73)));
+   float key=dot(n,normalize(vec3(-.68,-.48,.73)));
    // Anchor the fine rock grain in world space so a steep face does not
    // stretch the map texture. Filter narrow mineral seams at a distance.
    float detail=1.-smoothstep(.45,2.8,max(length(dFdx(p)),length(dFdy(p))));

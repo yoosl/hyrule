@@ -145,6 +145,24 @@ namespace AtlasDesktop {
         readonly bool[] bound = new bool[5];
         readonly BearingStrip strip;
         readonly GameMarker marker;
+        readonly GameMarker captions;
+        bool voiceEnabled;
+        public bool VoiceForeground(int pid) { return GameMarker.Foreground(pid)!=IntPtr.Zero; }
+        public void SetVoiceEnabled(bool on) {
+            if(disposed||form.IsDisposed||voiceEnabled==on)return;
+            if(form.InvokeRequired) {
+                try {form.BeginInvoke(new Action(delegate {SetVoiceEnabled(on);}));}
+                catch(InvalidOperationException) {}
+                return;
+            }
+            voiceEnabled=on;
+            captions.Enable(on);
+            pulse.Enabled=on||cfg.marker||strip.Visible;
+        }
+        public void SetVoiceCaption(int pid,string title,string text) {
+            captions.Current=pid<=0||String.IsNullOrEmpty(text)?null:
+                new GameMarker.Frame(pid,0,0,0,"voice",0,16.0/9,title+"\n"+text);
+        }
         public bool MarkerEnabled { get { return marker.EnabledForGame; } }
         public bool MarkerForeground(int pid) { return marker.EnabledForGame && GameMarker.Foreground(pid)!=IntPtr.Zero; }
         public void ClearMarker() { marker.Current=null; }
@@ -154,7 +172,7 @@ namespace AtlasDesktop {
         void ToggleMarker(bool on) {
             cfg.marker=on;
             marker.Enable(on);
-            pulse.Enabled=on||strip.Visible;
+            pulse.Enabled=on||strip.Visible||voiceEnabled;
         }
         readonly Timer pulse = new Timer {Interval=150};
         DateTime lastData;
@@ -213,8 +231,10 @@ namespace AtlasDesktop {
             strip=new BearingStrip(delegate { ShowStrip(false); },delegate { Reveal(true); });
             strip.MouseUp+=delegate { RememberStrip();Save(); };
             pulse.Tick+=delegate {
-                if((!strip.Visible&&!cfg.marker)||disposed)return;
-                if(!form.Visible||form.WindowState==FormWindowState.Minimized) Send("atlas-pulse");
+                if((!strip.Visible&&!cfg.marker&&!voiceEnabled)||disposed)return;
+                // A fullscreen game can occlude the WebView and throttle its
+                // timers while Windows still reports the main form as visible.
+                if(!form.Visible||form.WindowState==FormWindowState.Minimized||!form.ContainsFocus) Send("atlas-pulse");
                 if(strip.Visible&&(DateTime.UtcNow-lastData).TotalSeconds>4)
                     strip.UpdateData(japanese?new[]{"位置情報を一時停止中","—","マップへの接続待ち…","-1"}:english?new[]{"Tracking paused","—","Waiting for map…","-1"}:new[]{"定位已暂停","—","等待地图连接…","-1"});
             };
@@ -234,6 +254,7 @@ namespace AtlasDesktop {
                 uiFont=new Font(faces.Families[0],menu.Font.SizeInPoints,FontStyle.Regular,GraphicsUnit.Point);
                 strip.Font=menu.Font=uiFont;
             }
+            captions=new GameMarker(uiFont??menu.Font,testing);
             marker=new GameMarker(uiFont??menu.Font,testing);
             ToggleMarker(cfg.marker);
             menu.Items.Add("显示地图",null,delegate { Reveal(true); });
@@ -417,7 +438,7 @@ namespace AtlasDesktop {
                 StripStyle();
                 strip.Show();pulse.Start();
             } else if(!show) {
-                if(!cfg.marker)pulse.Stop();
+                if(!cfg.marker&&!voiceEnabled)pulse.Stop();
                 RememberStrip();strip.Hide();Save();
                 if(!form.Visible&&!testing) Reveal(true);
             }
@@ -586,7 +607,7 @@ namespace AtlasDesktop {
             form.FormClosing-=Closing; form.FormClosed-=Closed;
             form.Move-=Moved; form.Resize-=Moved;
             settle.Stop(); settle.Dispose();
-            pulse.Stop();pulse.Dispose();strip.Dispose();marker.Dispose();
+            pulse.Stop();pulse.Dispose();strip.Dispose();marker.Dispose();captions.Dispose();
             tray.Visible=false;tray.Dispose();menu.Dispose();icon.Dispose();
             if(uiFont!=null)uiFont.Dispose();
             faces.Dispose();

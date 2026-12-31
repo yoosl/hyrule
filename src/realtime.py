@@ -28,6 +28,9 @@ FIELD_HUD=PLAYER_HUD | {
     b'InstantTipsWithPict_00',b'InstantTips_00',b'Challenge_00',b'BossLife_00',
     b'CtrlGuide_00',b'DoCommand_00',b'MiniGameTimer_00',b'ReadyGo_00',
     b'NumDisplay_00',b'NumDisplaySecond_00',
+    # Transient field notifications and the aiming reticle coexist with both
+    # player HUDs. Full item dialogs (GetWindow) and menus still block drawing.
+    b'SimpleInfo_00',b'Pointer_00',
 }
 GUARD=(0x787554,0x7875A4,0x61FDE4,0x61FE90,0x282964,0x282970,0x2097688,0x209768C)
 V143='0a2d05de9f11934c5e775c1d61b344fe609fdb9336a8e64ebd38fd706ec6b8cb'

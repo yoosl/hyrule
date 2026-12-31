@@ -99,9 +99,13 @@ class MarkerTest(unittest.TestCase):
                ('EnemyInfo_00', 2), ('DoCommand_00', 1), ('Location_00', 3),
                ('SaveLoadIcon_00', 2), ('Pouch_00', 0)]
         self.screen_table(hud).require_gameplay()
+        # Seen while aiming or receiving a quick notification during exploration.
+        for state in (1, 2, 3):
+            self.screen_table(hud+[('Pointer_00', state), ('SimpleInfo_00', state)]).require_gameplay()
+        hud += [('Pointer_00', 2), ('SimpleInfo_00', 2)]
         for menu in ('Pouch_00', 'PauseMenuBG_00', 'AppMenuBG_00', 'AppMenuOverlay_00',
                      'ShortCutBG_00', 'ShortCutMainItem_00', 'ChallengeLog_00', 'AppAlbum_00',
-                     'MessageDialog_00', 'MessageLog_01', 'EventFade_00', 'NewScreen_00'):
+                     'MessageDialog_00', 'MessageLog_01', 'GetWindow_00', 'EventFade_00', 'NewScreen_00'):
             for state in (1, 2, 3):
                 with self.subTest(menu=menu, state=state):
                     game = self.screen_table(hud+[('', 0)]*123+[(menu, state)])
@@ -141,8 +145,13 @@ class MarkerTest(unittest.TestCase):
             app.tracking.options['realtime']=True
             event=threading.Event()
             desktop.SetMarker.side_effect=lambda *args:event.set()
+            # Recovery must also cover a native worker that has already exited.
+            feed.worker=threading.Thread(target=lambda: None)
+            feed.worker.start()
+            feed.worker.join()
             feed.set_goal(TARGET)
             self.assertTrue(event.wait(2))
+            self.assertTrue(feed.has_live_frame())
             # Enter a menu with navigation active. It must clear the last
             # frame, then resume on the same goal without a WebView refresh.
             hidden = threading.Event()
@@ -150,6 +159,7 @@ class MarkerTest(unittest.TestCase):
             game.require_gameplay.side_effect = Unavailable('interface')
             self.assertTrue(hidden.wait(2))
             self.assertEqual(feed.status, 'interface')
+            self.assertFalse(feed.has_live_frame())
             event.clear()
             game.require_gameplay.side_effect = None
             self.assertTrue(event.wait(2))
@@ -159,6 +169,7 @@ class MarkerTest(unittest.TestCase):
                 worker=feed.worker
             worker.join(1)
             self.assertIsNone(feed.goal)
+            self.assertFalse(feed.has_live_frame())
             desktop.ClearMarker.assert_called()
             feed.set_goal(TARGET)
             feed.set_goal(None)

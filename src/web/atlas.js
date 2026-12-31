@@ -4,6 +4,8 @@ const read=id=>{let el=$(id),d=JSON.parse(el.textContent);el.remove();return d}
 const items=read('dataset'),land=read('land'),tiles=read('tiles'),byId=new Map(items.map(a=>[a.id,a]))
 const changelog=read('changelog')
 const paths={
+ voice:'M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4',
+ captions:'M3 5h18v14H3zM10 10H7v4h3m7-4h-3v4h3',
  daylight:'M12 2v2M4 12H2M22 12h-2M5 5l1.6 1.6M19 5l-1.6 1.6M7 13a5 5 0 1 1 10 0M2 16h20M6 20h12',
  mountains:'M2 19L10 5L14 12L17 8L23 19ZM7 11L10 13L13 10M14 12L18 19',
  panRelief:'M3 12H21M12 3V21M6 9L3 12L6 15M18 9L21 12L18 15M9 6L12 3L15 6M9 18L12 21L15 18',
@@ -74,8 +76,8 @@ if(location.hash){
  history.replaceState(null,'','/')
 }
 const auth={'X-Atlas-Session':token}
-async function request(path,data){
- const res=await fetch(path,{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(data)})
+async function request(path,data,signal){
+ const res=await fetch(path,{method:'POST',signal,headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(data)})
  const value=await res.json()
  if(!res.ok||value.error)throw Error(value.error||'操作失败，请稍后重试。')
  return value
@@ -661,7 +663,7 @@ function requestMapFrame(){
   if(relief.render(now,false,!redraw))ctx.clearRect(0,0,w,h)
   else if(relief.covered)return
   else ground()
-  drawTrail();drawButtons();drawLand();drawNavigation();drawGathering();drawOverview();projectGuidance()
+  drawTrail();drawButtons();drawLand();drawNavigation();drawGathering();drawOverview();projectGuidance();window.voiceUI?.draw()
   positionPlayer()
   if(popAnchor){
    const [x,y]=screen(popAnchor)
@@ -901,6 +903,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if($('modal').open||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
  if(e.key==='Escape'){
+  if(window.voiceUI?.dismiss(true))return
   if(!$('reliefPanel').hidden){relief.showPanel(false);$('reliefTune').focus();return}
   if(!$('pop').hidden){closePop();return}
    if(navState.tab){setNav('');return}

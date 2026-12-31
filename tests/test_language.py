@@ -145,7 +145,7 @@ def check():
                 return [...languageUI.brand].every((letter,i)=>
                     Math.abs(ctx.measureText(letter).width-widths[i])<0.1)
             })()"""),'English heading uses fallback glyphs'
-            assert js("Object.keys(settingsSections).length===12")
+            assert js("Object.keys(settingsSections).length===13")
             assert js("languageUI.english('监视堡垒')==='Lookout Landing'")
             unlocalized=js("""(()=>{
                 const texts=[...land.map(v=>v[3]),...atlasWorld.all.map(p=>p.name),...forgeData.materials,
@@ -297,5 +297,5 @@ def check():
         finally:win.destroy()
     launch(app,run,True)
     assert result==['ok'],result
-    print('PASS Chinese, English, Japanese, twelve settings pages, gear, world, materials, help, changelog, reload and switch back')
+    print('PASS Chinese, English, Japanese, thirteen settings pages, gear, world, materials, help, changelog, reload and switch back')
 if __name__=='__main__':check()

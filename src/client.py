@@ -34,6 +34,9 @@ def pick(win,mode,folder,home=USER):
     def invoke():
         if mode in ('folder','portable'):
             chosen=win.create_file_dialog(webview.FileDialog.FOLDER,directory=str(folder))
+        elif mode=='voices':
+            chosen=win.create_file_dialog(webview.FileDialog.OPEN,directory=str(folder),
+                       file_types=('音声と字幕 (*.zip)' if ja else 'Voice and subtitle packs (*.zip)' if en else '语音与字幕包 (*.zip)',))
         elif mode=='zip':
             chosen=win.create_file_dialog(webview.FileDialog.OPEN,directory=str(folder),
                                           file_types=('マップ配布パッケージ (*.zip)' if ja else 'Map archive (*.zip)' if en else '地图发行包 (*.zip)',))
@@ -78,6 +81,7 @@ def attach_desktop(app,win,dll,hidden):
                           str(ROOT/'src/web/hyrule.ttf'),hidden,Action[String](announce))
     lang=language_at(app.home)
     app.desktop.SetLanguage(lang,DISPLAY_NAMES[lang],VERSION)
+    app.desktop.SetVoiceEnabled(bool(app.voices.enabled))
     app.updates.exit=app.desktop.ExitForUpdate
 
 def launch(app,verify=None,hidden=False,show_intro=None):
@@ -215,8 +219,17 @@ def smoke(app):
             wait_js(win,"document.querySelector('.hbCalc b')?.innerText==='9'")
             win.run_js("$('cancel').click()")
             win.run_js("$('settingsButton').click()")
-            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===12")
+            wait_js(win,"settingsOpen() && $('saveChoice') && all('[data-settings]').length===13")
             status['settings']=win.run_js("all('[data-settings]').map(b=>b.textContent)")
+            # Verify the installed location index with or without optional packs.
+            win.run_js("showSettings('voices')")
+            wait_js(win,"$('vmVolume') && $('vmTotal').textContent.endsWith('/ 240')")
+            win.run_js("document.querySelector('[data-vcmd=\"tab:book\"]').click()")
+            wait_js(win,"all('#vmList .vmName').length===6 && $('vmList').innerText.includes('240 / 240')")
+            win.run_js("document.querySelector('[data-vcmd=\"tab:packs\"]').click()")
+            wait_js(win,"all('#vmView .vmRow').length===6")
+            status['voicePacks']=win.run_js("Object.fromEntries(Object.entries(prefs(null,'/voices').packs).map(([k,v])=>[k,v.ids.length]))")
+            win.run_js("showSettings('save')")
             # Exercise the packaged QR encoder without listening on a LAN interface.
             app.phone.interfaces=lambda:['127.0.0.1']
             win.run_js("$('introAgain').click()")

@@ -32,6 +32,35 @@ function depthStrips(p,cam,view,left,top,right,bottom,draw){
  if(end)draw(start,first,end,bottom,level)
 }
 
+// The two diagonals meet at their averaged midpoint. Each cubic is
+// limited to its endpoints so that the existing block bounds still hold.
+function depthVertex(values,n,i,j){
+ const x=i>>1,y=j>>1,t=y*n+x,dx=i&1,dy=j&1
+ if(!(dx||dy))return values[t]
+ if(!dx&&(x===0||x===n-1)||!dy&&(y===0||y===n-1))return (values[t]+values[t+dx+n*dy])*.5
+ function mid(x,y,a,b){
+  const u=y*n+x,v=a+b*n
+  const l=Math.max(0,y-b)*n+clamp(x-a,0,n-1)
+  const r=Math.min(n-1,y+2*b)*n+clamp(x+2*a,0,n-1)
+  const lo=values[u],hi=values[u+v]
+  return Math.min(Math.max(lo,hi),Math.max(Math.min(lo,hi),(9*(lo+hi)-values[l]-values[r])/16))
+ }
+ const z=mid(x,y,dx,dy)
+ return dx&&dy?(z+mid(x+1,y,-1,1))*.5:z
+}
+
+function depthSample(p,x,y){
+ const {u,v,factor,level,n,values}=p
+ const dx=(x-u)*factor,dy=(y-v)*factor
+ if(dx<0||dy<0||dx>=n-1||dy>=n-1)return null
+ const i=Math.floor(dx/level),j=Math.floor(dy/level)
+ const a=dx/level-i,b=dy/level-j
+ if(level>=1)return triangleSample(values,n,(n*j+i)*level,level,level,a,b)
+ const r=depthVertex(values,n,i+1,j),l=depthVertex(values,n,i,j+1)
+ return a+b<=1?(1-a-b)*depthVertex(values,n,i,j)+r*a+l*b:
+  (a+b-1)*depthVertex(values,n,i+1,j+1)+r*(1-b)+l*(1-a)
+}
+
 // Keep a small moving height window and independently stream visible sets of
 // structures. Old cells and completed patches survive a short camera flight.
 function depthStream(gl,field,quality){
@@ -68,13 +97,7 @@ function depthStream(gl,field,quality){
     if(!patch){fail();return}
     pending=null
     if(queued!==null&&queued!==patch.id){assemble(queued);return}
-    const {n,u,v,factor,values}=patch
-    patch.sample=(x,y)=>{
-     const dx=(x-u)*factor,dy=(y-v)*factor,step=patch.level
-     if(dx<0||dy<0||dx>=n-1||dy>=n-1)return null
-     const i=Math.floor(dx/step)*step,j=Math.floor(dy/step)*step
-     return triangleSample(values,n,n*j+i,step,step,(dx-i)/step,(dy-j)/step)
-    }
+    patch.sample=(x,y)=>depthSample(patch,x,y)
     current=patch;epoch++;paint()
    }
    worker.onerror=e=>{e.preventDefault();fail()}

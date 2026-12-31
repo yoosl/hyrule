@@ -39,6 +39,7 @@ function redrawSync(){
 function stopSync(show=true){
  resetPlayer()
  request('/release-player',{}).catch(()=>{})
+ window.voiceUI?.profile(null)
  sync.version++;sync.mode='manual';sync.choice='auto';sync.slots=[];sync.error='';sync.last=null;sync.level=null;sync.origin=''
  if(sync.manual!==null)found=sync.manual
  sync.manual=null;sync.owned.clear();sync.opened.clear()
@@ -132,6 +133,7 @@ async function poll(){
   }
   worldState(res)
   workshopSync(res.inventory,res.workScope)
+  window.voiceUI?.profile(res.workScope)
   if(prior&&prior.group!==sync.last.group)refreshSignal()
   if(!motion.point&&!motion.held&&motion.status!=='shrine'&&(!prior||prior.id!==sync.last.id||prior.ms!==sync.last.ms||JSON.stringify(oldPosition)!==JSON.stringify(sync.position))){
    if(!navState.restored||prior||sync.version>1)onPlayerSave(oldPosition)

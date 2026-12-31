@@ -11,6 +11,7 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     from System.Drawing import Bitmap
     from System.Drawing.Imaging import ImageFormat
     from service import ROOT
+    from realtime import Unavailable
     def hotkey(i):
         post=ctypes.windll.user32.PostMessageW
         post.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
@@ -62,6 +63,27 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     click('#navPanel [data-marker]')
     wait("desk.marker && JSON.parse(markerLink.key)?.name===currentGoal().name")
     assert app.desktop.MarkerEnabled and app.marker.goal['x']==js('currentGoal().x')
+    # The same player's live fix is still valid while Recomp rotates a save.
+    wait("!markerLink.sending && performance.now()-markerLink.time<900")
+    assert js("""(()=>{
+        const prior=sync.error
+        try{sync.error='busy';sendMarker();return !markerLink.sending}
+        finally{sync.error=prior}
+    })()"""),'saving cleared the active game marker'
+    # A stalled local request must not permanently prevent the next renewal.
+    js("""window.markerFetch=window.fetch;window.markerAborted=false
+     window.fetch=(url,options)=>{
+      if(url==='/desktop' && options?.body?.includes('"markerGoal"')){
+       window.fetch=markerFetch
+       return new Promise((resolve,reject)=>options.signal?.addEventListener('abort',()=>{
+        window.markerAborted=true;reject(new Error('simulated delay'))
+       }))
+      }
+      return markerFetch(url,options)
+     }
+     markerLink.time=-10000;sendMarker()""")
+    wait("markerAborted && !markerLink.sending && JSON.parse(markerLink.key)?.name===currentGoal().name")
+    assert app.marker.goal['x']==js('currentGoal().x')
     hotkey(0)
     wait('!desk.visible')
     before=js('markerLink.time')
@@ -71,7 +93,23 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     wait('desk.visible')
     capture('guide-treasure')
     click('#guidePrefs')
-    wait("$('guide-radius') && all('[data-settings]').length===12")
+    wait("$('guide-radius') && all('[data-settings]').length===13")
+    assert js("guideOptions.autoEnd && guideOptions.arrival===25 && $('guide-arrival').value==='25'")
+    capture('guide-arrival')
+    # Old files have no autoEnd. Loading must preserve customized values.
+    assert js("""(()=>{
+        const {autoEnd,...legacy}=guideOptions
+        prefs({...legacy,arrival:17,radius:620,filters:['box']},'/guidance')
+        const opts=Object.assign(defaultGuideOptions(),prefs(null,'/guidance'))
+        return opts.autoEnd && opts.arrival===17 && opts.radius===620 && opts.filters.join()==='box'
+    })()""")
+    click('#settingsFields [data-tune=autoEnd]')
+    js("window.setArrival=v=>{const b=$('guide-arrival');b.value=v;b.dispatchEvent(new Event('change'))};setArrival(12)")
+    assert js("!prefs(null,'/guidance').autoEnd && prefs(null,'/guidance').arrival===12")
+    for invalid in (0, 4, 101, 10.5):
+        js(f"setArrival({invalid})")
+        assert js("$('guide-arrival').value==='12' && guideOptions.arrival===12")
+    js("setArrival(25)")
     click('#settingsFields [data-tune=radar]')
     js("$('guide-radius').value='850';$('guide-radius').dispatchEvent(new Event('change'))")
     assert js("prefs(null,'/guidance').radius===850 && guideOptions.radar && $('quickRadius').value==='850'")
@@ -95,10 +133,62 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     assert app.marker.goal['h']==js('currentGoal().h')
     pose(-267.6,637.02,-36)
     wait("guideRun.arrived")
+    time.sleep(1.35)
+    assert js("guideRun.target && !guideOptions.autoEnd && guideRun.arrived")
     print("PASS G1–G4/G6/G8/G9 directions, heights, arrival guards, filtered radar, entrance change, warp ranking.")
     click('[data-aim=stop]')
     wait("markerLink.key==='null'")
     assert app.marker.goal is None
+    click('#guidePrefs')
+    wait("$('guide-arrival')")
+    click('#settingsFields [data-tune=autoEnd]')
+    js("setArrival(10)")
+    assert js("prefs(null,'/guidance').autoEnd && prefs(null,'/guidance').arrival===10")
+    click('#cancel')
+    # Check horizontal and vertical thresholds before changing the HUD state.
+    js("window.beforeArrival=[...found].join();startGuide({l:'ground',x:0,y:0,h:20,title:'测试目的地'})")
+    wait("JSON.parse(markerLink.key)?.name==='测试目的地' && motion.markerLive")
+    assert js("""(()=>{
+        const a={l:'ground',x:6,y:0,h:28}
+        return guideReading(a,currentGoal()).close && !guideReading({...a,h:28.01},currentGoal()).close
+    })()""")
+    for args in ((0,0,20,0,'depths'),(0,0,31),(11,0,20)):
+        pose(*args)
+        js("guidanceTick()")
+        assert js("!!guideRun.target && !guideRun.arrivalFix && !guideRun.arrived")
+    pose(6,0,28)
+    wait("guideRun.arrivalFix!=null")
+    pose(15,0,20)
+    wait("!guideRun.arrivalFix && !guideRun.arrived")
+    normal_frame=app.marker.frame
+    def menu(goal):
+        raise Unavailable('interface')
+    app.marker.frame=menu
+    wait("!motion.markerLive")
+    pose(0,0,20)
+    time.sleep(1.3)
+    assert js("!!guideRun.target && !guideRun.arrivalFix")
+    app.live.point=None
+    wait("!motion.point && !!guideRun.target")
+    app.marker.frame=normal_frame
+    pose(12,0,20)
+    wait("motion.markerLive && !guideRun.arrived")
+    # Clear the marker while minimized, keeping the persisted toggle enabled.
+    hotkey(0)
+    wait('!desk.visible')
+    pose(6,0,28)
+    wait("!guideRun.target && markerLink.key==='null' && guideRun.notice.includes('已结束导航')")
+    assert js("desk.marker && [...found].join()===beforeArrival && $('compassCard').hidden && $('compactCompass').hidden")
+    assert not app.marker.goal and app.desktop.MarkerEnabled
+    assert js("""(()=>{guideRun.until=0;guidanceTick();return $('guideCard').textContent.includes('测试目的地')})()""")
+    hotkey(0)
+    wait('desk.visible')
+    js("startGuide({l:'ground',x:6,y:10,title:'无高度图钉'})")
+    wait("JSON.parse(markerLink.key)?.name==='无高度图钉' && motion.markerLive")
+    assert js("!guideRun.lastArrival")
+    wait("!guideRun.target && markerLink.key==='null' && guideRun.notice.includes('已到目标附近')")
+    assert app.marker.goal is None
+    print("PASS arrival radius, toggle, off-layer, height, brief visits, HUD, lost fixes and background auto-end.")
     click('#navPanel [data-marker]')
     wait("!desk.marker")
     assert not app.desktop.MarkerEnabled
@@ -147,6 +237,13 @@ def check_guide(app, win, js, wait, click, capture, simulate, original, relocate
     wait("routeIndex()===1")
     hotkey(3)
     wait("routeIndex()===0")
+    if js('guideRun.target.via'):
+        click('#gateStep')
+    destination=js("currentGoal()")
+    pose(destination['x'],destination['y'],destination.get('h') or 0,0,destination['l'])
+    wait("guideRun.arrived")
+    time.sleep(1.25)
+    assert js("guideOptions.autoEnd && guideRun.target?.route && routeIndex()===0 && !hasMark(guideRun.target.a)")
     name=js("guideRun.target.a.id")
     key=next(a for a,v in app.assets.lookup['armor'].items() if v==name)
     simulate(relocated(original,(110,324,1050),key),int(time.time())-11200)

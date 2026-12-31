@@ -13,7 +13,8 @@ from underworld import UnderworldJob
 from model_library import ModelLibrary
 import quests
 import world_level
-from realtime import LiveTracker
+from realtime import LiveTracker, Unavailable
+from voice_memories import VoiceLibrary, INDEX as VOICES
 from environment import Environment
 from marker import MarkerFeed
 from first_run import FirstRun
@@ -135,6 +136,7 @@ class Resources:
                'trailjs':'trails.js','trailcss':'trails.css',
                'catalogcss':'catalog.css','code':'atlas.js','live':'live.js','movement':'movement.js',
                'playerarrow':'player-arrow.js'}
+        web_files.update(voicejs='voices.js',voicecss='voices.css')
         web_files.update(questjs='quests.js',questcss='quests.css',controlcss='controls.css')
         self.stripes = [files[f'hd/ground-{i}.zip'] for i in range(5)]
         self.set_landscape(load_snapshot(HOME, DATA))
@@ -155,6 +157,7 @@ class Resources:
         self.depth_builder=parts['depthbuilder'].encode('utf8')
         adventure,self.lookup['quests']=quests.catalog(WEB)
         self.local_logs={}
+        parts.update(voiceindex=compact(VOICES))
         parts.update(adventure=compact(adventure),nativeicons=compact(local_icons(HOME)),landstate=self.landstate)
         parts.update(shared=compact(self.shared),forge=compact(dict(materials=sorted(self.materials),sources=shop['sources'])),wardrobe=compact(self.wardrobe),themes=compact(THEMES),lookup=compact(self.lookup),items=compact(self.items),tiles=compact(tiles),changes=compact(release_notes()),
                      land=compact(map_landmarks(json.loads(files['land.json'].read_text('utf8')))),version=VERSION)
@@ -307,6 +310,7 @@ class Atlas:
         self.live=LiveTracker(resources.shrines, self.model_library.sky.near)
         self.environment=Environment(home)
         self.marker=MarkerFeed(self)
+        self.voices=VoiceLibrary(home,DATA,atomic_json)
         self.trail=Trails(home)
         self.next_sample=0
         self.current=None
@@ -395,7 +399,49 @@ class Atlas:
             self.next_sample=now+(.24 if status in ('live','shrine') else 1.2)
             if recording:
                 self.trail.observe(sample,now)
-            return dict(sample,trailCursor=self.trail.cursor,environment=self.environment.snapshot(now))
+            return dict(sample,trailCursor=self.trail.cursor,environment=self.environment.snapshot(now),
+                        markerLive=self.marker.has_live_frame(),
+                        voiceLive=not background and self.voice_live(status,now))
+
+    def voice_live(self,status,now):
+        # A live coordinate alone is also available behind paused game menus.
+        # Check the foreground and HUD independently of the navigation overlay.
+        v=self.voices
+        if not v.enabled or status!='live' or not hasattr(self.desktop,'VoiceForeground') or not hasattr(self.live,'lock'):
+            v.front=False
+            v.pid=None
+            return False
+        with self.live.lock:
+            game=self.live.game
+            if not game or not self.desktop.VoiceForeground(game.pid):
+                v.front=False
+                return False
+            if v.pid!=game.pid or now-v.checked_at>=.14:
+                v.checked_at=now
+                v.pid=game.pid
+                try:
+                    game.require_gameplay()
+                    v.front=True
+                except (OSError,Unavailable,ValueError):
+                    v.front=False
+            return v.front
+
+    def memories(self,payload):
+        v=self.voices
+        with self.lock:
+            scope=self.tracking.baseline[0] if self.current and self.tracking.baseline else None
+        if type(payload) is dict and payload.get('action')=='caption':
+            title,line=payload.get('title'),payload.get('line')
+            if type(title) is not str or type(line) is not str or len(line)>180 or len(title)>100:
+                raise ValueError()
+            if self.desktop:
+                ok=(v.enabled and v.options['overlay'] and v.front and v.pid and
+                    time.monotonic()-v.checked_at<.65 and scope and scope==payload.get('scope'))
+                self.desktop.SetVoiceCaption(v.pid if ok else 0,title,line)
+            return {}
+        result=v.command(payload,scope,self.choose)
+        if self.desktop:self.desktop.SetVoiceEnabled(bool(result['active']))
+        return result
 
     def workplan(self,obj):
         if type(obj) is not dict or set(obj) not in ({'scope'},{'scope','gear','extra'}):
@@ -426,6 +472,7 @@ class Atlas:
         return obj
 
     def command(self,path,payload):
+        if path=='/voices':return self.memories(payload)
         if path=='/environment':
             with self.lock:
                 if payload is not None:
@@ -622,6 +669,7 @@ class Server(BrowserServer):
         self.atlas.underworld.close()
         self.atlas.landscape_job.close()
         self.atlas.model_library.tools.close()
+        self.atlas.voices.cancel.set()
         self.atlas.live.close()
         self.atlas.phone.close()
         with self.atlas.lock:
@@ -685,6 +733,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(pack.read(entry),'image/webp')
         if not secrets.compare_digest(self.headers.get('X-Atlas-Session','').encode(),srv.secret.encode()):
             return self.send(status=403)
+        if not post and url.path.startswith('/voices/') and not url.query:
+            key=re.fullmatch(r'/voices/((?:text-)?(?:zh|en|ja))/(vm_(?:zelda|rauru|kohga)_[0-9]{3})',url.path)
+            item=app.voices.read(*key.groups()) if key else None
+            if not item:return self.send(status=404)
+            return self.send(dict(text=item)) if isinstance(item,str) else self.send(*item)
         if not post and url.path.startswith('/terrain/sky/') and not url.query:
             key=re.fullmatch(r'/terrain/sky/([a-f0-9]{20})/(catalog|c0|[hms][0-9]{1,5})',url.path)
             data=app.model_library.sky.read(*key.groups()) if key else None
@@ -738,7 +791,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(app.assets.local_logs[lang])
         if not post and url.path=='/world' and not url.query:
             return self.send(app.assets.world)
-        if not post and url.path in ('/world-level','/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
+        if not post and url.path in ('/voices','/world-level','/intro','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             return self.send(app.command(url.path,None))
         if not post and url.path=='/prefs':
             return self.send(app.preferences())
@@ -754,7 +807,7 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 result=app.trail.read(mode,int(since))
             return self.send(result)
-        if post and url.path in ('/world-level','/intro','/phone','/map-models','/depths','/depth-detail','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
+        if post and url.path in ('/voices','/world-level','/intro','/phone','/map-models','/depths','/depth-detail','/landscape-job','/updates','/workplan','/prefs','/select','/export','/tracking','/release-player','/clear-trail','/layers','/theme','/sidebar','/language','/navigation','/view','/guidance','/desktop','/relief','/environment') and not url.query:
             size=int(self.headers.get('Content-Length','0'))
             if not (0<size<200000 and self.headers.get('Origin')==srv.origin and
                     self.headers.get('Content-Type')=='application/json'):

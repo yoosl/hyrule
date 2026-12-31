@@ -2,7 +2,7 @@
 // the interpolated view. Limit the visual delay even after a slow request.
 const livePeriod=1000/30
 const motion={point:null,view:null,from:null,start:0,end:0,paused:false,pending:false,timer:0,epoch:0,controller:null,
- status:'waiting',lastAt:0,lastMove:0,lastGuide:0,held:null,room:'',shrineName:''}
+ status:'waiting',lastAt:0,lastMove:0,lastGuide:0,markerLive:false,held:null,room:'',shrineName:''}
 const locationMessages={
  live:'实时定位 · 来自运行中的游戏',offline:'游戏未运行，使用存档位置',waiting:'等待读取存档',
  off:'实时定位已关闭，使用存档位置',loading:'正在等待可用的玩家坐标，暂用存档位置',
@@ -40,13 +40,14 @@ function pauseFollow(){
  updatePlayerDock()
 }
 function resetMotion(status='waiting'){
+ window.voiceUI?.reset()
  environment.reset(status)
  motion.epoch++
  clearTimeout(motion.timer);motion.controller?.abort();motion.controller=null
  motion.pending=false
  motion.view=motion.point=motion.from=motion.held=null;motion.paused=false
  motion.room=motion.shrineName=''
- motion.status=status;motion.lastAt=motion.lastMove=motion.lastGuide=0
+ motion.status=status;motion.markerLive=false;motion.lastAt=motion.lastMove=motion.lastGuide=0
  if(flight?.player)flight=null
 }
 function refreshSignal(){
@@ -82,6 +83,8 @@ function receiveSignal(value){
  environment.receive(value)
  const now=performance.now(),p=value.point,old=motion.point,previous=old||motion.held
  const matched=value.group===sync.last?.group
+ motion.markerLive=matched&&value.markerLive===true
+ window.voiceUI?.sample(value,matched,now)
  if(value.status!=='live'||!p||!matched){
   let next=value.status
   if(next==='live'||(next==='shrine'&&!matched))next='profile'
