@@ -4,6 +4,7 @@ const settingsSections={
  tracking:['定位与足迹','player',trackingSettings],
  phone:['手机地图','phone',phoneSettings],
  guidance:['寻宝导航','compass',guidanceSettings],
+ voices:['声之记忆','voice',el=>voiceUI.settings(el)],
  appearance:['外观与显示','palette',appearanceSettings],
  models:['地图模型','stack',el=>modelManager.mount(el)],
  environment:['时间与天气','daylight',el=>environment.settings(el)],
@@ -35,6 +36,7 @@ function showSettings(key='save'){
     const {language}=prefs({language:picker.value},'/language')
     languageUI.use(language);labelLanguage()
     if($('settingsPage')?.dataset.page==='phone')showSettings('phone')
+    if($('settingsPage')?.dataset.page==='voices')showSettings('voices')
     if($('settingsPage')?.dataset.page==='environment')showSettings('environment')
     if(forgeMapActive()&&forge.entry){forge.type='all';prepareSites(false)}
     paint()

@@ -159,7 +159,7 @@ async function readDesktop(){
  }catch{if(!desk.ready)applyDesktop(null)}
 }
 window.chrome?.webview?.addEventListener('message',e=>{
- if(e.data==='atlas-pulse'){backgroundGuide();return}
+ if(e.data==='atlas-pulse'){backgroundGuide();window.voiceUI?.pulse();return}
  if(e.data==='atlas-prev'||e.data==='atlas-next'){stepGuide(e.data==='atlas-prev'?-1:1);return}
  if(typeof e.data==='string'&&e.data.startsWith('atlas-window:'))applyDesktop(JSON.parse(e.data.slice(13)))
 })
@@ -264,10 +264,11 @@ function keySettings(el){
  syncDesktopControls()
 }
 const settingHints={
+ voices:'声之记忆 语音 旁白 音量 日语 中文配音 字幕 自动播放 记忆图鉴 资源包 下载 试听 声の記憶 音声 ボイス 自動再生 字幕 voice memories narration subtitles audio volume captions playback packs',
  environment:'时间 天气 时钟 环境 预览 同步 雨雪 晴天 手机 共有 時刻 天気 昼夜 光照 日落 夜景 3D 光 ライティング time weather clock preview environment rain snow sync day night light sunset',
  save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 新手引导 世界等级 积分 怪物 技巧 ワールドレベル ポイント world level xp save tx setup welcome',
  phone:'局域网 手机 地图 扫码 二维码 平板 共享 共有 スマホ 携帯 mobile phone tablet QR LAN',
- guidance:'导航 寻宝 雷达 扫描 半径 到达 偏离 路线 切换 入口 悬浮条',
+ guidance:'导航 寻宝 雷达 扫描 半径 到达距离 到达提醒 到达后自动结束导航 游戏内目标标记 偏离 路线 切换 入口 悬浮条 marker arrival distance auto end マーカー 到着 距離 自動終了',
  tracking:'地图 跟随 定位 实时 轨迹 足迹 通知 提醒 自动切层',
  models:'地图模型 模型管理 地表 地底 三维 地形 建筑 缓存 空间 生成工具 下载 导入 离线 删除 清理 游戏目录 3D map models surface depths terrain buildings download cache storage offline import delete tools マップ モデル 地形 地上 地底 建物 生成 ダウンロード 削除 容量 キャッシュ',
  appearance:'地底 亮度 地形 3D 地上 明るさ 地形表示 depths terrain brightness language 语言 English 中文 日本語 日文 日语 言語 主题 地图 显示 地名 外观 颜色 配色 重启 视野 记忆 小地图 侧边栏 侧栏 宽度 折叠 sidebar width サイドバー 幅',

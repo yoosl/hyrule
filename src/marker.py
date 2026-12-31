@@ -79,6 +79,14 @@ class MarkerFeed:
         self.closed = False
         self.until = 0
         self.status = 'waiting'
+        self.last_frame = None
+
+    def has_live_frame(self):
+        # A delayed marker heartbeat cannot tell us if the game is in a menu
+        # right now. Use the camera worker's last successful frame instead.
+        with self.lock:
+            return (not self.closed and self.goal is not None and self.last_frame is not None
+                    and time.monotonic() - self.last_frame < .25)
 
     def set_goal(self, goal):
         validate_goal(goal)
@@ -88,13 +96,15 @@ class MarkerFeed:
                 goal = None
             if self.goal != goal:
                 self.goal = goal
+                self.last_frame = None
                 self.status = 'waiting'
                 if desktop is not None:
                     desktop.ClearMarker()
                 self.changed.set()
             if goal:
                 self.until = time.monotonic() + 5
-                if self.worker is None:
+                if self.worker is None or not self.worker.is_alive():
+                    self.status = 'waiting'
                     self.worker = threading.Thread(target=self.run, name='Navigation marker', daemon=True)
                     self.worker.start()
             return {'status': self.status}
@@ -134,7 +144,8 @@ class MarkerFeed:
                 if self.closed:
                     return
                 if time.monotonic() >= self.until and self.goal:
-                    self.goal = None
+                    self.goal = self.last_frame = None
+                    self.status = 'waiting'
                     self.app.desktop.ClearMarker()
                 goal = self.goal
                 if not goal:
@@ -154,7 +165,9 @@ class MarkerFeed:
                 self.status = status
                 if frame:
                     self.app.desktop.SetMarker(*frame)
+                    self.last_frame = time.monotonic()
                 else:
+                    self.last_frame = None
                     self.app.desktop.ClearMarker()
             if frame:
                 # Python 3.12 sleep uses a high-resolution timer on Windows.

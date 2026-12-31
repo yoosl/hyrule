@@ -4,10 +4,13 @@ const radarTypes={
  outfit:['服装','base zgw'],box:['宝箱','chest zgwbox inside'],shrine:['神庙','shrine'],
  korok:['克洛格','korok carry friend'],cave:['洞窟与水井','cave well frog'],tower:['鸟望台与根','tower root']
 }
-const guideOptions={arrival:25,deviation:150,radius:500,auto:true,radar:false,filters:Object.keys(radarTypes)}
+function defaultGuideOptions(){
+ return {arrival:25,autoEnd:true,deviation:150,radius:500,auto:true,radar:false,filters:Object.keys(radarTypes)}
+}
+const guideOptions=defaultGuideOptions()
 try{Object.assign(guideOptions,prefs(null,'/guidance'))}catch{notify('寻宝偏好读取失败，暂用默认值')}
-const guideRun={target:null,player:null,from:null,last:null,arrived:false,off:false,since:null,
- rows:[],near:new Set(),scanned:0,alerted:0,buckets:null,notice:'',until:0,barTime:0,sending:false,barKey:'',tabPage:0}
+const guideRun={target:null,player:null,from:null,last:null,arrived:false,arrivalFix:null,off:false,since:null,
+ rows:[],near:new Set(),scanned:0,alerted:0,buckets:null,notice:'',lastArrival:'',until:0,barTime:0,sending:false,barKey:'',tabPage:0}
 function saveGuide(){
  try{prefs(guideOptions,'/guidance')}catch{notify('本次寻宝偏好未能保存')}
  resetRadar();guidanceTick()
@@ -40,14 +43,15 @@ function rankStation(p,exclude=null,stations=navState.stations,open=navState.unl
 }
 function guideReading(p,q){
  if(!p||!q)return {d:null,delta:null,angle:-1,heading:'等待定位',height:'',close:false}
- const d=lengthOf(p,q),delta=Number.isFinite(p.h)&&Number.isFinite(q.h)?Math.round(q.h-p.h):null
+ const d=lengthOf(p,q),rise=Number.isFinite(p.h)&&Number.isFinite(q.h)?q.h-p.h:null
+ const delta=rise==null?null:Math.round(rise)
  const az=(Math.atan2(q.x-p.x,q.y-p.y)*180/Math.PI+360)%360
  const relative=Number.isFinite(p.yaw),angle=d<.5?-1:Math.round(az-(relative?p.yaw:0)+360)%360
  const name=['北','东北','东','东南','南','西南','西','西北'][Math.round(az/45)%8]
  const turn=['前方','右前','右侧','右后','后方','左后','左侧','左前'][Math.round(angle/45)%8]
  const heading=angle<0?'水平重合':relative?turn+' · '+name:'北向图 · '+name
  const height=delta==null?'高度未知':delta===0?'同高度':(delta>0?'↑ ':'↓ ')+meters(Math.abs(delta))
- const close=p.l===q.l&&Math.hypot(d,delta??0)<=guideOptions.arrival
+ const close=p.l===q.l&&Math.hypot(d,rise??0)<=guideOptions.arrival
  return {d,delta,angle,heading,height,close}
 }
 function segmentOffset(a,b,p){
@@ -62,7 +66,7 @@ function guideAlert(text,duration=3800){
 function currentGoal(){const t=guideRun.target;return t?.via?t.entry:t?.p}
 function resetSegment(){
  const g=guideRun
- g.from=g.last=g.since=null;g.arrived=g.off=false
+ g.from=g.last=g.since=g.arrivalFix=null;g.arrived=g.off=false
 }
 function guidePlayer(){
  if(!isLinked()||!sync.last||sync.selecting||sync.error==='checking')return null
@@ -79,7 +83,7 @@ function startGuide(p,a=null,route=false,index=0,context=null,quiet=false){
  g.target={p,a,name,route,gate,entry,via:!!(entry&&!gate.reference&&!near),context,
   collected:a?hasMark(a):false,profile:sync.last?.group||null,version:sync.version}
  resetSegment()
- g.notice='';g.until=0
+ g.notice=g.lastArrival='';g.until=0
  if(!quiet){
   if(!desk.mini){setNav('guide');$('navPanel').scrollTop=0}
   closePop()
@@ -89,8 +93,10 @@ function startGuide(p,a=null,route=false,index=0,context=null,quiet=false){
  if(desk.mini)fitCompactTarget()
  paint()
 }
-function stopGuide(message=''){
+function stopGuide(message='',arrived=false){
  guideRun.target=null;resetSegment()
+ // Keep the outcome visible on return from the game without silencing radar alerts.
+ guideRun.lastArrival=arrived?message:''
  guideRun.notice='';guideRun.until=0
  if(message)guideAlert(message)
  updateGuideCard(null);paint()
@@ -152,21 +158,40 @@ function checkCollection(){
  if(j<0){stopGuide('路线完成 · 所有服装均已收集');return}
  legAt(j,true);guideAlert('已收集 · 下一站 '+guideRun.target.name)
 }
+// Count elapsed time between fresh fixes, never timer ticks on a frozen
+// position. Collection routes advance on confirmed progress, not proximity.
+function atDestination(r,now){
+ const g=guideRun,t=g.target,at=motion.lastAt
+ if(!guideOptions.autoEnd||t.route||t.via||!r.close||sync.error||!tracking.realtime||
+    motion.status!=='live'||now-at>650||(desk.marker&&!motion.markerLive)){
+  g.arrivalFix=null
+  return false
+ }
+ if(!g.arrivalFix||at-g.arrivalFix.last>650)g.arrivalFix={start:at,last:at}
+ g.arrivalFix.last=at
+ return at-g.arrivalFix.start>=1000
+}
 function checkTravel(p,now){
  const g=guideRun,t=g.target
  let q=currentGoal(),r=guideReading(p,q)
  // Saved positions can be old or stand in for shrine interiors. Never trigger proximity from them.
  if(!p||p!==motion.point||now-motion.lastAt>2200){
-  if(g.from||g.arrived){resetSegment();paint()}
+  if(g.from||g.arrived||g.arrivalFix){resetSegment();paint()}
   return r
  }
  if(t.via&&(r.close||(p.l===t.p.l&&t.entry.l!==t.p.l))){
   t.via=false;resetSegment();q=t.p;r=guideReading(p,q)
   guideAlert('已切换至目标 · '+t.name);paint()
+  return r
+ }
+ const near=q.rough||r.delta==null
+ if(atDestination(r,now)){
+  stopGuide((near?'已到目标附近':'已抵达')+' · '+t.name+' · 已结束导航',true)
+  return null
  }
  if(r.close&&!g.arrived){
   g.arrived=true;g.off=false;g.since=null;paint()
-  guideAlert((q.rough||r.delta==null?'已到目标附近 · ':'已抵达 · ')+t.name)
+  if(!guideOptions.autoEnd||t.route)guideAlert((near?'已到目标附近 · ':'已抵达 · ')+t.name)
  }else if(!r.close&&(p.l!==q.l||Math.hypot(r.d,r.delta??0)>guideOptions.arrival*1.45)){
   if(g.arrived){g.arrived=false;paint()}
  }
@@ -283,8 +308,10 @@ function guidanceSettings(el){
  el.innerHTML='<div class="miniPromo">'+ico('compass')+'<div><strong>独立导航悬浮条</strong><small>隐藏主地图后继续显示。拖动可移动，双击返回地图。</small></div><button class="navPrimary" data-strip>悬浮条</button></div>'+
  '<div class="trackOptions gameCue">'+markerToggle()+'</div>'+
  '<p>开启实时定位并开始导航，切回游戏即可看到目标。金色菱形标出位置，边缘箭头指示方向，距离按水平直线计算。无高度的目标只显示方位。</p>'+
- '<h4>导航距离</h4><div class="tuneRows">'+
- [['arrival','到达提醒',5,100],['deviation','偏离提醒',0,1000],['radius','雷达半径',50,3000]].map(([key,title,min,max])=>'<label>'+title+'<small>'+min+' – '+max+' 米</small><input id="guide-'+key+'" aria-label="'+title+'（米）" type="number" min="'+min+'" max="'+max+'" value="'+guideOptions[key]+'"> 米</label>').join('')+'</div>'+
+ '<h4>导航距离</h4><div class="trackOptions">'+
+ guideTuning('autoEnd','到达后自动结束导航','在目标范围内停留约一秒后结束单点导航。收集路线仍按收集进度切换。')+'</div>'+
+ '<div class="tuneRows">'+
+ [['arrival','到达距离',5,100],['deviation','偏离提醒',0,1000],['radius','雷达半径',50,3000]].map(([key,title,min,max])=>'<label>'+title+'<small>'+min+' – '+max+' 米</small><input id="guide-'+key+'" aria-label="'+title+'（米）" type="number" min="'+min+'" max="'+max+'" value="'+guideOptions[key]+'"> 米</label>').join('')+'</div>'+
  '<p>偏离距离设为 0 可关闭提醒。重算以当前位置为新起点。距离按水平直线计算，到达判断会计入已知高度差。</p>'+
  '<div class="trackOptions">'+guideTuning('auto','自动切换路线目标','当前服装确认收集后，跳过已收集的站点')+
  guideTuning('radar','雷达靠近提醒','仅在实时定位时提示新进入范围的目标')+'</div>'+
@@ -295,12 +322,13 @@ function guidanceSettings(el){
   const el=$('guide-'+key)
   el.onchange=()=>{
    if(!el.value||!el.checkValidity()){el.value=guideOptions[key];notify('请输入范围内的整数米数');return}
+   if(key==='arrival')guideRun.arrivalFix=null
    guideOptions[key]=+el.value;saveGuide();syncGuideControls()
   }
  }
  $('guideKeys').onclick=()=>showSettings('keys')
  $('guideDefaults').onclick=()=>{
-  Object.assign(guideOptions,{arrival:25,deviation:150,radius:500,auto:true,radar:false,filters:Object.keys(radarTypes)})
+  Object.assign(guideOptions,defaultGuideOptions())
   if(desk.marker)desktopChange('marker',false)
   saveGuide();showSettings('guidance')
   if(navState.tab==='guide')renderNav()
@@ -369,18 +397,24 @@ function updateGuideCard(r){
   const item=step?'<div class="aimSteps"><button data-step="-1" aria-label="上一个目标" title="上一个目标">'+ico('left')+'</button><small>'+step+'</small><button data-step="1" aria-label="下一个目标" title="下一个目标">'+ico('right')+'</button></div>':''
   const gate=t.gate?'<button id="gateStep">'+ico('itinerary')+(t.via?'跳过入口':'先去'+(t.gate.reference?'参考':'')+t.gate.kind)+'</button>':''
   replace(large.querySelector('.aimOptions'),item+gate)
- }else if(large)replace(large,'<p class="guideEmpty">'+(msg?esc(msg):hint)+'</p>')
+ }else if(large)replace(large,'<p class="guideEmpty">'+esc(msg||g.lastArrival||hint)+'</p>')
  if(!compact.hidden)replace(compact,'<button class="aimHead" data-nav="guide" title="寻宝导航">'+head+ico('right')+'</button>')
  if(desk.mini&&t)replace(mini,head)
  const barHint=msg||[step,hint].filter(Boolean).join(' · ')
  sendStrip([phase,d,barHint,angle])
  sendMarker()
 }
-const markerLink={key:'null',time:0,sending:false,status:''}
+const markerLink={key:'null',time:0,sending:null,status:''}
+// A save may be busy for several polls. Keep the last verified player while
+// it is being rewritten. The native feed rechecks the live profile per frame.
+function markerLinked(){
+ return isLinked()&&!sync.selecting&&(!sync.error||sync.error==='busy')&&sync.last?.group
+}
 function syncMarkerControls(){
  const hint=!desk.marker?'在游戏画面中跟随当前导航目标':
   !tracking.realtime?'请先开启实时定位':!guideRun.target?'请先选择导航目标':
-  !isLinked()||!sync.last||sync.error?'等待存档联动':!motion.point?(locationMessages[motion.status]||'等待实时定位'):
+  !markerLinked()?'等待存档联动':!motion.point?(locationMessages[motion.status]||'等待实时定位'):
+  markerLink.status==='retry'?'正在重新连接目标标记':
   markerLink.status==='interface'?'返回大世界后显示':
   markerLink.status==='camera'?'等待游戏镜头':currentGoal()?.h==null?'仅方位 · 切回游戏查看':'已开启 · 切回游戏查看'
  for(const b of all('[data-marker]')){
@@ -393,19 +427,26 @@ function syncMarkerControls(){
 function sendMarker(){
  syncMarkerControls()
  const m=markerLink,q=currentGoal(),t=guideRun.target,now=performance.now()
- if(m.sending||!desk.ready)return
- const enabled=desk.marker&&tracking.realtime&&isLinked()&&!sync.selecting&&!sync.error&&sync.last?.group
+ if(!desk.ready)return
+ const enabled=desk.marker&&tracking.realtime&&markerLinked()
  const name=t?.via?t.entry.name||t.gate.kind:t?.name
  const value=enabled&&q?{x:q.x,y:q.y,h:Number.isFinite(q.h)?q.h:null,group:sync.last.group,
   name:Array.from(languageUI.text(name||'自定坐标').replace(/[\u0000-\u001f]/g,' ')).slice(0,80).join('')}:null
  const key=JSON.stringify(value)
+ if(m.sending){
+  // An occluded WebView can throttle setTimeout, but still receives native pulses.
+  if(m.sending.key!==key||now-m.time>=1600)m.sending.controller.abort()
+  return
+ }
  if(key===m.key&&(!value||now-m.time<1250))return
- m.sending=true;m.time=now
- request('/desktop',{key:'markerGoal',value}).then(res=>{
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),1600)
+ m.sending={key,controller};m.time=now
+ request('/desktop',{key:'markerGoal',value},controller.signal).then(res=>{
   m.key=key;m.status=res.status
- }).catch(()=>{m.key='';m.status=''}).finally(()=>{
-  m.sending=false
-  if(m.key)sendMarker()
+ }).catch(()=>{m.key='';m.status='retry'}).finally(()=>{
+  clearTimeout(timeout);m.sending=null
+  if(m.key||controller.signal.aborted)sendMarker()
  })
 }
 function sendStrip(data){
@@ -430,21 +471,25 @@ function guidanceTick(){
  if(!g.target&&navState.tab!=='guide'&&!guideOptions.radar&&!desk.beacon&&!desk.marker&&markerLink.key==='null')return
  const p=guidePlayer(),profile=sync.last?.group
  if(profile&&profile!==g.player){
-  g.player=profile;resetRadar();resetSegment()
+  g.player=profile;g.lastArrival='';resetRadar();resetSegment()
  }
  checkCollection()
- const r=g.target?checkTravel(p,now):null
+ const target=g.target,r=target?checkTravel(p,now):null
  if(navState.tab==='guide'||guideOptions.radar)scanRadar(p,now)
- updateGuideCard(r)
+ if(!target||g.target)updateGuideCard(r) // stopGuide already cleared both overlays.
 }
 function guidanceDesktop(){
  guideRun.barKey='';syncGuideControls();guidanceTick()
 }
 let pulseRead=0,pulseSave=0
 function backgroundGuide(){
- if(!document.hidden||!(desk.beacon||desk.marker&&guideRun.target))return
+ if(!(desk.beacon||desk.marker&&guideRun.target||markerLink.key!=='null'||window.voiceUI?.watching))return
  const now=performance.now()
- if(now>=pulseRead){pulseRead=now+(motion.point?95:950);readPlayer(true)}
+ if(!document.hidden&&now-motion.lastGuide<350)return
+ if(now>=pulseRead){
+  pulseRead=now+(motion.point?95:950)
+  clearTimeout(motion.timer);readPlayer(true)
+ }
  if(now>=pulseSave){pulseSave=now+2000;poll()}
  guidanceTick()
 }

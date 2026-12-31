@@ -98,7 +98,7 @@ namespace AtlasDesktop {
             base.Dispose(disposing);
         }
         static bool Expired(Frame frame) {
-            return frame==null || Stopwatch.GetTimestamp()-frame.time>Stopwatch.Frequency/10;
+            return frame==null || Stopwatch.GetTimestamp()-frame.time>(frame.mode=="voice"?Stopwatch.Frequency:Stopwatch.Frequency/10);
         }
         void Conceal() {
             watchdog.Stop();
@@ -120,6 +120,21 @@ namespace AtlasDesktop {
             if(target==IntPtr.Zero || !GetClientRect(target,out client) || !ClientToScreen(target,ref origin)) {Conceal();return;}
             var area=Viewport(new Rectangle(origin.X,origin.Y,client.r,client.b),f.aspect);
             if(area.Width<360||area.Height<220){Conceal();return;}
+            if(f.mode=="voice") {
+                var areaWidth=Clamp((int)(area.Width*.71),300,2000);
+                int areaHeight=Clamp((int)(area.Height*.14),72,290);
+                var position=new Point(area.Left+(area.Width-areaWidth)/2,
+                    area.Bottom-areaHeight-(int)(area.Height*.105));
+                string id=areaWidth+"|"+areaHeight+"|"+f.name;
+                if(cache!=id) {
+                    using(var picture=DrawCaption(face,f.name,areaWidth,areaHeight)) {
+                        if(!Present(picture,position)){Conceal();return;}
+                    }
+                    cache=id;
+                }
+                Place(position,areaWidth,areaHeight);
+                return;
+            }
             int height=Clamp((int)Math.Round(area.Height*94/950.0),75,245);
             double scale=height/94.0;
             int width=(int)Math.Ceiling(292*scale),margin=(int)Math.Ceiling(8*scale);
@@ -138,6 +153,37 @@ namespace AtlasDesktop {
                 }
                 cache=key;
             }
+            Place(pos,width,height);
+        }
+        internal static Bitmap DrawCaption(FontFamily face,string text,int width,int height) {
+            string[] lines=text.Split(new[]{'\n'},2);
+            var image=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
+            float px=Math.Min(width/36f,height/4.45f);
+            using(var g=Graphics.FromImage(image))
+            using(var small=new Font(face,px*.68f,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var gold=new SolidBrush(Color.FromArgb(255,225,153)))
+            using(var plate=new LinearGradientBrush(new Rectangle(0,0,width,height),
+                        Color.FromArgb(157,6,24,25),Color.FromArgb(216,6,22,23),90f))
+            using(var format=new StringFormat {Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center}) {
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                g.FillRectangle(plate,0,0,width,height);
+                var body=lines.Length==2?lines[1]:text;
+                var room=new RectangleF(width*.035f,height*.30f,width*.93f,height*.64f);
+                g.DrawString(lines.Length==2?lines[0]:"",small,gold,
+                            new RectangleF(3,0,width-6,height*.33f),format);
+                for(float size=px;;size-=1) {
+                    using(var font=new Font(face,size,FontStyle.Regular,GraphicsUnit.Pixel)) {
+                        if(size>9&&g.MeasureString(body,font,(int)room.Width,format).Height>room.Height)continue;
+                        g.DrawString(body,font,Brushes.White,room,format);
+                        break;
+                    }
+                }
+            }
+            return image;
+        }
+        void Place(Point pos,int width,int height) {
+            int left=pos.X,top=pos.Y;
             if(Current==null || !EnabledForGame){Conceal();return;}
             if(!Visible) {
                 Show();

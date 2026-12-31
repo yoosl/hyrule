@@ -211,7 +211,28 @@ def check_ui(root, grid):
                     assert stats['cells']<=36 and stats['bytes']<=64*1048576, stats
                     if js("k>=.58"):
                         assert 25<=stats['pages']<=42 and stats['samples']>500000, stats
-                        assert stats['spacing'] in (.625,1.25,2.5,5), stats
+                        assert stats['spacing'] in (.3125,.625,1.25,2.5,5), stats
+                js("""$('reliefPitch').value=75;$('reliefPitch').oninput();flyTo(343,-1008,9)""")
+                active()
+                for quality in ('high','low','auto'):
+                    js("(()=>{const q=document.querySelector('#reliefPrefs .reliefQuality');q.value='"+quality+"';q.onchange()})()")
+                    active()
+                    stats=js("relief.buildings")
+                    assert stats['failed']==0 and stats['pages']>=25, stats
+                    projected,linear=js("""(()=>{
+                      const canvas=$('reliefCanvas')
+                      return [k*canvas.width/w*Math.sqrt(Math.sin(relief.pitch*Math.PI/180)),
+                        !!canvas.getContext('webgl2').getExtension('OES_texture_float_linear')]
+                    })()""")
+                    if linear and quality=='high' and projected>4.3:
+                        assert stats['spacing']==.3125, stats
+                    if not linear or quality=='low':
+                        assert stats['spacing']>=.625, stats
+                    assert js("""[[0,0],[2.25,.7],[-1.3,-2.72]].every(([x,y])=>{
+                      const p={x:cx+x,y:cy+y},r=world(...screen(p))
+                      return Math.hypot(r.x-p.x,r.y-p.y)<.1
+                    })"""), (quality,stats)
+                    print('PASS close picking:',quality,stats['spacing'],'m',flush=True)
                 for key,probe in [('depthBuildings','!relief.buildings.triangles'),
                                   ('depthDetail','!relief.buildings.pages'),
                                   ('depthRocks','!relief.buildings.rims')]:

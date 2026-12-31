@@ -53,7 +53,10 @@ class Navigation:
             seen.add(key)
 
     def check_guidance(self,obj):
-        fields(obj,'arrival deviation radius auto radar filters')
+        # Old preference files predate automatic arrival. Keep their custom distances.
+        require(type(obj) is dict)
+        fields(obj,'arrival deviation radius auto radar filters'+(' autoEnd' if 'autoEnd' in obj else ''))
+        require(type(obj.get('autoEnd', True)) is bool)
         for key,low,high in (('arrival',5,100),('deviation',0,1000),('radius',50,3000)):
             require(type(obj[key]) is int and low<=obj[key]<=high)
         require(type(obj['auto']) is bool and type(obj['radar']) is bool)

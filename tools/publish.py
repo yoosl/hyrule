@@ -22,6 +22,8 @@ manifest=ROOT/'versions'/(VERSION+'.json')
 def licenses():
     text='hyrule '+VERSION+'\n\n'
     text+='本项目使用本地 ZGW 寻衣地图的图标和底图。远景底图来源为 yalincc/totkmap，高清底图来自本机游戏地图资源。游戏和模组素材归原作者所有，仅供个人离线使用。\n'
+    text+='声之记忆点位参考 stonelantern/totk-notes，语音及字幕可选下载源为 yalincc/totkmap。语音、台词归各自权利人所有。\n'
+    text+='https://github.com/stonelantern/totk-notes\nhttps://github.com/yalincc/totkmap\n'
     text+='Microsoft Edge WebView2 SDK components © Microsoft Corporation.\nhttps://www.nuget.org/packages/Microsoft.Web.WebView2/\n'
     text+='PyInstaller bootloader (special distribution exception) https://pyinstaller.org/\n'
     text+='proxy_tools 0.1.0 · MIT · Jonathan Tushman · https://github.com/jtushman/proxy_tools\n'

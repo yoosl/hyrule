@@ -355,7 +355,7 @@ def exercise_window(app,target,alternative,scratch,old_id,active_id,parsed):
             js("$('search').dispatchEvent(new KeyboardEvent('keydown',{key:'t',bubbles:true}))")
             assert js("!$('modal').open")
             click('#settingsButton')
-            wait("settingsOpen() && $('saveChoice') && all('[data-settings]').length===12")
+            wait("settingsOpen() && $('saveChoice') && all('[data-settings]').length===13")
             assert js("$('dialogTitle').textContent==='设置中心' && $('settingsPage').dataset.page==='save'")
             capture('settings-save')
             click('[data-settings=tracking]')

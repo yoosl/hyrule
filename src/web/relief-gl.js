@@ -37,17 +37,25 @@ function makeReliefRenderer(canvas,field,quality){
  out float light;
  out float altitude;
  out float grade;
+ ${deep?depthVertices:''}
  flat out float part;
  float heightAt(ivec2 p){
-   if(fine)return texelFetch(samples,clamp(p,ivec2(0),textureSize(samples,0)-1),0).r;
+   if(fine)return ${deep?'depthAt(p)':'texelFetch(samples,clamp(p,ivec2(0),textureSize(samples,0)-1),0).r'};
    return texelFetch(heights,clamp(p,ivec2(0),ivec2(1199,999)),0).r;
  }
  void main(){
    ivec2 cell=ivec2(gl_VertexID/2,gl_InstanceID+gl_VertexID%2);
    ivec2 p=min(grid.xy+cell*grid.z,ivec2(1199,999));
-   if(fine)p=min(grid.xy+cell*grid.z,textureSize(samples,0)-1);
-   mapUV=(floating||voidWall)?slab.xy:(fine?corner+vec2(p)*(10./float(subdivision)):vec2(p)*10.0+5.0);
-   float z=(floating||voidWall)?slab.z:heightAt(p);
+   if(fine){
+     p=grid.xy+cell*grid.z;
+     ${deep?`if(refineDepth){
+       offset=vec2(p%2)*.5;
+       p=p/2;
+     }`:''}
+     p=min(p,textureSize(samples,0)-1);
+   }
+   mapUV=(floating||voidWall)?slab.xy:(fine?corner+(vec2(p)${deep?'+offset':''})*(10./float(subdivision)):vec2(p)*10.0+5.0);
+   float z=(floating||voidWall)?slab.z:${deep?'(fine&&refineDepth?depthVertex(p):heightAt(p))':'heightAt(p)'};
    if(outcrop){
      mapUV=rockOrigin+slab.xy/32.;z=slab.z/32.;
      vec2 edge=mapUV-rockWindow.xy;
@@ -83,7 +91,15 @@ function makeReliefRenderer(canvas,field,quality){
    // convert the world light into that basis before taking the dot product.
    float dx=heightAt(p+ivec2(1,0))-heightAt(p-ivec2(1,0));
    float dy=heightAt(p-ivec2(0,1))-heightAt(p+ivec2(0,1));
+   ${deep?`
+   // Share the slope at a vertex across all adjoining triangles. Give
+   // the axial differences twice the weight of each diagonal pair.
+   float nw=heightAt(p+ivec2(-1,-1)),ne=heightAt(p+ivec2(1,-1));
+   float sw=heightAt(p+ivec2(-1,1)),se=heightAt(p+ivec2(1,1));
+   dx=.25*(2.*dx+ne+se-nw-sw);
+   dy=.25*(2.*dy+nw+ne-sw-se);`:''}
    if(fine){dx*=float(subdivision);dy*=float(subdivision);}
+   ${deep?'depthSlope=vec2(-dx,dy)*.05;':''}
    vec3 normal=normalize(vec3(-dx*scale.z,-dy*scale.z,20.));
    grade=smoothstep(13.,43.,length(vec2(dx,dy))*min(scale.z,1.45));
    vec3 sun=lightDir();
@@ -288,7 +304,8 @@ function makeReliefRenderer(canvas,field,quality){
   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
   gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
  }else gl.texImage2D(flat,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,null)
- const samples=texture(6,'samples',flat,gl.NEAREST)
+ const subpixel=deep&&quality!=='low'&&quality!=='medium'&&!!gl.getExtension('OES_texture_float_linear')
+ const samples=texture(6,'samples',flat,subpixel?gl.LINEAR:gl.NEAREST)
  gl.texImage2D(flat,0,gl.R32F,1,1,0,gl.RED,gl.FLOAT,null)
  const cliffs=deep?null:makeCliffFaces(gl,program)
  const chasms=deep?null:makeShafts(gl,program,texture,field)
@@ -416,7 +433,10 @@ function makeReliefRenderer(canvas,field,quality){
   // must follow that same surface even on low-resolution viewports.
   if(deep&&detail)level=1
   const factor=detail?.factor||8
-  const lod=detail&&deep?(res>=2.7?1:res>=1.3?2:res>=.72?4:8):detail?(factor===16&&res>=3?1:(res>=1.48?1:res>=.72?2:4)*factor/8):0
+  // Keep the extra subdivision for close views with sufficient projected
+  // screen area. Low grazing angles and slower devices keep the normal grid.
+  const refine=detail&&subpixel&&res*Math.sqrt(a)>=4.25
+  const lod=detail&&deep?(refine?.5:res>=2.7?1:res>=1.3?2:res>=.72?4:8):detail?(factor===16&&res>=3?1:(res>=1.48?1:res>=.72?2:4)*factor/8):0
   if(detail)detail.level=lod
   // Pan across the gap in one continuous flight, including interrupted flights.
   // Sampling the highest surface every frame would snap up at the first ledge.
@@ -489,7 +509,8 @@ function makeReliefRenderer(canvas,field,quality){
   function strip(x0,y0,x1,y1,stride){
    if(x0>=x1||y0>=y1)return
    const x=Math.floor(x0/stride)*stride,y=Math.floor(y0/stride)*stride
-   gl.uniform3i(grid,x,y,stride)
+   if(stride===.5)gl.uniform3i(grid,x*2,y*2,1)
+   else gl.uniform3i(grid,x,y,stride)
    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(1+Math.ceil((x1-x)/stride)),Math.ceil((y1-y)/stride))
   }
   const {x0,y0,x1,y1}=box
@@ -497,6 +518,7 @@ function makeReliefRenderer(canvas,field,quality){
    const {u,v,size}=detail,l=Math.max(x0,u),t=Math.max(y0,v),r=Math.min(x1,u+size),b=Math.min(y1,v+size)
    strip(x0,y0,x1,Math.min(y1,t),1);strip(x0,Math.max(y0,b),x1,y1,1)
    strip(x0,t,Math.min(x1,l),b,1);strip(Math.max(x0,r),t,x1,b,1)
+   if(deep)gl.uniform1i(loc('refineDepth'),refine?1:0)
    gl.uniform1i(loc('fine'),1)
    if(deep)depthStrips(detail,cam,{x:cx,y:cy,dx:cam.width/(2*k),dy:cam.height/(2*k)},
     (l-u)*factor,(t-v)*factor,(r-u)*factor,(b-v)*factor,strip)

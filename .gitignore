@@ -1,6 +1,7 @@
 /.build/
 /data/.landscape/
 /data/.landscape-local/
+/data/.voices/
 /.signing/
 /hyrule.exe
 /hyrule-v*.exe

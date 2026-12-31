@@ -1,4 +1,5 @@
 {
+ "声之记忆": "Voice Memories",
  "云层天气": "Clouds & weather",
  "地表参照": "Surface below",
  "单独查看岛群": "Isolate islands",
@@ -684,6 +685,11 @@
  "独立导航悬浮条": "Floating navigation bar",
  "隐藏主地图后继续显示。拖动可移动，双击返回地图": "Stays visible when the map is hidden. Drag to move or double-click to return",
  "导航距离": "Distances",
+ "到达后自动结束导航": "End navigation on arrival",
+ "在目标范围内停留约一秒后结束单点导航。收集路线仍按收集进度切换。": "Stay in range for about a second to end single-destination navigation. Collection routes still advance when you collect an item.",
+ "到达距离": "Arrival radius",
+ "到达距离（米）": "Arrival radius (m)",
+ "正在重新连接目标标记": "Reconnecting the marker…",
  "到达提醒": "Arrival alert",
  "偏离提醒": "Off-course alert",
  "雷达半径": "Radar range",
