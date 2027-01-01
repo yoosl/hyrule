@@ -38,6 +38,7 @@ function showSettings(key='save'){
     if($('settingsPage')?.dataset.page==='phone')showSettings('phone')
     if($('settingsPage')?.dataset.page==='voices')showSettings('voices')
     if($('settingsPage')?.dataset.page==='environment')showSettings('environment')
+    if($('settingsPage')?.dataset.page==='tracking')showSettings('tracking')
     if(forgeMapActive()&&forge.entry){forge.type='all';prepareSites(false)}
     paint()
     $('settingsQuery').value=''
@@ -108,16 +109,94 @@ function saveSettings(el){
  all('[data-source]',el).forEach(b=>b.onclick=()=>selectSource(b.dataset.source))
 }
 function trackingSettings(el){
- el.innerHTML='<div class="liveInfo"><span id="signalStatus"></span><b id="liveLocation"></b></div>'+
+ el.innerHTML='<div class="liveInfo linkInfo"><div><span id="signalStatus"></span><b id="liveLocation"></b></div><strong id="linkSource" translate="no"></strong></div>'+
+  '<div class="linkChoice"><label for="linkMode">连接方式</label>'+
+  '<select id="linkMode"><option value="auto">自动选择</option><option value="prefer">优先使用官方接口</option><option value="memory">仅使用原有只读定位</option></select>'+
+  '<label id="linkPortBox" hidden>端口<input id="linkPort" inputmode="numeric" type="number" min="1" max="65535" step="1" required></label></div>'+
+  '<details id="linkDetails" open><summary>连接诊断</summary>'+
+  '<dl class="linkFacts">'+['游戏版本','Recomp','官方接口','所在场景','相机同步','时间与天气'].map((label,i)=>
+    '<div><dt>'+label+'</dt><dd translate="no" id="linkValue'+i+'">—</dd></div>').join('')+'</dl>'+
+  '<p id="linkHint" translate="no"></p></details>'+
   '<div class="trackOptions">'+
   trackSwitch('realtime','实时定位','读取游戏中的坐标和朝向，断开时显示存档位置')+
   trackSwitch('follow','跟随玩家','让玩家保持在地图中心，拖动地图可暂停跟随')+
   trackSwitch('autoLayer','自动切层','随玩家位置切换天空、地表和地底')+
   trackSwitch('record','记录实时轨迹','定位有效时在本机记录路线，暂停后保留已有足迹')+
   trackSwitch('popup','新服装提醒','收集新服装时弹出通知，关闭后仍保留收集动态')+'</div>'+
-  '<p>实时定位适用于 totk-recomp 0.5.4 和游戏 1.4.3。固定文件或槽位时使用存档位置。</p>'
+  '<p>支持 totk-recomp 0.5.4 和 0.6.0，游戏版本为 1.4.3。固定文件或槽位时使用存档位置。</p>'
  all('[data-track]',el).forEach(b=>b.onclick=()=>setTracking(b.dataset.track))
+ connectionSettings(el)
  updatePlayerDock()
+}
+function connectionSettings(el){
+ const select=$('linkMode'),port=$('linkPort'),details=$('linkDetails')
+ const current=()=>settingsOpen()&&el.isConnected&&$('linkMode')===select
+ const labels={connected:'已连接',connecting:'连接中',off:'未启用',disabled:'已停用',legacy:'旧版无需开启',
+  unavailable:'暂不可用',mismatch:'版本不匹配',delayed:'正在回退',idle:'待机',live:'正常',paused:'已暂停',preview:'手动预览',
+  interface:'游戏菜单',shrine:'神庙中',field:'大世界',interior:'独立场景',loading:'载入中',disconnected:'连接中断',
+  official:'官方定位',memory:'原有只读定位',save:'存档位置',none:'等待定位',version:'版本不匹配',
+  entrance:'神庙入口',held:'上次位置'}
+ const text=value=>languageUI.text(labels[value]||'—')
+ let timer=0,epoch=0
+ function display(){
+  select.value=connectionPrefs.mode
+  port.value=connectionPrefs.port
+  $('linkPortBox').hidden=select.value!=='prefer'
+  select.disabled=port.disabled=!tracking.realtime
+ }
+ function render(d){
+  const source=$('linkSource'),enabled=isLinked()&&tracking.realtime
+  const method=enabled&&motion.status==='shrine'?(motion.held?'entrance':'shrine'):
+   enabled&&motion.held?'held':enabled&&d.method!=='none'?d.method:sync.position&&isLinked()?'save':'none'
+  source.textContent=text(method)
+  source.classList.toggle('reading',method==='official'||method==='memory')
+  select.disabled=port.disabled=!tracking.realtime
+  const link=d.link==='connected'?text(d.link)+' · '+d.port:text(d.link)
+  const values=[d.game||'—',d.recomp||'—',link,text(d.scene),text(d.camera),text(d.environment)]
+  values.forEach((value,i)=>{
+   const node=$('linkValue'+i)
+   if(node.textContent!==value)node.textContent=value
+   node.classList.toggle('reading',[false,false,d.link==='connected',d.scene==='field',d.camera==='live',d.environment==='live'][i])
+  })
+  const hint=!enabled?'':select.value==='memory'||d.recomp==='0.5.4'?'使用原有只读定位，无需在游戏中设置。':
+   d.link==='connected'?'官方接口提供坐标和朝向，断开后自动切换至原有只读定位。':
+   select.value==='prefer'?'请确认游戏已开启地图应用连接，且端口与此处一致。未连接时自动使用原有只读定位。':
+   '自动识别连接。可在 0.6.0 的 F1 游戏设置中开启地图应用连接，关闭时仍可实时定位。'
+  $('linkHint').textContent=languageUI.text(hint)
+  $('linkHint').hidden=!hint
+ }
+ async function refresh(){
+  if(!current())return
+  const requestId=++epoch
+  clearTimeout(timer)
+  try{
+   const response=await fetch('/connection',{headers:auth,cache:'no-store',signal:AbortSignal.timeout(2500)})
+   if(!response.ok)throw Error()
+   const d=await response.json()
+   if(current()&&requestId===epoch)render(d)
+  }catch{
+   if(current()&&requestId===epoch)render({method:'none',link:'disconnected'})
+  }
+  if(current()&&requestId===epoch)timer=setTimeout(refresh,details.open?1200:2500)
+ }
+ function save(){
+  if(select.value==='prefer'&&!port.checkValidity()){
+   port.reportValidity();return
+  }
+  const connection={mode:select.value,port:select.value==='prefer'?port.valueAsNumber:connectionPrefs.port}
+  try{
+   const stored=prefs({connection},'/tracking')
+   connectionPrefs=stored.connection
+   if(stored.warn)notify('设置仅在本次运行有效')
+  }catch{notify('无法保存连接方式')}
+  display();refresh()
+ }
+ select.onchange=port.onchange=save
+ port.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();port.blur()}}
+ display()
+ details.ontoggle=refresh
+ el.querySelector('[data-track=realtime]').addEventListener('click',()=>{display();refresh()})
+ refresh()
 }
 function appearanceSettings(el){
  el.append(themePicker)

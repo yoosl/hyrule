@@ -8,6 +8,7 @@ import threading
 from building_tiles import BuildingTiles
 from ground_tiles import GroundTiles
 from sky import SkyJob
+from stonegrove import CACHE as GROVE_CACHE, MAGIC as GROVE_MAGIC
 from landscape_job import (LandscapeJob, NAMES, PACKAGE, Problem, SHA256, SIZE,
                            current, fingerprint, load_snapshot, plain)
 
@@ -42,14 +43,16 @@ def surface_files(data):
                 raise OSError('Unexpected linked map directory')
         grid, mesh = GroundTiles(root), BuildingTiles(root)
         candidates = []
-        for key in NAMES:
-            region = folder/(key+'.bin')
+        regions = [(key+'.bin', b'HYL1') for key in NAMES]
+        regions.append((GROVE_CACHE, GROVE_MAGIC))
+        for filename, magic in regions:
+            region = folder/filename
             if not plain(region):
                 raise OSError('Unexpected linked map file')
             if region.is_file():
                 # Legacy map folders can contain unrelated, manually copied files.
                 with region.open('rb') as stream:
-                    if stream.read(4)==b'HYL1':
+                    if stream.read(4)==magic:
                         candidates.append(region)
         if grid.mouths:
             candidates.append(folder/'shafts.json')
@@ -192,9 +195,12 @@ class ModelLibrary:
         result['depths']['size'] = local_size(jobs['depths'].path)
         snapshot = self.atlas.assets.landscape
         try:
-            if force or self.measured is not snapshot:
+            # A legacy snapshot can gain the Stonegrove cache after the
+            # player first visits the area, without replacing the snapshot.
+            measured = (snapshot, local_size(snapshot.ground.folder.parent/GROVE_CACHE))
+            if force or self.measured != measured:
                 self.ground_size = sum(p.stat().st_size for p in surface_files(self.data))
-                self.measured = snapshot
+                self.measured = measured
             result['ground']['size'] = self.ground_size
         except OSError:
             result['ground'].update(size=0,issue='disk')

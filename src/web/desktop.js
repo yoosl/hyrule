@@ -269,7 +269,7 @@ const settingHints={
  save:'存档 文件 选择 目录 手动 自动 玩家 槽位 刷新 新手引导 世界等级 积分 怪物 技巧 ワールドレベル ポイント world level xp save tx setup welcome',
  phone:'局域网 手机 地图 扫码 二维码 平板 共享 共有 スマホ 携帯 mobile phone tablet QR LAN',
  guidance:'导航 寻宝 雷达 扫描 半径 到达距离 到达提醒 到达后自动结束导航 游戏内目标标记 偏离 路线 切换 入口 悬浮条 marker arrival distance auto end マーカー 到着 距離 自動終了',
- tracking:'地图 跟随 定位 实时 轨迹 足迹 通知 提醒 自动切层',
+ tracking:'地图 跟随 定位 实时 轨迹 足迹 通知 提醒 自动切层 连接 诊断 接口 端口 只读 0.6.0 0.5.4 Recomp connection tracking live companion port 接続 診断 ポート',
  models:'地图模型 模型管理 地表 地底 三维 地形 建筑 缓存 空间 生成工具 下载 导入 离线 删除 清理 游戏目录 3D map models surface depths terrain buildings download cache storage offline import delete tools マップ モデル 地形 地上 地底 建物 生成 ダウンロード 削除 容量 キャッシュ',
  appearance:'地底 亮度 地形 3D 地上 明るさ 地形表示 depths terrain brightness language 语言 English 中文 日本語 日文 日语 言語 主题 地图 显示 地名 外观 颜色 配色 重启 视野 记忆 小地图 侧边栏 侧栏 宽度 折叠 sidebar width サイドバー 幅',
  window:'置顶 透明度 悬浮 穿透 托盘 窗口 双屏 显示器 迷你 大小 关闭',

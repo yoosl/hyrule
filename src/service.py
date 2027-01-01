@@ -12,6 +12,7 @@ from depths import Depths
 from underworld import UnderworldJob
 from model_library import ModelLibrary
 import quests
+import companion
 import world_level
 from realtime import LiveTracker, Unavailable
 from voice_memories import VoiceLibrary, INDEX as VOICES, IDS as VOICE_IDS
@@ -230,6 +231,7 @@ class Tracking:
     def __init__(self,home,items):
         self.path=home/'存档联动.json'
         self.options=self.defaults.copy()
+        self.connection=companion.DEFAULTS.copy()
         self.log=[]
         self.baseline=None
         self.warn=False
@@ -238,6 +240,8 @@ class Tracking:
             if self.path.is_file():
                 raw=json.loads(self.path.read_text('utf-8-sig'))
                 config=raw.get('options',{})
+                if companion.valid_options(raw.get('connection')):
+                    self.connection=raw['connection']
                 self.options.update({k:config[k] for k in self.defaults if type(config.get(k)) is bool})
                 self.log=[v for v in raw.get('entries',[]) if isinstance(v,dict) and v.get('id') in self.ids
                           and type(v.get('ms')) is int and 0<v['ms']<8640000000000000
@@ -247,18 +251,23 @@ class Tracking:
 
     def persist(self):
         try:
-            atomic_json(self.path,dict(options=self.options,entries=self.log))
+            atomic_json(self.path,dict(options=self.options,connection=self.connection,entries=self.log))
             self.warn=False
         except OSError:
             self.warn=True
 
     def preferences(self,options=None):
-        if options is not None:
+        if type(options) is dict and set(options)=={'connection'}:
+            if not companion.valid_options(options['connection']):
+                raise ValueError('联动设置无效。')
+            self.connection=options['connection'].copy()
+            self.persist()
+        elif options is not None:
             if not isinstance(options,dict) or set(options)!=set(self.defaults) or any(type(v) is not bool for v in options.values()):
                 raise ValueError('联动设置无效。')
             self.options=options.copy()
             self.persist()
-        return dict(options=self.options,warn=self.warn)
+        return dict(options=self.options,connection=self.connection.copy(),warn=self.warn)
 
     def observe(self,result,monitor,choice):
         if 'error' in result:
@@ -307,7 +316,7 @@ class Atlas:
         self.monitor=Monitor(resources.lookup,discover or (lambda:automatic(HOME)))
         self.intro=FirstRun(home,self.monitor)
         self.tracking=Tracking(home,resources.items)
-        self.live=LiveTracker(resources.shrines, self.model_library.sky.near)
+        self.live=LiveTracker(resources.shrines, self.model_library.sky.near,self.tracking.connection)
         self.environment=Environment(home)
         self.marker=MarkerFeed(self)
         self.voices=VoiceLibrary(home,DATA,atomic_json)
@@ -356,6 +365,7 @@ class Atlas:
                 self.environment.reset()
                 self.current=None
                 self.trail.detach()
+                self.live.close()
             return result
 
     def phone_location(self):
@@ -624,6 +634,8 @@ class Atlas:
         if path=='/tracking':
             with self.lock:
                 result=self.tracking.preferences(payload)
+                if payload and 'connection' in payload:
+                    self.live.configure(result['connection'])
                 if not (result['options']['record'] and result['options']['realtime']):
                     self.trail.interrupt()
                 if not result['options']['realtime']:
@@ -631,6 +643,11 @@ class Atlas:
                     self.environment.reset('off')
                     self.live.close()
                 return result
+        if path=='/connection':
+            with self.lock:
+                if not self.tracking.options['realtime'] or not self.current:
+                    return dict(method='none',link='idle',scene='waiting',camera='waiting',environment='waiting')
+                return dict(self.live.diagnostics(),environment=self.environment.snapshot()['status'])
         if path=='/prefs':
             return self.preferences(payload)
         if path=='/select':
@@ -796,8 +813,8 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r'auto|p\d{1,2}u\d{1,3}(s\d{2})?',choice):
                 return self.send(status=400)
             return self.send(app.state(choice))
-        if not post and url.path=='/tracking':
-            return self.send(app.command('/tracking',None))
+        if not post and url.path in ('/tracking','/connection') and not url.query:
+            return self.send(app.command(url.path,None))
         if not post and url.path.startswith('/quest-log/') and not url.query:
             lang=url.path.removeprefix('/quest-log/')
             if lang in quests.BANKS:

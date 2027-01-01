@@ -1,7 +1,12 @@
 const sync={mode:'manual',choice:'auto',origin:'',selecting:false,slots:[],last:null,error:'',busy:false,manual:null,
  owned:new Set(),opened:new Set(),version:0,position:null,recent:[],historyWarning:false}
 let tracking={follow:false,autoLayer:true,popup:true,realtime:true,record:true}
-try{tracking=prefs(null,'/tracking').options}catch{}
+let connectionPrefs={mode:'auto',port:7777}
+try{
+ const saved=prefs(null,'/tracking')
+ tracking=saved.options
+ if(saved.connection)connectionPrefs=saved.connection
+}catch{}
 const messages={
  missing:'所选存档暂不可用',empty:'未找到可用存档',busy:'正在保存，稍后重试',format:'存档不完整或版本不匹配',
  offline:'本地服务已断开',denied:'请重新授权存档目录',failed:'暂时无法读取存档',checking:'正在读取存档'

@@ -272,6 +272,28 @@ def check_ui(real):
                       r.width===r.height&&r.width>=30&&
                       document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===el
                 })""")
+                # Several adjacent roof hits survive the isolated-spike filter.
+                # The ramp must also stay open without the optional terrain pack.
+                assert js("""(()=>{
+                    const raw=new Int16Array(1200000).fill(64)
+                    const offset=(x,z)=>(z+4995)/10*1200+(x+5995)/10
+                    const set=(x,z,h)=>raw[offset(x,z)]=4*h
+                    for(const z of [2425,2435,2445])for(const x of [885,895])set(x,z,49)
+                    if(reliefField(raw.buffer).height(885,-2425)!==49)return false
+                    set(875,2355,16.75);set(855,2465,10.75)
+                    set(925,2325,116);set(935,2325,116)
+                    const f=reliefField(raw.buffer),read=(x,z)=>f.height(x,-z)
+                    if(read(925,2325)!==116||read(875,2355)!==16.75||read(855,2465)!==10.75)return false
+                    for(const z of [2425,2435,2445])for(const x of [885,895]){
+                      if(!(read(x,z)>13&&read(x,z)<16))return false
+                    }
+                    const n=385,values=new Float32Array(n*n).fill(34)
+                    seatSpring(f.values,{n,values,x0:765,z0:2285,factor:16})
+                    const fine=(x,z)=>values[(z-2285)*1.6*n+(x-765)*1.6]
+                    return fine(885,2425)===read(885,2425)&&fine(895,2475)<10.6&&
+                      fine(875,2345)>17&&fine(875,2345)<33&&fine(875,2355)===34&&
+                      fine(805,2425)===34&&fine(965,2425)===34
+                })()""")
                 # No installed game is required to exercise the two elevation bands.
                 assert js("""(()=>{
                     const raw=new Int16Array(1200000).fill(80),spike=1200*80+20
@@ -514,6 +536,28 @@ def check_ui(real):
                         print('PASS Dueling Peaks and Zora rock faces, unload and reload.',flush=True)
                     if assets.ground.cells:
                         assert js("groundStream.status[1]<=16&&!groundStream.status[2]")
+                        js("flyTo(885,-2425,4)")
+                        settle()
+                        assert js("checkGL()&&groundStream.status[0]===557&&relief.anchor>14&&relief.anchor<16")
+                        shot('spring-passage')
+                        js("landButton('detail').click()")
+                        settle()
+                        assert js("checkGL()&&!groundStream.triangles&&relief.anchor>14&&relief.anchor<16")
+                        js("landButton('detail').click()")
+                        settle()
+                        print('PASS Spring of Courage passage on both terrain grids.',flush=True)
+                        if assets.ground.stonegrove or (assets.ground.supplement and assets.ground.supplement(129)):
+                            js("flyTo(-2311,3062,2.6)")
+                            settle()
+                            assert js("checkGL()&&groundStream.status[0]===129&&!groundStream.status[2]&&relief.anchor>431&&relief.anchor<445")
+                            shot('stonegrove-tower')
+                            js("landButton('detail').click()")
+                            settle()
+                            assert js("checkGL()&&!groundStream.triangles&&relief.anchor>431&&relief.anchor<445")
+                            js("landButton('detail').click()")
+                            settle()
+                            assert js("checkGL()&&groundStream.triangles&&relief.anchor>431&&relief.anchor<445")
+                            print('PASS Pikida Stonegrove tower landing on both terrain grids.',flush=True)
                         js("flyTo(-251,-301,7)")
                         settle()
                         assert js("checkGL()&&groundStream.status[3]===16&&groundStream.status[4]===1")

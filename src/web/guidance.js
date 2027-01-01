@@ -179,6 +179,10 @@ function checkTravel(p,now){
   if(g.from||g.arrived||g.arrivalFix){resetSegment();paint()}
   return r
  }
+ if(motion.playing===false){
+  g.arrivalFix=g.since=null
+  return r
+ }
  if(t.via&&(r.close||(p.l===t.p.l&&t.entry.l!==t.p.l))){
   t.via=false;resetSegment();q=t.p;r=guideReading(p,q)
   guideAlert('已切换至目标 · '+t.name);paint()
@@ -253,7 +257,7 @@ function scanRadar(p,now){
   }
  }
  g.near=near;g.rows=[...best.values()].sort((a,b)=>a.d-b.d||a.p.id-b.p.id)
- if(opt.radar&&!$('modal').open&&motion.point&&now-motion.lastAt<2200&&now>=g.until&&now>=g.alerted){
+ if(opt.radar&&motion.playing!==false&&!$('modal').open&&motion.point&&now-motion.lastAt<2200&&now>=g.until&&now>=g.alerted){
   const fresh=g.rows.find(r=>!old.has(r.key)&&r.p!==g.target?.p&&(!g.target?.a||gearAt(r.p)!==g.target.a))
   if(fresh){
    guideAlert('附近 · '+radarName(fresh.p)+'　'+meters(fresh.d))

@@ -13,7 +13,10 @@ import re
 import struct
 import threading
 import time
+import companion
 
+SUPPORTED_RECOMP=('0.5.4','0.6.0')
+SUPPORTED_GAME='1.4.3'
 MAIN=0x7000000000
 SCENE_SLOT=0x3ADD238
 GDM_SLOT=0x3AD66B0
@@ -212,7 +215,10 @@ class Game:
         mount=re.search(r'host save storage:\s*([^\r\n]+)',log)
         if not (ver and base and mount):
             raise Unavailable('loading')
-        if ver[1].split('+')[0]!='0.5.4' or ver[2]!='1.4.3':
+        self.build=ver[1]
+        self.recomp=self.build.split('+',1)[0]
+        self.version=ver[2]
+        if self.recomp not in SUPPORTED_RECOMP or self.version!=SUPPORTED_GAME:
             raise Unavailable('version')
         folder=Path(mount[1].strip())
         if folder.parent!=player/'save' or (account and folder!=account):
@@ -276,14 +282,19 @@ class Game:
 def project(values,saved=None,previous=None):
     """Convert the actor's local +Z facing into degrees clockwise from map north."""
     x,alt,z,*rotation=values
-    if (not all(map(math.isfinite,values)) or abs(x)>6000 or abs(z)>5000 or
-            not -4000<alt<8000 or (x==0 and alt==0 and z==0)):
+    if not all(map(math.isfinite,values)):
         raise Unavailable('loading')
     for i in (0,3,6):
         if abs(sum(v*v for v in rotation[i:i+3])-1)>.08:
             raise Unavailable('loading')
     dx,dz=rotation[2],rotation[8]
     yaw=round(math.degrees(math.atan2(dx,-dz))%360,1)%360 if math.hypot(dx,dz)>.05 else None
+    return project_location(x,alt,z,yaw,saved,previous)
+
+def project_location(x,alt,z,yaw,saved=None,previous=None):
+    if (not all(map(math.isfinite,(x,alt,z))) or abs(x)>6000 or abs(z)>5000 or
+            not -4000<alt<8000 or (x==0 and alt==0 and z==0)):
+        raise Unavailable('loading')
     # The preview disambiguates high mountains and low sky islands near the last save.
     # Otherwise use world height with a dead band at both boundaries.
     layer='depths' if alt<-100 else 'sky' if alt>=950 else 'ground'
@@ -314,8 +325,13 @@ def player_scope(last,origin):
 
 class LiveTracker:
     """Read one bounded snapshot for the map. Trails handles local recording separately."""
-    def __init__(self,shrines=None,sky_near=None):
+    def __init__(self,shrines=None,sky_near=None,connection=None):
         self.sky_near=sky_near
+        self.connection=dict(connection or companion.DEFAULTS)
+        self.channel=None
+        self.method='none'
+        self.versions={}
+        self.hud_at=self.playing=None
         self.lock=threading.RLock()
         self.shrines=shrines or {}
         self.session=self.outdoor=self.visit=None
@@ -332,11 +348,67 @@ class LiveTracker:
             self.session=self.outdoor=self.visit=None
 
     def _disconnect(self):
+        self._stop_channel()
+        self.versions={}
+        self.hud_at=self.playing=None
         if self.game:
             self.game.close()
         self.game=None
         self.previous=self.since=self.scope=None
         self.retry=0
+
+    def _stop_channel(self):
+        if self.channel:
+            self.channel.close()
+            self.channel=None
+        self.method='none'
+
+    def configure(self,options):
+        with self.lock:
+            if self.connection!=options:
+                self._stop_channel()
+                self.connection=dict(options)
+
+    def _position(self,saved):
+        # Both paths require the same process, player, verified game layout and
+        # MainField checks. The socket alone cannot disambiguate shrine rooms.
+        if getattr(self.game,'recomp',None)=='0.6.0' and self.connection['mode']!='memory':
+            if not self.channel:
+                self.channel=companion.Companion(self.game,self.connection)
+            raw=self.channel.read(time.monotonic())
+            if raw:
+                return 'official',project_location(*raw,saved,self.previous)
+        return 'memory',project(self.game.transform(),saved,self.previous)
+
+    def diagnostics(self):
+        # Called only while the tracking page is visible. Do not perform a
+        # camera read on every map frame or while the HUD is hidden.
+        with self.lock:
+            channel=self.channel
+            port=channel.port if channel else 0
+            link=channel.status if channel else 'idle'
+            if self.connection['mode']=='memory':link='disabled'
+            elif self.versions.get('recomp')=='0.5.4':link='legacy'
+            if link=='connected' and self.method!='official':
+                link='delayed' if self.method=='memory' else 'idle'
+            info=dict(self.versions,method=self.method,link=link,port=port,
+                      camera='waiting',scene='waiting')
+            game=self.game
+            if not game or not game.alive():
+                info['method']='none'
+                return info
+            try:
+                game.field()
+                game.require_gameplay()
+                info['scene']='field'
+                game.view()
+                info['camera']='live'
+            except Unavailable as exc:
+                if info['scene']=='field':info['camera']='unavailable'
+                else:info['scene']=str(exc)
+            except (OSError,ValueError,struct.error):
+                info['camera']='unavailable'
+            return info
 
     def connect(self,scope,now):
         if self.scope!=scope:
@@ -353,15 +425,19 @@ class LiveTracker:
             raise Unavailable(self.reason)
         self.retry=now+2
         self.reason='offline'
+        self.versions={}
         for pid in game_processes():
             candidate=None
             try:
                 candidate=Game(pid)
                 candidate.identify(*scope)
+                self.versions=dict(recomp=candidate.recomp,game=candidate.version)
                 self.game=candidate
                 return
             except (OSError,Unavailable) as exc:
                 if candidate:
+                    if hasattr(candidate,'recomp'):
+                        self.versions=dict(recomp=candidate.recomp,game=candidate.version)
                     candidate.close()
                 self.reason=str(exc) if isinstance(exc,Unavailable) else 'loading'
         raise Unavailable(self.reason)
@@ -390,9 +466,22 @@ class LiveTracker:
                         shrineName=entry['name'] if entry else '')
         return self.visit
 
+    def _playing(self,now):
+        # Recomp's in_world stays true behind inventory and full-screen maps.
+        # Keep the map at the player, but suppress proximity actions there.
+        if self.hud_at is None or now-self.hud_at>=.1:
+            try:
+                self.game.require_gameplay()
+                self.playing=True
+            except Unavailable:
+                self.playing=False
+            self.hud_at=now
+        return self.playing
+
     def sample(self,last,origin,saved):
         with self.lock:
             now=time.monotonic()
+            self.method='none'
             try:
                 scope=player_scope(last,origin)
                 self.connect(scope,now)
@@ -401,12 +490,16 @@ class LiveTracker:
                 if self.session!=session:
                     self.session=session
                     self.previous=self.outdoor=self.visit=None
+                    if self.channel:self.channel.invalidate()
                 self.game.field()
                 # MainField can be committed several seconds before the old
                 # shrine actor disappears. Never use a timeout to release it.
                 if self.visit:
                     self.game.require_gameplay()
-                point=project(self.game.transform(),saved,self.previous)
+                    # A reply issued between the last room sample and this
+                    # first playable frame could still contain the room actor.
+                    if self.channel:self.channel.invalidate()
+                method,point=self._position(saved)
                 if (point['l']=='ground' and point['estimated'] and self.sky_near
                         and self.sky_near(point['x'],point['y'],point['h'],self.previous)):
                     point['l']='sky'
@@ -414,15 +507,21 @@ class LiveTracker:
                     prev=self.outdoor[1]
                     if math.hypot(point['x']-prev['x'],point['y']-prev['y'],point['h']-prev['h'])>100:
                         self.game.require_gameplay()
+                playing=self._playing(now)
                 self.game.field()
+                self.method=method
                 self.visit=None
                 self.outdoor=(now,point)
                 self.previous=point['l']
                 self.since=None
-                return dict(status='live',point=point,group=group)
+                return dict(status='live',point=point,group=group,playing=playing)
             except Shrine as exc:
+                self.hud_at=None
+                if self.channel:self.channel.invalidate()
                 return self._enter(exc.room,group,saved,now)
             except Unavailable as exc:
+                self.hud_at=None
+                if self.channel:self.channel.invalidate()
                 reason=str(exc)
                 self.previous=None
                 if reason=='interface':reason='loading'

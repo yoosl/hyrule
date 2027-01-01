@@ -1,4 +1,10 @@
 {
+ "实时定位、连接诊断与 3D 地形": "Live tracking, connection details and 3D terrain",
+ "修复勇气之泉石像下方通道的地形错位，消除台阶附近突起的高墙。": "Fixed the passage beneath the statue at the Spring of Courage and removed the spurious walls beside the steps.",
+ "补齐茨茨齐齐雪原鸟望台周围的岩柱和石台。已有精细地图在首次查看该区域时，会利用本机游戏数据和已安装的共用生成工具自动补齐。": "Restored the pillars and platforms around Pikida Stonegrove Skyview Tower. Existing detailed maps fill in the missing rocks on your first visit using local game data and the installed map tools.",
+ "支持 totk-recomp 0.6.0 和 0.5.4，适用于游戏 1.4.3。": "Supports totk-recomp 0.6.0 and 0.5.4 with game version 1.4.3.",
+ "开启游戏的地图应用连接后，地图会自动读取角色位置和朝向。连接中断时，自动切回原有只读定位。": "Turn on “Connection for map apps” in the game to share position and heading with the map. Direct read resumes automatically if the connection drops.",
+ "在「设置中心 → 定位与足迹」选择连接方式，查看定位来源、游戏版本、场景、相机与天气的同步状态。": "Choose a connection mode in Settings → Location & paths. Check the position source, game version, scene, camera and weather sync.",
  "声之记忆感应器": "Voice Memory sensor",
  "开启自动播放后，距未听记忆的触发区域 120 米内会响起提示音。默认远处每次响一声，靠近后连响两声。": "With autoplay on, the sensor chimes within 120 m of an unheard memory’s trigger area. By default, a single pulse becomes a double pulse up close.",
  "地图和游戏画面左下角会随提示音泛起金色波纹。到达时光圈闪亮，随后淡出。": "Golden ripples pulse with the chime at the lower left of the map and game screen. On arrival the ring glows, then fades out.",

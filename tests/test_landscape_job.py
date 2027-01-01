@@ -13,6 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'src'), str(ROOT/'.build/deps')]
 import landscape_job as job
+import stonegrove
 
 
 def fake_archive(key='Landscape.exe'):
@@ -81,6 +82,38 @@ class BuildTests(TestCase):
                 job.unpack(target, self.data/'bad', self.task.check)
             self.assertFalse((self.data/'bad').exists())
 
+    def test_stonegrove_cache(self):
+        folder = self.data/'.landscape'
+        folder.mkdir()
+        surface = SimpleNamespace(home=self.data, get=lambda:b'base')
+        def cache():
+            return stonegrove.GroveCache(self.data, folder, surface)
+        rocks = cache()
+        self.assertIsNone(rocks(557))
+        self.assertIsNone(rocks.pages)
+        self.assertIsNone(rocks(129))  # No tools installed.
+        self.task.store.mkdir()
+        pages = {cell: str(cell).encode() for cell in stonegrove.CELLS}
+        archive = fake_archive('ReadMesh.exe')
+        rocks.archive.write_bytes(archive)
+        with pinned(archive), patch.object(stonegrove,'local_folders',return_value=[self.data]), \
+             patch.object(stonegrove,'read_surface',return_value=b'base'), \
+             patch.object(stonegrove,'build',return_value=pages) as generate:
+            self.assertEqual(rocks(129),b'129')
+            self.assertEqual(rocks(218),b'218')
+            self.assertEqual(cache()(96),b'96')
+            generate.assert_called_once()
+            rocks.path.write_bytes(stonegrove.MAGIC+b'broken')
+            self.assertEqual(cache()(129),b'129')
+            self.assertEqual(generate.call_count,2)
+        rocks.archive.unlink()
+        self.assertEqual(cache()(129),b'129')  # Offline restart.
+        surface.get = lambda:b'other base'
+        self.assertIsNone(cache()(129))
+        rocks.path.write_bytes(b'unrelated')
+        stonegrove._save(rocks.path, 'a'*64, pages)
+        self.assertEqual(rocks.path.read_bytes(),b'unrelated')
+
     def test_archive_paths(self):
         for name in ('../escape','x/../outside','C:/bad','/bad','..\\escape','x:alternate'):
             raw = fake_archive(name)
@@ -141,6 +174,7 @@ class BuildTests(TestCase):
 
 def installed():
     from service import Resources
+    from stonegrove import CACHE, CELLS, GroveIndex
     with tempfile.TemporaryDirectory(dir=ROOT/'.build') as path:
         data = Path(path)
         assets = Resources()
@@ -155,6 +189,11 @@ def installed():
                 result = job.load_snapshot(ROOT,data)
                 assert result.complete and len(result.surface.get()) == 2400000
                 assert len(result.ground.cells)==750 and len(result.regions)==17
+                if not result.ground.stonegrove:
+                    cache = result.ground.folder.parent/CACHE
+                    assert GroveIndex(cache).source == hashlib.sha256(result.surface.get()).hexdigest()
+                    with patch('stonegrove.local_folders', return_value=[]):
+                        assert all(result.ground.supplement(cell) for cell in CELLS)
                 assert not list(task.store.glob('job-*'))
             print('PASS packaged offline generator, full validation and cached startup')
         finally:
