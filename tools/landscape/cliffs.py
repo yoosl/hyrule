@@ -20,7 +20,8 @@ from preview import Game,ROOT,OUTPUT,local_folders
 from placements import placements
 
 WORK=ROOT/'.build/cliff-study'
-ACTORS=re.compile(r'FldObj_(?:Cliff|Mountain|RockZora(?:Cliff|Set|Lump|_A_L)|SoilRockZora_A_L|'
+ACTORS=re.compile(r'Obj_IcicleMountain(?:_A_L_0[23]|Cover_A_0[12])$|'
+                  r'FldObj_(?:Cliff|Mountain|RockZora(?:Cliff|Set|Lump|_A_L)|SoilRockZora_A_L|'
                   r'RockBeachWall|RockAkkare|GerudoHighland(?:Cliff|Rock)|GerudoCave|RockGerudoHighland|'
                   r'FissureValley(?:_|Pillar|Wall|Rock)|BankingFlatCliff|RockOrange(?:Pillar|_[A-Z]_L)|'
                   r'RockYellowOcher_[A-Z]_L|RockDislocation|RockSheiker_[A-Z]_L|GerudoDesertRock_[A-Z]_L)')
@@ -63,7 +64,8 @@ def build(game,rows,folder):
     names=Counter()
     @lru_cache(maxsize=64)
     def mesh(name):
-        pieces=[v for m,v in game.mesh(name,128) if len(v) and not OVERLAY.search(m)]
+        pieces=[v for m,v in game.mesh(name,128) if len(v) and not OVERLAY.search(m)
+                and not (name.startswith('Obj_IcicleMountain') and 'seal' in m.lower())]
         if not pieces:return
         return np.concatenate(pieces)
     for name,at,rot,scale in inventory(game,rows):
@@ -123,6 +125,7 @@ def build(game,rows,folder):
         stats.update(triangles=len(ids),vertices=len(vertices),compressed=len(buf))
         stats['peak']=max(stats['peak'],len(ids))
     stats.update(cells=len(cells),models=len(names),parts=sum(names.values()),
+                 stonegrove=sum(v for n,v in names.items() if n.startswith('Obj_IcicleMountain')),
                  groups=sum(n.startswith('CaveEntrance_') for n in names))
     tmp=folder/'index.partial'
     tmp.write_text(json.dumps(dict(format='HCR1',cells=cells,stats=stats),separators=(',',':')),encoding='utf8')

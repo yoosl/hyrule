@@ -5,6 +5,49 @@ function triangleSample(data,width,i,dx,dy,a,b){
         (a+b-1)*data[i+dx+dy*width]+r*(1-b)+l*(1-a)
 }
 
+// At the Spring of Courage the overhead survey alternates between the
+// dragon's stone head and the walkable ramp underneath it. Resolve the
+// passage before computing normals, picking heights or the fine-grid blend.
+function seatSpring(src,area){
+ const {values,n,x0,z0,factor}=area||{values:src,n:1200,x0:-5995,z0:-4995,factor:1}
+ const step=10/factor
+ const left=Math.max(0,Math.ceil((826-x0)/step)),right=Math.min(n-1,Math.floor((936-x0)/step))
+ const top=Math.max(0,Math.ceil((2325-z0)/step)),bottom=Math.min(values.length/n-1,Math.floor((2492-z0)/step))
+ if(left>right||top>bottom)return
+ const at=(x,z)=>src[(z+4995)/10*1200+(x+5995)/10]
+ // Both reference samples are outside the repair, so every detail window
+ // uses the same levels as the original 10 m grid.
+ const pool=at(875,2355),court=at(855,2465)
+ if(!(Math.abs(pool-16.75)<1&&Math.abs(court-10.75)<1&&at(925,2325)>85))return
+ const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
+ for(let j=top;j<=bottom;j++){
+  const dz=z0+j*step-2358.8
+  for(let i=left;i<=right;i++){
+   // Local metres along and across the tilted axis of the stone stair.
+   const dx=x0+i*step-874.7,s=.987*dz+.158*dx,d=Math.abs(.987*dx-.158*dz)
+   const k=j*n+i,h=values[k]
+   let weight,target
+   if(s>10&&s<127&&d<36){
+    // Keep a little clearance below the pavement. The lower court widens
+    // on either side of the final flight of stairs.
+    const ramp=pool-1-(s-56)*.04,side=Math.min(10,Math.max(0,d-8))
+    const stairs=Math.max(court-.35,pool-2.6-(s-90+side)*.4)
+    target=Math.min(h,pool-.9,ramp,stairs)
+    const passage=smooth((24-d)/8)*smooth((s-10)/15)
+    const landing=smooth((36-d)/5)*smooth((s-89)/6)
+    weight=Math.max(passage,landing)*smooth((127-s)/8)
+   }else if(area&&s< -5&&s> -24&&d<44){
+    // The bare bed has a near-vertical step behind the statue. Roll it
+    // into the back terrace, leaving the independent cliff mesh intact.
+    target=pool+17.25*smooth((-s-7)/16)
+    weight=smooth((44-d)/8)*smooth((s+24)/4)*smooth((-5-s)/4)*smooth((48-h)/12)
+   }else continue
+   if(area)weight*=smooth(Math.min(i,j,n-1-i,n-1-j)*step/50)
+   values[k]=h+(target-h)*weight
+  }
+ }
+}
+
 function cliffCover(area){
  const {faces,n,x0,z0}=area
  if(!faces.length)return
@@ -142,6 +185,7 @@ function buildGround({active,cache,src,models,cities,shafts}){
    }
   }
  }
+ seatSpring(src,area)
  // The fine grid contains cave floors instead of exposed ruins in a few
  // places. Keep the foundations anchored to the surveyed ring and blend
  // into the rock over several metres, independently of the grid spacing.

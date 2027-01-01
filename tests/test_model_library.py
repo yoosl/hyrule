@@ -63,6 +63,7 @@ class Models(TestCase):
             (folder/'ground/index.json').write_text('{"format":"HGT1","cells":[7]}')
             (folder/'ground/7.bin').write_bytes(b'tile')
             (folder/'castle.bin').write_bytes(b'HYL1region')
+            (folder/library.GROVE_CACHE).write_bytes(library.GROVE_MAGIC+b'rocks')
             for f in [folder/'ground/8.bin',folder/'village.bin',folder/'notes.txt']:
                 f.write_bytes(b'unrelated')
                 unrelated.append(f)
@@ -83,6 +84,7 @@ class Models(TestCase):
         for folder in [self.data/'.landscape',active/'.landscape']:
             self.assertFalse((folder/'ground/7.bin').exists())
             self.assertFalse((folder/'castle.bin').exists())
+            self.assertFalse((folder/library.GROVE_CACHE).exists())
         self.assertFalse(list(self.store.glob('remove-*')))
 
     def test_locked_region_restores_map(self):

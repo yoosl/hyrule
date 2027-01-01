@@ -17,7 +17,10 @@ function reliefField(buffer,deep=false,version='',rocks=true,catalog=null,struct
    values[i]=n?total/(4*n):0
   }else values[i]=raw[i]/4
  }
- if(!deep)repairSpikes(values)
+ if(!deep){
+  repairSpikes(values)
+  seatSpring(values)
+ }
  const platform=deep?null:castleSurface(values,raw)
  if(!deep)shoreUpMouths(values)
  const focus=deep?null:shaftFocus(values,platform)

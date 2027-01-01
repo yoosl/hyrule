@@ -76,6 +76,10 @@ class Snapshot:
             if (not plain(stamp) or stamp.stat().st_size != 64 or
                     hashlib.sha256(self.surface.data).hexdigest() != stamp.read_text('ascii')):
                 raise Problem('invalid')
+        if self.complete and not self.ground.stonegrove:
+            from stonegrove import GroveCache
+            data = root.parent.parent if generated else root
+            self.ground.supplement = GroveCache(data, folder, self.surface)
 
     def validate(self, check):
         # Exercise the very same bounded readers as the map before committing.
@@ -135,7 +139,7 @@ def receive(stream, target, tick):
         raise Problem('integrity')
 
 
-def unpack(archive, directory, check):
+def unpack(archive, directory, check, *, reader_only=False):
     # Keep the same handle from verification through extraction. Run only a
     # fresh copy, never a loose executable left next to the application.
     with archive.open('rb') as stream:
@@ -154,6 +158,8 @@ def unpack(archive, directory, check):
                 # Notices and reader sources stay in the cached ZIP. Extract
                 # only the runtime so long install paths also work on Windows.
                 if key.startswith(('licenses/', 'reader-source/')):
+                    continue
+                if reader_only and key not in ('ReadMesh.exe', 'libzstd.dll'):
                     continue
                 target = directory/key
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -279,6 +285,13 @@ class LandscapeJob:
                         self.stop.wait(.25)
                 if child.returncode:
                     raise Problem('incompatible')
+                # The pinned v1 worker predates the Stonegrove actor family.
+                # Use the selected ROM here, even if it isn't auto-discoverable.
+                if not GroundTiles(tmp).stonegrove:
+                    from stonegrove import prepare
+                    self.check()
+                    prepare(tmp/'.landscape', game, exe.with_name('ReadMesh.exe'))
+                    self.check()
             finally:
                 if child.poll() is None:
                     child.kill()

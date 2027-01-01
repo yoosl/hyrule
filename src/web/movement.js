@@ -47,7 +47,7 @@ function resetMotion(status='waiting'){
  motion.pending=false
  motion.view=motion.point=motion.from=motion.held=null;motion.paused=false
  motion.room=motion.shrineName=''
- motion.status=status;motion.markerLive=false;motion.lastAt=motion.lastMove=motion.lastGuide=0
+ motion.status=status;motion.playing=false;motion.markerLive=false;motion.lastAt=motion.lastMove=motion.lastGuide=0
  if(flight?.player)flight=null
 }
 function refreshSignal(){
@@ -83,6 +83,7 @@ function receiveSignal(value){
  environment.receive(value)
  const now=performance.now(),p=value.point,old=motion.point,previous=old||motion.held
  const matched=value.group===sync.last?.group
+ motion.playing=matched&&value.status==='live'&&value.playing!==false
  motion.markerLive=matched&&value.markerLive===true
  window.voiceUI?.sample(value,matched,now)
  if(value.status!=='live'||!p||!matched){

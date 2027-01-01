@@ -8,7 +8,7 @@ import zlib
 
 BASE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(BASE/'src'))
-from ground_tiles import GroundTiles,TILE_BYTES
+from ground_tiles import GroundTiles,TILE_BYTES,join_cliffs
 
 
 def test_loader():
@@ -52,6 +52,14 @@ def test_loader():
         assert local.surface('0')==raw
         face.write_bytes(zlib.compress(mesh))
         assert local.surface('0')==raw+b'\0\0'+mesh and local.get('0')==raw
+        local.supplement = {0:mesh}.get
+        combined = local.surface('0')[TILE_BYTES+2:]
+        assert combined == (struct.pack('<4sII',b'HCR1',6,2)+mesh[12:36]*2+
+                            struct.pack('<6I',0,1,2,3,4,5))
+        for damaged in (mesh[:-1],mesh+b'X',mesh[:-4]+struct.pack('<I',3),b'xxxx'+mesh[4:]):
+            assert join_cliffs(mesh,damaged)==mesh
+        info.write_text('{"format":"HCR1","cells":[0],"stats":{"stonegrove":85}}')
+        assert GroundTiles(home).stonegrove
         info.write_text('{"format":"HCR1","cells":[false]}')
         assert GroundTiles(home).surface('0')==raw
     print('PASS absent cache, path bounds, invalid profiles, truncation and overlong tiles')

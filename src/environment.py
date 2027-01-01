@@ -6,7 +6,7 @@ import time
 
 from realtime import Unavailable
 
-# Only used after the existing Recomp 0.5.4 / TotK 1.4.3 build and player
+# Only used after the Recomp / TotK 1.4.3 build and player
 # checks. A different layout must leave positioning and the rest of the UI usable.
 WORLD_SLOT = 0x3A83968
 WORLD_TABLE = 0x37395D8

@@ -96,7 +96,7 @@ const startupGuide=(()=>{
   }
   if(d.step===2){
    html+=picker('introBuild',tr('游戏版本与定位','Game and positioning'),[
-    ['recomp',tr('totk-recomp 0.5.4 · 游戏 1.4.3 · 实时优先','totk-recomp 0.5.4 · Game 1.4.3 · Live first')],
+    ['recomp',tr('0.5.4 / 0.6.0 · 游戏 1.4.3 · 实时优先','0.5.4 / 0.6.0 · Game 1.4.3 · Live first')],
     ['save',tr('其他版本 / 仅使用存档位置','Other versions / Save positions only')]],d.build)
    html+=picker('introEdition',tr('服装图鉴范围','Wardrobe collection'),[['all',tr('全部服装','All outfits')],['base',tr('仅原版','Base game')],['zgw',tr('仅 ZGW 模组','ZGW mod')]],d.edition)
    if(d.mode==='manual')html+='<small>'+tr('手动记录模式下不启用定位。','Location tracking stays off in manual mode.')+'</small>'
